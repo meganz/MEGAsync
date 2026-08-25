@@ -303,6 +303,16 @@ public:
     static void showMessageDialog(QPointer<QmlMessageDialogWrapper> wrapper,
                                   QPointer<MessageDialogData> msgInfo);
 
+    // An open message dialog is application-modal (see showMessageDialog): it
+    // blocks input to every other window, so it must never end up buried under
+    // a window shown or raised after it. That happened on Windows/Linux when
+    // the onboarding/login window opened right after a forced ESID logout
+    // (macOS is immune: AppKit's modal session enforces the stacking natively).
+    // Re-raises the open message dialog, if any. justShown: the dialog that
+    // triggered the call, skipped so the message dialog is not re-raised over
+    // itself.
+    static void keepMessageDialogOnTop(QWidget* justShown = nullptr);
+
     template <class ParentType>
     static void closeDialogsByParentClass()
     {
@@ -510,6 +520,10 @@ public:
                 anyRaised = true;
             }
         }
+
+        // The loop raises in insertion order, which can leave the
+        // application-modal message dialog under a newer window.
+        keepMessageDialogOnTop();
 
         if(anyRaised)
         {
@@ -863,6 +877,8 @@ private:
             }
 
             info->raise(true);
+
+            keepMessageDialogOnTop(dialog);
 
             // A QML dialog shown through the "ignoreGeometry" path (registered via
             // addDialog() before showDialog(), e.g. the guest dialog) never has a

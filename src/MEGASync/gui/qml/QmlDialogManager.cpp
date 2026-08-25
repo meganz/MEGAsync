@@ -127,8 +127,10 @@ void QmlDialogManager::raiseOnboardingDialog()
         }
         else if(auto dialog = DialogOpener::findDialog<QmlDialogWrapper<Onboarding>>())
         {
+            // showDialog() already raises; raising again here would lift the
+            // onboarding window over an application-modal message dialog,
+            // undoing DialogOpener::keepMessageDialogOnTop().
             DialogOpener::showDialog(dialog->getDialog());
-            dialog->getDialog()->raise();
         }
     }
 }

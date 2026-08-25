@@ -130,6 +130,25 @@ void DialogOpener::showMessageDialog(QPointer<QmlMessageDialogWrapper> wrapper,
     }
 }
 
+void DialogOpener::keepMessageDialogOnTop(QWidget* justShown)
+{
+    auto info = findDialog<QmlMessageDialogWrapper>();
+    if (!info)
+    {
+        return;
+    }
+
+    // The isVisible() guard skips a ShowWhenCreated dialog whose window has not
+    // mapped yet (requestActivate() on a hidden window warns): such a dialog
+    // needs no help anyway, since it shows (and self-raises, see
+    // QmlDialog::placeAndRaise) after the window that was just shown.
+    QWidget* messageDialog = info->getDialog();
+    if (messageDialog && messageDialog != justShown && info->isVisible())
+    {
+        info->raise(true);
+    }
+}
+
 QList<QPointer<QWidget>> DialogOpener::getAllOpenedDialogs()
 {
     QList<QPointer<QWidget>> dialogs;
