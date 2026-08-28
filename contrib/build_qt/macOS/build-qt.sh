@@ -1,52 +1,101 @@
 #!/bin/zsh -e
 
-MEGA_QT_MAJ_VER=5
-MEGA_QT_MIN_VER=15
-MEGA_QT_DOT_VER=17
+# Builds Qt for macOS as a universal (arm64 + x86_64) release kit with
+# separate debug info (dSYM), packaged as frameworks — the same profile as
+# the official Qt prebuilt kits, so app builds behave identically to the
+# 6.8.3 prebuilt kit.
+#
+# Requirements: Xcode (command line tools), cmake and ninja on PATH.
+#
+# Note on sources: 6.8.4+ are delayed LTS open-source drops, published with the
+# "opensource" infix (qt-everywhere-opensource-src-<ver>.tar.xz). Releases up
+# to 6.8.3 used qt-everywhere-src-<ver>.tar.xz; adjust MEGA_SRC_PREFIX if
+# building one of those.
+
+# Ninja is Qt6's default generator. If it is not already on PATH, pick it up
+# from a Qt installation (Tools/Ninja); set MEGA_NINJA_DIR to use a copy in a
+# custom location.
+if ! command -v ninja > /dev/null; then
+    for ninja_dir in "${MEGA_NINJA_DIR}" "${HOME}/Qt/Tools/Ninja"; do
+        if [ -n "${ninja_dir}" ] && [ -x "${ninja_dir}/ninja" ]; then
+            export PATH="${ninja_dir}:${PATH}"
+            break
+        fi
+    done
+fi
+
+for tool in cmake ninja; do
+    if ! command -v $tool > /dev/null; then
+        echo "$tool not found on PATH" >&2
+        exit 1
+    fi
+done
+
+MEGA_QT_MAJ_VER=6
+MEGA_QT_MIN_VER=8
+MEGA_QT_DOT_VER=4
 MEGA_QT_VER=$MEGA_QT_MAJ_VER.$MEGA_QT_MIN_VER.$MEGA_QT_DOT_VER
 
-MEGA_PATCHES_DIR="${PWD}/../patches/${MEGA_QT_VER}"
+MEGA_SRC_PREFIX="qt-everywhere-opensource-src-${MEGA_QT_VER}"
+MEGA_SRC_ARCHIVE="${MEGA_SRC_PREFIX}.tar.xz"
+MEGA_QT_SRCURL="https://download.qt.io/official_releases/qt/${MEGA_QT_MAJ_VER}.${MEGA_QT_MIN_VER}/${MEGA_QT_VER}/single/${MEGA_SRC_ARCHIVE}"
+# From md5sums.txt published next to the archive
+MEGA_SRC_ARCHIVE_MD5="b943d042e97dfd69ac03002d07cc71a8"
+
+MEGA_PATCHES_DIR="${0:A:h}/../patches/${MEGA_QT_VER}"
 MEGA_WORK_DIR="${HOME}/Qt-build/${MEGA_QT_VER}"
 MEGA_QT_SOURCES_DIR="${MEGA_QT_VER}-sources"
 MEGA_QT_BUILD_DIR="${MEGA_QT_VER}-build"
 
 mkdir -p $MEGA_WORK_DIR
 cd $MEGA_WORK_DIR
-
-mkdir -p "${MEGA_QT_BUILD_DIR}-arm64"
-mkdir -p "${MEGA_QT_BUILD_DIR}-x86_64"
 mkdir -p $MEGA_QT_VER
-mkdir -p $MEGA_QT_SOURCES_DIR
 
-git clone git://code.qt.io/qt/qt5.git $MEGA_QT_SOURCES_DIR
-cd $MEGA_QT_SOURCES_DIR
-git checkout v${MEGA_QT_VER}-lts-lgpl
-perl init-repository
+if [ ! -d "${MEGA_QT_SOURCES_DIR}" ]; then
+    # Get sources
+    if [ ! -f "${MEGA_SRC_ARCHIVE}" ]; then
+        curl -fL --retry 3 -o "${MEGA_SRC_ARCHIVE}" "${MEGA_QT_SRCURL}"
+    fi
+    if [ "$(md5 -q ${MEGA_SRC_ARCHIVE})" != "${MEGA_SRC_ARCHIVE_MD5}" ]; then
+        echo "Bad MD5 for ${MEGA_SRC_ARCHIVE}" >&2
+        exit 1
+    fi
+    mkdir -p "${MEGA_QT_SOURCES_DIR}"
+    tar -xJf "${MEGA_SRC_ARCHIVE}" -C "${MEGA_QT_SOURCES_DIR}" --strip-components=1
 
-for patch_directory in ${MEGA_PATCHES_DIR}/*; do
-    for file in $(find -E ${patch_directory} -type f -regex '.*/[0-9]{2}.(macx|all).*'  | sort); do
-
-		echo "Applying patch ${file}" 
-		git apply -v --directory=`basename "$patch_directory"` --ignore-whitespace $file
+    # Apply patches
+    cd "${MEGA_QT_SOURCES_DIR}"
+    for patch_directory in ${MEGA_PATCHES_DIR}/*; do
+        for file in $(find -E ${patch_directory} -type f -regex '.*/[0-9]{2}.(macx|all).*' | sort); do
+            echo "Applying patch ${file}"
+            git apply -v --directory=`basename "$patch_directory"` --ignore-whitespace $file
+        done
     done
-done
+    cd ..
+fi
 
-cd "../${MEGA_QT_BUILD_DIR}-arm64"
-../${MEGA_QT_SOURCES_DIR}/configure \
-  QMAKE_APPLE_DEVICE_ARCHS=arm64 --prefix="${PWD}/../${MEGA_QT_VER}/arm64" \
+# qt5compat is intentionally not built: Qt5Compat usages were removed from the
+# app in SNC-6590. Add it back to -submodules if an older branch needs it.
+# A universal binary is a single (native) build with both target arches, so
+# there is no cross-build host/target dance: one build dir, one prefix.
+# -force-debug-info only takes effect alongside an explicit -release/-debug
+# (it is a silent no-op on its own); with -separate-debug-info it produces
+# the prebuilt kits' "release + dSYM" layout. The QT_FEATURE_* defines
+# replicate the prebuilt kits' hardening CONFIG entries.
+mkdir -p "${MEGA_WORK_DIR}/${MEGA_QT_BUILD_DIR}"
+cd "${MEGA_WORK_DIR}/${MEGA_QT_BUILD_DIR}"
+"../${MEGA_QT_SOURCES_DIR}/configure" \
+  -prefix "${MEGA_WORK_DIR}/${MEGA_QT_VER}/macos" \
+  -submodules qtbase,qtimageformats,qtshadertools,qtsvg,qtdeclarative,qtnetworkauth,qtscxml,qttools,qttranslations \
+  -skip qtlanguageserver,qtquicktimeline,qtquick3d,qtmultimedia,qt3d,qtactiveqt,qtcharts,qtcoap,qtconnectivity,qtdatavis3d,qtgraphs,qtwebsockets,qtserialport,qtpositioning,qtlocation,qtwebengine,qtdoc,qtgrpc,qtlottie,qtmqtt,qtopcua,qtquick3dphysics,qtquickeffectmaker,qtremoteobjects,qtsensors,qtserialbus,qtspeech,qtvirtualkeyboard,qtwayland,qtwebchannel,qtwebview \
+  -disable-deprecated-up-to 0x060800 \
   -opensource -confirm-license \
   -nomake examples -nomake tests \
-  -skip qtwebview -skip qtwebengine -skip qtwebchannel -skip qtconnectivity -skip qt3d -skip qtlocation -skip qtvirtualkeyboard \
-  -force-debug-info -separate-debug-info -debug-and-release 
-make -j`sysctl -n hw.ncpu`
-make install
-
-cd "../${MEGA_QT_BUILD_DIR}-x86_64"
-../${MEGA_QT_SOURCES_DIR}/configure \
-  QMAKE_APPLE_DEVICE_ARCHS=x86_64 --prefix="${PWD}/../${MEGA_QT_VER}/x86_64" \
-  -opensource -confirm-license \
-  -nomake examples -nomake tests \
-  -skip qtwebview -skip qtwebengine -skip qtwebchannel -skip qtconnectivity -skip qt3d -skip qtlocation -skip qtvirtualkeyboard \
-  -force-debug-info -separate-debug-info -debug-and-release 
-make -j`sysctl -n hw.ncpu`
-make install
+  -release -force-debug-info -separate-debug-info \
+  -framework -reduce-exports -no-pkg-config \
+  -- -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+     -DQT_FEATURE_stack_protector=ON \
+     -DQT_FEATURE_trivial_auto_var_init_pattern=ON \
+     -DQT_FEATURE_libcpp_hardening=ON
+cmake --build . --parallel `sysctl -n hw.ncpu`
+cmake --install .
