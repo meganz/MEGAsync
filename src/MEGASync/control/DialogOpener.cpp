@@ -66,7 +66,7 @@ void DialogOpener::showMessageDialog(QPointer<QmlMessageDialogWrapper> wrapper,
                                 &QmlDialogWrapperBase::finished,
                                 blocker,
                                 &QObject::deleteLater);
-                qApp->setActiveWindow(dialog);
+                dialog->activateWindow();
             }
 #endif
 
