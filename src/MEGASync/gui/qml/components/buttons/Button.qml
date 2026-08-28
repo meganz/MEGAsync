@@ -12,9 +12,14 @@ import components.images
 Qml.RoundButton {
     id: root
 
-    property alias progressValue: backgroundProgress.value
-    property alias underlineText: buttonText.font.underline
-    property alias leftIconRotation: leftIconRotationItem
+    // Plain properties instead of aliases: their old targets live inside
+    // contentItem/background, which are deferred in Controls 2 and torn down
+    // before this object on destruction, so reading the alias outside that
+    // window dereferences a not-yet-created or dangling item (the QML
+    // debugger's eager property dumps do exactly that).
+    property double progressValue: 0.0
+    property bool underlineText: false
+    property QtObject leftIconRotation: null
 
     property Colors colors: Colors {}
     property Icon icons: Icon {}
@@ -88,6 +93,8 @@ Qml.RoundButton {
 
         spacing: sizes.spacing
 
+        Component.onCompleted: root.leftIconRotation = leftIconRotationItem
+
         SvgImage {
             id: leftImage
 
@@ -135,6 +142,7 @@ Qml.RoundButton {
             font {
                 pixelSize: sizes.textFontSize
                 weight: Font.DemiBold
+                underline: root.underlineText
             }
         }
 
@@ -200,6 +208,7 @@ Qml.RoundButton {
                 id: backgroundProgress
 
                 anchors.fill: parent
+                value: root.progressValue
             }
 
         } // Rectangle: backgroundRect
