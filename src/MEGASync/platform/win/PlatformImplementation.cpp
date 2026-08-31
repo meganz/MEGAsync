@@ -17,6 +17,7 @@
 #include <Shlobj.h>
 #include <Shlwapi.h>
 
+#include <private/qguiapplication_p.h>
 #include <QHostInfo>
 #include <QOperatingSystemVersion>
 #include <QScreen>
@@ -80,8 +81,14 @@ void PlatformImplementation::initialize(int, char *[])
                 );
 
     // In order to show dialogs when the application is inactive (for example, from the webclient)
-    //  Verify and test on Qt6, this function is not available
-    //  QWindowsWindowFunctions::setWindowActivationBehavior(QWindowsWindowFunctions::AlwaysActivateWindow);
+    // Note: QNativeInterface::Private::QWindowsApplication is a private Qt interface with no
+    // binary/source compatibility guarantee, so re-verify it still exists/behaves the same when
+    // bumping the Qt version.
+    using QWindowsApplication = QNativeInterface::Private::QWindowsApplication;
+    if (auto* winApp = qGuiApp->nativeInterface<QWindowsApplication>())
+    {
+        winApp->setWindowActivationBehavior(QWindowsApplication::AlwaysActivateWindow);
+    }
 
     watcher = new WinThemeWatcher(this);
 

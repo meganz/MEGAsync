@@ -133,6 +133,7 @@ if (WIN32)
     target_link_libraries(${ExecutableTarget}
         PRIVATE
         Shell32 Shlwapi Powrprof taskschd dwmapi
+        Qt6::GuiPrivate
     )
 elseif (APPLE)
     target_link_libraries(${ExecutableTarget}
