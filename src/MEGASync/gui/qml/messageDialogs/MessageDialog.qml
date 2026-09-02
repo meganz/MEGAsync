@@ -1,17 +1,17 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15 as Qml
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Controls as Qml
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.buttons 1.0
-import components.checkBoxes 1.0
-import components.images 1.0
+import components.texts as Texts
+import components.buttons
+import components.checkBoxes
+import components.images
 
-import QmlDialog 1.0
-import MessageDialogButtonInfo 1.0
-import MessageDialogData 1.0
+import QmlDialog
+import MessageDialogButtonInfo
+import MessageDialogData
 
 QmlDialog {
     id: window
@@ -173,12 +173,16 @@ QmlDialog {
                 Flickable {
                     id: descriptionFlickable
 
+                    readonly property real textHeight: description.item
+                        ? Math.max(description.item.implicitHeight, description.item.contentHeight)
+                        : description.implicitHeight
+
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(description.implicitHeight, window.maxDescriptionHeight)
+                    Layout.preferredHeight: Math.min(textHeight, window.maxDescriptionHeight)
                     Layout.alignment: title.visible ? Qt.AlignBottom : Qt.AlignVCenter
 
                     contentWidth: width
-                    contentHeight: description.implicitHeight
+                    contentHeight: textHeight
                     flickableDirection: Flickable.VerticalFlick
                     boundsBehavior: Flickable.StopAtBounds
                     clip: true

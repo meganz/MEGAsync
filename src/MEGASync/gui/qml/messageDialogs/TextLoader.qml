@@ -1,9 +1,9 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Layouts
 
-import components.texts 1.0 as Texts
+import components.texts as Texts
 
-import MessageDialogTextInfo 1.0
+import MessageDialogTextInfo
 
 Loader {
     id: root
