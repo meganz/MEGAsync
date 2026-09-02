@@ -6,6 +6,7 @@
 #include "QmlDialog.h"
 #include "QmlDialogWrapperUtilities.h"
 #include "QmlManager.h"
+#include "QmlModuleType.h"
 #include "StatsEventHandler.h"
 
 #include <QApplication>
@@ -33,7 +34,7 @@ public:
     using QObject::QObject;
     virtual ~QMLComponent() = default;
 
-    virtual QUrl getQmlUrl() = 0;
+    virtual QmlModuleType getQmlModuleType() = 0;
 
     virtual QList<QObject*> getInstancesFromContext();
 
@@ -196,7 +197,7 @@ public:
         QQmlEngine* engine = QmlManager::instance()->getEngine();
         QQmlComponent qmlComponent(engine);
         const auto startTime = QDateTime::currentMSecsSinceEpoch();
-        qmlComponent.loadUrl(mWrapper->getQmlUrl());
+        const QmlModuleType moduleType = mWrapper->getQmlModuleType();
         QEventLoop eventLoop;
 
         QMetaObject::Connection connection = QObject::connect(
@@ -209,7 +210,7 @@ public:
                     eventLoop.quit();
                 }
             });
-        qmlComponent.loadUrl(mWrapper->getQmlUrl());
+        qmlComponent.loadFromModule(moduleType.uri, moduleType.type);
 
         if (qmlComponent.isLoading())
         {
@@ -218,8 +219,8 @@ public:
 
         QObject::disconnect(connection);
 
-        QString message = QString::fromUtf8("Time to load Qml file %1: %2ms Status: %3")
-                              .arg(mWrapper->getQmlUrl().toString())
+        QString message = QString::fromUtf8("Time to load Qml file %1/%2: %3ms Status: %4")
+                              .arg(moduleType.uri, moduleType.type)
                               .arg(QDateTime::currentMSecsSinceEpoch() - startTime)
                               .arg(qmlComponent.status());
         ::mega::MegaApi::log(::mega::MegaApi::LOG_LEVEL_INFO, message.toUtf8().constData());

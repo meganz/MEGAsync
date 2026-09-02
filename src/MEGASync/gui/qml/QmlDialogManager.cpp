@@ -39,6 +39,15 @@ void QmlDialogManager::openGuestDialog()
         dialogWrapper = DialogOpener::findDialog<QmlDialogWrapper<GuestContent>>();
     }
 
+    // Position the still-hidden popup at its tray-anchored coordinates
+    // BEFORE showing it: on Qt6 the first frame is presented early, and
+    // repositioning from showEvent() is visible as a hop.
+    if (auto* guestWindow =
+            dynamic_cast<GuestQmlDialog*>(dialogWrapper->getDialog()->windowHandle()))
+    {
+        guestWindow->realocate();
+    }
+
     DialogOpener::showDialog(dialogWrapper->getDialog());
 }
 
