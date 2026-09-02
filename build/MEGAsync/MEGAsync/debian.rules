@@ -1,11 +1,16 @@
 #!/usr/bin/make -f
 NJOBS := $(shell echo ${DEB_BUILD_OPTIONS} | sed -rn 's/.*parallel=([0-9]*).*/\1/p')
+NJOBS := $(if $(NJOBS),$(NJOBS),$(shell nproc))
 VCPKG_ROOT := $(shell [ -f /opt/vcpkg.tar.gz ] && echo "-DVCPKG_ROOT=vcpkg" || echo "")
-EXTRADEFINES := $(shell cat /etc/issue | grep "Ubuntu 1[23456789]\|Ubuntu 20\|Ubuntu 21\|Ubuntu 22.10\|Ubuntu 23\|Ubuntu 24.10\|Ubuntu 25.04\|Ubuntu 25.10\|Debian.* [789]\|Debian.* 11 \|Raspbian.* 11 " >/dev/null && echo "-DMEGASYNC_DEPRECATED_OS" || echo "")
-QTINSTALL := $(shell cat /etc/issue | grep "Ubuntu 20.04\|Ubuntu 22.04" >/dev/null && echo "-DDEPLOY_QT_LIBRARIES=ON -DCMAKE_PREFIX_PATH=/opt/mega" || echo "")
-QTDEFINES := $(shell [ -f /opt/mega/bin/qmake ] && echo "${QTINSTALL}" || echo "" )
-DEB_TESTING := $(shell cat /etc/issue | grep "Debian" > /dev/null && cat /etc/apt/sources.list.d/debian.sources | grep -v "^\#" | grep testing > /dev/null && echo "testing")
-MEGA_BUILD_ID := $(shell cat MEGA_BUILD_ID || echo "1")
+EXTRADEFINES := $(shell grep -qs "Ubuntu 1[23456789]\|Ubuntu 20\|Ubuntu 21\|Ubuntu 22.10\|Ubuntu 23\|Ubuntu 24.10\|Ubuntu 25.04\|Ubuntu 25.10\|Debian.* [789]\|Debian.* 11 \|Raspbian.* 11 " /etc/issue && echo "-DMEGASYNC_DEPRECATED_OS" || echo "")
+# Distros without system Qt6 packages (e.g. Debian 12, Ubuntu 22.04) build against
+# the qt6-mega package, which installs Qt to /opt/mega. In that case the Qt libraries,
+# plugins and QML modules are deployed with the application, so the package must not
+# depend on the system Qt6 runtime packages (filled into ${qt:Depends} in the control file).
+QTDEFINES := $(shell [ -x /opt/mega/bin/qmake ] && echo "-DDEPLOY_QT_LIBRARIES=ON -DCMAKE_PREFIX_PATH=/opt/mega" || echo "")
+QT_RUNTIME_DEPS := $(shell [ -x /opt/mega/bin/qmake ] || echo "qml6-module-qtquick-layouts, qml6-module-qtqml-workerscript, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-effects, qml6-module-qtquick-shapes, qml6-module-qtquick-dialogs, qt6-image-formats-plugins, qml6-module-qtquick-window")
+DEB_TESTING := $(shell grep -qs "Debian" /etc/issue && grep -v "^\#" /etc/apt/sources.list.d/debian.sources 2>/dev/null | grep -q testing && echo "testing")
+MEGA_BUILD_ID := $(shell cat MEGA_BUILD_ID 2>/dev/null || echo "1")
 DISTRO := $(shell lsb_release -ds)
 VER := $(shell lsb_release -rs)
 EXPORT_VCPKG_FORCE_SYSTEM_BINARIES := $(shell uname -m | grep "armv7l" >/dev/null && echo "VCPKG_FORCE_SYSTEM_BINARIES=1" || echo "")
@@ -32,11 +37,8 @@ build-stamp:
 			echo "Invalid cmake.tar.gz hash: $$HASH" >&2;																	\
 			exit 1;																											\
 		fi;																													\
-	fi
-	
-	if [ -f /opt/cmake.tar.gz ]; then     \
-		tar xzf /opt/cmake.tar.gz;        \
-		ln -s cmake-*-linux* cmake_inst;  \
+		tar xzf /opt/cmake.tar.gz;																							\
+		ln -sfn cmake-*-linux* cmake_inst;																					\
 	fi
 
 	cmake --version
@@ -69,6 +71,9 @@ clean:
 	dh_testdir
 	dh_testroot
 	rm -f build-stamp
+	rm -rf build_dir install_dir vcpkg cmake_inst cmake-*-linux*
+	rm -f 99-megasync-inotify-limit.conf 99-megasync-udev.rules
+	dh_clean
 
 install: build
 	dh_auto_install --destdir=debian/megasync -- INSTALL_ROOT=$(CURDIR)/debian/megasync
@@ -106,7 +111,7 @@ binary-arch: build install
 	dh_installdeb
 #	dh_perl
 	dh_shlibdeps --dpkg-shlibdeps-params=--ignore-missing-info
-	dh_gencontrol
+	dh_gencontrol -- -Vqt:Depends="$(QT_RUNTIME_DEPS)"
 	dh_md5sums
 	dh_builddeb -- -Zxz
 

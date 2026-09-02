@@ -1,32 +1,33 @@
 Source: megasync
 Section: Tools
-Priority: normal
-Maintainer: MEGA Linux Team <linux@mega.co.nz>
+Priority: optional
+Maintainer: MEGA Linux Team <linux@mega.io>
 Build-Depends:  python3,
                 perl,
+                lsb-release,
                 zip,
                 unzip,
                 nasm,
                 cmake,
-                debhelper,
+                debhelper-compat (= 13),
+                debhelper (>= 13),
                 dh-autoreconf,
                 libtool,
                 autoconf,
+                automake,
                 autoconf-archive,
                 pkg-config,
-                qtbase5-dev | qt-mega,
-                libqt5dbus5 | qt-mega,
-                qtdeclarative5-dev | qt-mega,
-                qttools5-dev | qt-mega,
-                libqt5x11extras5 | qt-mega
+                qt6-base-dev | qt6-mega,
+                qt6-declarative-dev | qt6-mega,
+                qt6-svg-dev | qt6-mega,
+                qt6-tools-dev | qt6-mega,
+                qt6-scxml-dev | qt6-mega
 
 Package: megasync
 Architecture: any
 Depends: ${shlibs:Depends},
-         qml-module-qtquick-dialogs,
-         qml-module-qtquick-controls,
-         qml-module-qtquick-controls2,
-         qml-module-qtgraphicaleffects
+         ${misc:Depends},
+         ${qt:Depends}
 Recommends: xdg-desktop-portal | libglib2.0-bin
 Suggests: nautilus-megasync,
           dolphin-megasync,
@@ -40,7 +41,8 @@ Description: Get more control over your data
 Package: megasync-dbg
 Architecture: any
 Section: debug
-Priority: extra
+Priority: optional
 Depends:
-    megasync
+    megasync (= ${binary:Version}),
+    ${misc:Depends}
 Description: debugging symbols for megasync

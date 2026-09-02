@@ -35,7 +35,7 @@ IF "%MEGA_VCPKGPATH%"=="" (
 )
 
 IF [%MEGA_QTPATH%]==[] (
-	SET MEGA_QTPATH=C:\Qt\5.15.17\x64
+	SET MEGA_QTPATH=C:\Qt\6.8.3\msvc2022_64
 )
 
 echo "Info: QT PATH SET to %MEGA_QTPATH%"
@@ -132,7 +132,7 @@ echo 	- Cores: the number of cores to build the project, or 0 for default value 
 echo 	- Sign: True if you want to sign some of the compilation artifacts. Default is False. [OPTIONAL]
 echo 	- Suffix for installer: The installer will add this suffix to the version. If you want to use this argument, please set the Sign argument to false [OPTIONAL]
 echo MEGA_VCPKGPATH environment variable should be set to the root of the 3rd party dir.
-echo MEGA_QTPATH environment variable should be set to the Qt install dir. Defaults to C:\Qt\5.15.17\x64
+echo MEGA_QTPATH environment variable should be set to the Qt install dir. Defaults to C:\Qt\6.8.3\msvc2022_64
 echo MEGA_WIN_KITVER environment variable can be used to set the Windows sdk to use. Value defaults to "10.0.19041.0". Set to "." to use the Universal Kit
 echo MEGA_VS_YEAR environment variable can be used to set the Visual Studio year to use. Value defaults to "2022"
 echo MEGA_VS_EDITION environment variable can be used to set the Visual Studio edition to use. Value defaults to "Professional"

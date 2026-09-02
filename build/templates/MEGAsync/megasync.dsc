@@ -7,7 +7,7 @@ Version: MEGASYNC_VERSION
 DEBTRANSFORM-RELEASE: 1
 Maintainer: MEGA Linux Team <linux@mega.io>
 Homepage: https://mega.io/desktop
-Build-Depends: debhelper, qtbase5-dev, qt5-qmake, qttools5-dev-tools, libqt5dbus5, libqt5svg5-dev, libqt5x11extras5-dev, qtdeclarative5-dev, qttools5-dev, dh-autoreconf, zip, unzip, pkg-config, autoconf, autoconf-archive, nasm, cmake, libtool, perl, python3
+Build-Depends: debhelper-compat (= 13), debhelper (>= 13), dh-autoreconf, lsb-release, zip, unzip, pkg-config, autoconf, autoconf-archive, nasm, cmake, libtool, perl, python3, automake, qt6-base-dev, qt6-declarative-dev, qt6-svg-dev, qt6-tools-dev, qt6-scxml-dev
 Package-List:
  megasync deb gnome optional
 Files:
