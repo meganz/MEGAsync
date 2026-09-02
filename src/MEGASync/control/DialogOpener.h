@@ -1,7 +1,6 @@
 #ifndef DIALOGOPENER_H
 #define DIALOGOPENER_H
 
-#include "HighDpiResize.h"
 #include "megaapi.h"
 #include "Platform.h"
 #include "QmlDialogWrapperUtilities.h"
@@ -50,14 +49,11 @@ public:
     ~DialogBlocker();
 };
 
-// Wayland-safe activation for plain QWidget dialogs. QWidget::activateWindow()
-// forwards to QWindow::requestActivate(), which Wayland does not support: it
-// only logs "Wayland does not support QWindow::requestActivate()". Request user
-// attention via alert() there instead. QmlDialogWrapper already does this
-// internally (see QmlDialogWrapperBase::activateWindow()), so callers must skip
-// this helper for QML dialogs and let the wrapper's own override run.
-// TODO Qt6: call activateWindow() unconditionally — Qt6 activates via
-// xdg-activation without warning.
+// Activation for plain QWidget dialogs. Qt6 activates via xdg-activation on
+// Wayland, so this can call activateWindow() unconditionally. QmlDialogWrapper
+// does the same internally (see QmlDialogWrapperBase::activateWindow()), so
+// callers must skip this helper for QML dialogs and let the wrapper's own
+// override run.
 inline void activateWidgetWaylandSafe(QWidget* widget)
 {
     if (!widget)
@@ -65,14 +61,7 @@ inline void activateWidgetWaylandSafe(QWidget* widget)
         return;
     }
 
-    if (Platform::getInstance()->isWayland())
-    {
-        QApplication::alert(widget);
-    }
-    else
-    {
-        widget->activateWindow();
-    }
+    widget->activateWindow();
 }
 
 class DialogOpener
@@ -149,18 +138,9 @@ private:
 
         void show() override
         {
-            if (!QmlDialogWrapperUtilities::isQML(mDialog->windowHandle()) &&
-                Platform::getInstance()->isWayland())
-            {
-                // Plain QWidget dialog on Wayland: setWindowState(WindowActive)
-                // triggers the unsupported QWindow::requestActivate(). QML
-                // dialogs use the wrapper's own Wayland-safe setWindowState().
-                QApplication::alert(mDialog.data());
-            }
-            else
-            {
-                mDialog->setWindowState(Qt::WindowActive);
-            }
+            // Qt6 activates via xdg-activation on Wayland, so
+            // setWindowState(WindowActive) works unconditionally here.
+            mDialog->setWindowState(Qt::WindowActive);
         }
 
         bool isVisible() override
@@ -576,21 +556,6 @@ public:
                            });
     }
 
-    // True if any currently-open dialog is parented to the given object.
-    // Qt5-ONLY: added solely for the InfoDialog Wayland anchoring workaround —
-    // keep the InfoDialog mapped only while it parents a child dialog (add
-    // sync, add backup, ...), not for unrelated top-level dialogs.
-    // TODO Qt6: remove — Qt6's Wayland backend makes the workaround unnecessary.
-    static bool isAnyDialogChildOf(QObject* parent)
-    {
-        return std::any_of(mOpenedDialogs.cbegin(),
-                           mOpenedDialogs.cend(),
-                           [parent](const std::shared_ptr<DialogInfoBase>& info)
-                           {
-                               return info->isParent(parent);
-                           });
-    }
-
     static QList<QPointer<QWidget>> getAllOpenedDialogs();
 
     // When a QQuickWindow is closed or destroyed while other QML windows are
@@ -963,8 +928,6 @@ private:
                                 refreshOtherQmlWindows();
                             }
                         });
-        auto dpiResize = new HighDpiResize<DialogType>(dialog);
-        Q_UNUSED(dpiResize);
     }
 
     template <class DialogType>

@@ -2433,7 +2433,7 @@ QString Utilities::toPrice(double value, const QString& currencySymbol, bool sho
 {
     // Build locale: it is necessary to build it like this because using QLocale::system()
     // ignores the precision when using toCurrencyString.
-    const QLocale locale(QLocale().language(), QLocale().country());
+    const QLocale locale(QLocale().language(), QLocale().territory());
     const int precision(std::fmod(std::abs(value), 1.) > 0. ? 2 : 0);
 
     auto price(locale.toCurrencyString(value, currencySymbol, precision));

@@ -79,6 +79,9 @@ void DialogOpener::showMessageDialog(QPointer<QmlMessageDialogWrapper> wrapper,
             auto dialogInfo = showDialogImpl(dialog, false, false);
             if (dialogInfo)
             {
+                // The property is stored on the wrapper widget (see
+                // QmlDialogWrapper::setShowWhenCreated), the same object read
+                // by the ignoreGeometry check in showDialogImpl().
                 if (QmlDialogWrapperUtilities::isShowWhenCreated(dialog))
                 {
                     emit dialog->wrapper()->dataReady();

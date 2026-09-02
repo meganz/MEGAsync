@@ -317,7 +317,7 @@ protected:
         emit clicked();
     }
 
-    void enterEvent(QEvent*)
+    void enterEvent(QEnterEvent*)
     {
 #ifndef __APPLE__
         if (mEnterCursorOverride)

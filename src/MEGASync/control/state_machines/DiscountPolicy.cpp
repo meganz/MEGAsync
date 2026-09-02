@@ -4,6 +4,8 @@
 #include "StatsEventHandler.h"
 #include "Utilities.h"
 
+#include <QTimeZone>
+
 #include <cmath>
 
 constexpr double DOUBLE_COMPARISON_EPSILON = 1e-5;
@@ -52,7 +54,8 @@ void DiscountPolicy::activateCampaign(std::shared_ptr<mega::MegaDiscountCodeInfo
     // If it's a new campaign we want to activate it
     activateCampaign |= isNewCampaign;
 
-    const auto newExpiryDateUtc = QDateTime::fromSecsSinceEpoch(discountInfo->getExpiry(), Qt::UTC);
+    const auto newExpiryDateUtc =
+        QDateTime::fromSecsSinceEpoch(discountInfo->getExpiry(), QTimeZone::utc());
     const auto isNewCampaignExpired =
         isCampaignExpiredUtc(newExpiryDateUtc); // Very low probability
 

@@ -45,7 +45,7 @@ void EncryptedSettings::beginGroup(const QString &prefix)
     QSettings::beginGroup(hash(prefix));
 }
 
-void EncryptedSettings::beginGroup(int numGroup)
+void EncryptedSettings::beginGroup(qsizetype numGroup)
 {
      QSettings::beginGroup(QSettings::childGroups().at(numGroup));
 }
@@ -119,7 +119,7 @@ QByteArray EncryptedSettings::XOR(const QByteArray& key, const QByteArray& data)
     QByteArray result;
     const auto rotation = abs(key[keyLen / 3] * key[keyLen / 5]) % keyLen;
     const auto increment = abs(key[keyLen / 2] * key[keyLen / 7]) % keyLen;
-    for (auto i = 0, j = rotation; i < data.length(); i++, j -= increment)
+    for (qsizetype i = 0, j = rotation; i < data.length(); i++, j -= increment)
     {
         if (j < 0)
         {
