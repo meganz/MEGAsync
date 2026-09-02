@@ -1271,24 +1271,11 @@ void TransfersModel::processStartTransfers(
         auto pending = std::exchange(transfersToStart, {});
 
         // First pass to remove duplicate transfers
-        // TODO: QT6 version:
-        // pending.removeIf(
-        //     [this](const auto& transfer)
-        //     {
-        //         return getRowByTransferTag(transfer->mTag) >= 0;
-        //     });
-        // QT5 version:
-        for (auto it = pending.begin(); it != pending.end();)
-        {
-            if (getRowByTransferTag((*it)->mTag) >= 0)
+        pending.removeIf(
+            [this](const auto& transfer)
             {
-                it = pending.erase(it);
-            }
-            else
-            {
-                ++it;
-            }
-        }
+                return getRowByTransferTag(transfer->mTag) >= 0;
+            });
 
         // Second pass to start transfers
         if (!pending.isEmpty())

@@ -203,7 +203,7 @@ bool MegaTransferDelegate::editorEvent(QEvent* event, QAbstractItemModel*,
                     TransferBaseDelegateWidget* currentRow (getTransferItemWidget(index, option.rect.size()));
                     if (currentRow)
                     {
-                        QApplication::postEvent(currentRow, new QEvent(QEvent::MouseButtonDblClick));
+                        QApplication::postEvent(currentRow, me->clone());
                     }
                 }
                 break;
