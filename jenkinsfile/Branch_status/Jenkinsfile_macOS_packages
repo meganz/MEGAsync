@@ -108,7 +108,7 @@ pipeline {
         }
         stage ('Build macOS packages'){
             environment{
-                QT_BASE_PATH = "${env.HOME}/Qt-build/5.15.17/5.15.17"
+                QT_BASE_PATH = "${env.HOME}/jenkins/qt/Qt6.8.3/6.8.3"
                 MEGA_CRASH_BACKEND_URL = credentials('MEGA_CRASH_URL')
             }
             steps {
@@ -156,12 +156,12 @@ pipeline {
                                         def commonArgs = params.IS_RELEASE_CANDIDATE == true ? "--build-cmake --sign-adhoc --create-dmg" : "--build-cmake"
 
                                         if (params.ARM64 == true) {
-                                            env.MEGAQTPATH = "${QT_BASE_PATH}/arm64"
+                                            env.MEGAQTPATH = "${QT_BASE_PATH}/macos"
                                             sh "./installer_mac.sh ${commonArgs}"
                                         }
 
                                         if (params.X86_64 == true) {
-                                            env.MEGAQTPATH = "${QT_BASE_PATH}/x86_64"
+                                            env.MEGAQTPATH = "${QT_BASE_PATH}/macos"
                                             sh "./installer_mac.sh ${commonArgs} --arch x86_64"
                                         }
                                     }

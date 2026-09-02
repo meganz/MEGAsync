@@ -46,7 +46,7 @@ pipeline {
             steps{
                 dir("${desktop_sources_workspace}") {
                     sh "rm -rf ${BUILD_DIR}; mkdir ${BUILD_DIR}"
-                    sh "cmake -DCMAKE_BUILD_TYPE=${BUILD_TYPE} -DVCPKG_ROOT=${VCPKGPATH} ${BUILD_OPTIONS} -DCMAKE_VERBOSE_MAKEFILE=ON -S ${desktop_sources_workspace} -B ${desktop_sources_workspace}/${BUILD_DIR}"
+                    sh "cmake -DCMAKE_BUILD_TYPE=${BUILD_TYPE} -DVCPKG_ROOT=${VCPKGPATH} -DQt6_ROOT=/opt/mega/lib/cmake/Qt6 ${BUILD_OPTIONS} -DCMAKE_VERBOSE_MAKEFILE=ON -S ${desktop_sources_workspace} -B ${desktop_sources_workspace}/${BUILD_DIR}"
                     sh "cmake --build ${desktop_sources_workspace}/${BUILD_DIR} --target MEGAsync -j1"        
                 }
             }

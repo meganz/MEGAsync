@@ -42,7 +42,7 @@ pipeline {
 			environment{
                 PATH = "/usr/local/bin:${env.PATH}"
                 BUILD_DIR = "build_dir"
-                MEGAQTPATH= "${env.HOME}/Qt-build/5.15.13/5.15.13/arm64"
+                MEGAQTPATH= "${env.HOME}/jenkins/qt/Qt6.8.3/6.8.3/macos"
                 VCPKGPATH = "${env.HOME}/jenkins/vcpkg"
 			}
             steps{
