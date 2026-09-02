@@ -1,10 +1,10 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15 as Qml
-import QtQuick.Window 2.15
+import QtQuick
+import QtQuick.Controls as Qml
+import QtQuick.Window
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
+import components.texts as Texts
 
 Qml.GroupBox {
     id: root

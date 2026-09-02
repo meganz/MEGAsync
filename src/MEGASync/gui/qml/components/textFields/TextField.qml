@@ -1,12 +1,12 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15 as Qml
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.images 1.0
-import components.toolTips 1.0
+import components.texts as Texts
+import components.images
+import components.toolTips
 
 FocusScope {
     id: root
@@ -30,6 +30,10 @@ FocusScope {
     property bool secondaryError: false
     property string rightIconSource: ""
     property string leftIconSource: ""
+
+    // Select the whole value when the field gains focus, so the first
+    // keystrokes replace it (spinbox-like). Opt-in per field.
+    property bool selectAllOnFocus: false
 
     // Opt-in clear ("x") button rendered left of the right icon while the
     // field has content (SNC-2109).
@@ -80,7 +84,7 @@ FocusScope {
         color: enabled ? colors.title : colors.titleDisabled
     }
 
-    Qml.TextField {
+    TextField {
         id: textField
 
         function calculatePaddingWithIcon(iconPresent) {
@@ -123,6 +127,12 @@ FocusScope {
 
         onPressed: {
             root.pressed();
+        }
+
+        onActiveFocusChanged: {
+            if (root.selectAllOnFocus && activeFocus) {
+                selectAll();
+            }
         }
 
         onAccepted: {
@@ -267,7 +277,7 @@ FocusScope {
             }
         }
 
-    } // Qml.TextField: textField
+    } // T.TextField: textField
 
     Texts.HintText {
         id: hintItem

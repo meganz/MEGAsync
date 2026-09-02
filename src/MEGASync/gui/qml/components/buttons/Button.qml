@@ -1,13 +1,13 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15 as Qml
-import QtQuick.Layouts 1.15
-import QtGraphicalEffects 1.15
+import QtQuick
+import QtQuick.Controls as Qml
+import QtQuick.Layouts
+import QtQuick.Effects
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.busyIndicator 1.0
-import components.images 1.0
+import components.texts as Texts
+import components.busyIndicator
+import components.images
 
 Qml.RoundButton {
     id: root
@@ -188,22 +188,11 @@ Qml.RoundButton {
             color: getBackgroundColor()
             layer {
                 enabled: true
-                effect: OpacityMask {
-                    id: mask
-
-                    maskSource: Item {
-                        width: backgroundRect.width
-                        height: backgroundRect.height
-
-                        Rectangle {
-                            id: maskRect
-
-                            anchors.centerIn: parent
-                            width:  backgroundRect.width
-                            height: backgroundRect.height
-                            radius: sizes.radius
-                        }
-                    }
+                effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: cornerMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 0.4
                 }
             }
 
@@ -214,6 +203,19 @@ Qml.RoundButton {
             }
 
         } // Rectangle: backgroundRect
+
+        Item {
+            id: cornerMask
+
+            anchors.fill: backgroundRect
+            layer.enabled: true
+            visible: false
+
+            Rectangle {
+                anchors.fill: parent
+                radius: sizes.radius
+            }
+        }
 
     } // Rectangle: focusRect
 

@@ -1,6 +1,6 @@
-import QtQuick 2.15 as Qml
+import QtQuick as Qml
 
-import common 1.0
+import common
 
 Qml.Text {
     id: root

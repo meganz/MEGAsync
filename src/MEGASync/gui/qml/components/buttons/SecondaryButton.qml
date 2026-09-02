@@ -1,4 +1,4 @@
-import common 1.0
+import common
 
 Button {
     id: root

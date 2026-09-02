@@ -1,15 +1,15 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.textFields 1.0
-import components.buttons 1.0
+import components.texts as Texts
+import components.textFields
+import components.buttons
 
-import QmlClipboard 1.0
+import QmlClipboard
 
-import ServiceUrls 1.0
+import ServiceUrls
 
 FocusScope {
     id: root

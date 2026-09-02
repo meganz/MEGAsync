@@ -1,6 +1,6 @@
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
+import components.texts as Texts
 
 Texts.RichText {
     id: root

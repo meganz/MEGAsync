@@ -1,9 +1,9 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15 as Qml
+import QtQuick
+import QtQuick.Controls as Qml
 
-import common 1.0
+import common
 
-import components.scrollBars 1.0
+import components.scrollBars
 
 Item {
     id: root
@@ -54,8 +54,8 @@ Item {
             }
         }
 
-        Qml.ScrollBar.vertical: scrollbarVertical
-        Qml.ScrollBar.horizontal: scrollbarHorizontal
+        QmlScrollBar.vertical: scrollbarVertical
+        QmlScrollBar.horizontal: scrollbarHorizontal
     }
 
     ScrollBar {

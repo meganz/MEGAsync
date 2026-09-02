@@ -1,5 +1,5 @@
 pragma Singleton
-import QtQuick 2.15
+import QtQuick
 
 QtObject {
 
@@ -9,7 +9,11 @@ QtObject {
     //   Paths
     // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-    readonly property url imagesPath: Qt.resolvedUrl("../../images/")
+    // Absolute resource base: the images live in the separate theme/common rccs
+    // registered at :/images/..., independent of where this module is embedded
+    // (qt_add_qml_module places it under :/qt/qml/common/, so a relative path
+    // would no longer resolve to the image resources).
+    readonly property url imagesPath: "qrc:/images/"
     readonly property url imagesTokenizablePath: Qt.resolvedUrl(imagesPath + "themed/tokenizable/")
     readonly property url imagesQmlPath: Qt.resolvedUrl(imagesPath + "qml/")
     readonly property url imagesOnboardingPath: Qt.resolvedUrl(imagesQmlPath + "onboarding/")

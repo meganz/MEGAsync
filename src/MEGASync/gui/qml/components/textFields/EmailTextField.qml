@@ -1,6 +1,6 @@
-import common 1.0
+import common
 
-import components.textFields 1.0
+import components.textFields
 
 TextField {
     id: root

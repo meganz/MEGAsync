@@ -1,7 +1,7 @@
-import QtQuick 2.15
+import QtQuick
 
-import components.toolTips 1.0
-import components.texts 1.0 as Texts
+import components.toolTips
+import components.texts as Texts
 
 Texts.Text {
     id: root

@@ -1,4 +1,4 @@
-import components.texts 1.0 as Texts
+import components.texts as Texts
 
 Sizes {
     id: root
