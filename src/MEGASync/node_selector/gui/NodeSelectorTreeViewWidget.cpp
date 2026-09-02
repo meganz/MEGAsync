@@ -515,14 +515,12 @@ bool NodeSelectorTreeViewWidget::event(QEvent* event)
 
 bool NodeSelectorTreeViewWidget::eventFilter(QObject* watched, QEvent* event)
 {
-#ifndef Q_OS_MACOS
     if (watched == ui->tMegaFolders->verticalScrollBar() &&
         (event->type() == QEvent::Show || event->type() == QEvent::Hide))
     {
         updateHeaderDividerGeometry();
         return QWidget::eventFilter(watched, event);
     }
-#endif
     if (event->type() == QEvent::DragEnter)
     {
         if (auto dropEvent = static_cast<QDragEnterEvent*>(event))
@@ -535,10 +533,10 @@ bool NodeSelectorTreeViewWidget::eventFilter(QObject* watched, QEvent* event)
             {
                 // On the empty page the drop target is the current folder; on the tree it is
                 // the hovered item.
-                auto sourceIndex =
-                    (ui->stackedWidget->currentWidget() != ui->treeViewPage) ?
-                        mModel->getCurrentRootIndex() :
-                        mProxyModel->mapToSource(ui->tMegaFolders->indexAt(dropEvent->pos()));
+                auto sourceIndex = (ui->stackedWidget->currentWidget() != ui->treeViewPage) ?
+                                       mModel->getCurrentRootIndex() :
+                                       mProxyModel->mapToSource(ui->tMegaFolders->indexAt(
+                                           dropEvent->position().toPoint()));
 
                 if (mModel->canDropMimeData(dropEvent->mimeData(),
                                             Qt::MoveAction,
@@ -788,11 +786,9 @@ void NodeSelectorTreeViewWidget::setupHeaderDivider()
     // The header geometry is not valid during construction; defer the first placement.
     QTimer::singleShot(0, this, &NodeSelectorTreeViewWidget::updateHeaderDividerGeometry);
 
-#ifndef Q_OS_MACOS
-    // On Linux the scrollbar show/hide does not always trigger a viewport resize, so install an
+    // The scrollbar show/hide does not always trigger a viewport resize, so install an
     // event filter to catch those transitions and re-run the geometry update explicitly.
     ui->tMegaFolders->verticalScrollBar()->installEventFilter(this);
-#endif
 }
 
 void NodeSelectorTreeViewWidget::updateHeaderDividerGeometry()
@@ -802,16 +798,16 @@ void NodeSelectorTreeViewWidget::updateHeaderDividerGeometry()
 
     int dividerWidth = ui->treeViewPage->width();
 
-#ifndef Q_OS_MACOS
-    // On Linux the vertical scrollbar spans up to the header height, so a full-width divider would
-    // be painted on top of the scrollbar. Trim the divider by the scrollbar width while it is
-    // visible so the separator stops before the scrollbar.
+    // The vertical scrollbar spans up to the header height (on macOS too since Qt6:
+    // QStyleSheetStyle disables transient scrollbars when QScrollBar is styled, so the
+    // header-avoidance in QAbstractScrollArea::layoutChildren no longer runs), so a full-width
+    // divider would be painted on top of the scrollbar. Trim the divider by the scrollbar width
+    // while it is visible so the separator stops before the scrollbar.
     auto* verticalScrollBar = ui->tMegaFolders->verticalScrollBar();
     if (verticalScrollBar && verticalScrollBar->isVisible())
     {
         dividerWidth = ui->tMegaFolders->viewport()->width();
     }
-#endif
 
     ui->headerDivider->setGeometry(0, dividerY, dividerWidth, ui->headerDivider->height());
     ui->headerDivider->raise();

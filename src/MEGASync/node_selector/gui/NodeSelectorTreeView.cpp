@@ -135,7 +135,8 @@ void NodeSelectorTreeView::drawBranches(QPainter* painter,
 
     QSize iconSize(16, 16);
 
-    QStyleOptionViewItem opt = viewOptions();
+    QStyleOptionViewItem opt;
+    initViewItemOption(&opt);
 
     opt.rect = rect;
     opt.rect.setHeight(iconSize.width());
@@ -1056,7 +1057,7 @@ void NodeSelectorTreeView::dragMoveEvent(QDragMoveEvent* event)
     if (proxyModel()->getMegaModel()->acceptDragAndDrop(event->mimeData()))
     {
         // get drop index
-        const QModelIndex posIndex = indexAt(event->pos());
+        const QModelIndex posIndex = indexAt(event->position().toPoint());
 
         // When dropping over a row, the target is resolved from that item; when dropping over
         // the empty area of the view, the target is the current folder (the view's root index).
@@ -1126,7 +1127,7 @@ void NodeSelectorTreeView::dropEvent(QDropEvent* event)
         if (!urlList.isEmpty())
         {
             // get drop index
-            QModelIndex dropIndex = indexAt(event->pos());
+            QModelIndex dropIndex = indexAt(event->position().toPoint());
 
             auto dialog = DialogOpener::findDialog<NodeSelector>();
 

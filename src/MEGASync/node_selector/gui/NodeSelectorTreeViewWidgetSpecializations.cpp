@@ -147,33 +147,31 @@ void NodeSelectorTreeViewWidgetIncomingShares::makeViewConnections()
         return;
     }
 
-    connect(
-        incomingSharesModel,
-        &NodeSelectorModelIncomingShares::incomingShareInfoChanged,
-        this,
-        [this](mega::MegaHandle handle)
-        {
-            emit incomingShareAccessChanged();
-
-            const auto rootIndex = getCurrentRootIndex();
-            if (!rootIndex.isValid())
+    connect(incomingSharesModel,
+            &NodeSelectorModelIncomingShares::incomingShareInfoChanged,
+            this,
+            [this](mega::MegaHandle handle)
             {
-                return;
-            }
+                emit incomingShareAccessChanged();
 
-            if (getHandleByIndex(rootIndex) == handle)
-            {
-                notifyViewStateChanged();
-                return;
-            }
+                const auto rootIndex = getCurrentRootIndex();
+                if (!rootIndex.isValid())
+                {
+                    return;
+                }
 
-            const auto incomingShareIndex = getParentIncomingShareByIndex(rootIndex);
-            if (incomingShareIndex.isValid() && getHandleByIndex(incomingShareIndex) == handle)
-            {
-                notifyViewStateChanged();
-            }
-        },
-        Qt::UniqueConnection);
+                if (getHandleByIndex(rootIndex) == handle)
+                {
+                    notifyViewStateChanged();
+                    return;
+                }
+
+                const auto incomingShareIndex = getParentIncomingShareByIndex(rootIndex);
+                if (incomingShareIndex.isValid() && getHandleByIndex(incomingShareIndex) == handle)
+                {
+                    notifyViewStateChanged();
+                }
+            });
 }
 
 QString NodeSelectorTreeViewWidgetIncomingShares::getRootText() const

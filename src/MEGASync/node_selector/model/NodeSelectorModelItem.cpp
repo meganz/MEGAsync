@@ -203,7 +203,7 @@ int NodeSelectorModelItem::getNumChildren()
     }
     else if (!areChildrenInitialized())
     {
-        return mChildrenCounter;
+        return static_cast<int>(mChildrenCounter);
     }
 
     return static_cast<int>(mChildItems.size());

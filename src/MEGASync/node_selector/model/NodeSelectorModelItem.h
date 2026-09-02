@@ -112,7 +112,7 @@ protected:
     QString mOwnerEmail;
     Status mStatus;
     bool mRequestingChildren;
-    int mChildrenCounter;
+    qsizetype mChildrenCounter;
     bool mShowFiles;
     bool mChildrenAreInit;
     // Atomic: read from the proxy's concurrent sort/filter job (pool thread) while the GUI
