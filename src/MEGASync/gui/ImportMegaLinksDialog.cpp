@@ -15,6 +15,8 @@
 #include <QFileDialog>
 #include <QPointer>
 
+#include <algorithm>
+
 using namespace mega;
 
 ImportMegaLinksDialog::ImportMegaLinksDialog(const QStringList& linkList, QWidget *parent)
@@ -28,7 +30,7 @@ ImportMegaLinksDialog::ImportMegaLinksDialog(const QStringList& linkList, QWidge
 {
     ui->setupUi(this);
 
-    static const auto MAX_ITEMS_DISPLAYED = 8;
+    static constexpr qsizetype MAX_ITEMS_DISPLAYED = 8;
     const auto nbItems(linkList.size());
     mSelectedItems.resize(nbItems);
 
@@ -45,7 +47,8 @@ ImportMegaLinksDialog::ImportMegaLinksDialog(const QStringList& linkList, QWidge
         mSelectedItems[i] = false;
     }
 
-    const auto extraSlots = static_cast<int>(std::min(MAX_ITEMS_DISPLAYED, nbItems) - 1);
+    const auto visibleItems = std::min(MAX_ITEMS_DISPLAYED, nbItems);
+    const auto extraSlots = static_cast<int>(std::max<qsizetype>(0, visibleItems - 1));
     ui->linkList->setFixedHeight(ui->linkList->minimumHeight() + ui->linkList->sizeHintForRow(0) * extraSlots);
     adjustSize();
     setFixedHeight(height());

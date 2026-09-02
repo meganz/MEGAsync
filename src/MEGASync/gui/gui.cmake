@@ -71,6 +71,7 @@ set(DESKTOP_APP_GUI_HEADERS
     ${CMAKE_CURRENT_LIST_DIR}/qml/QmlDialogWrapper.h
     ${CMAKE_CURRENT_LIST_DIR}/qml/QmlDialogWrapperUtilities.h
     ${CMAKE_CURRENT_LIST_DIR}/qml/QmlWidgetWrapper.h
+    ${CMAKE_CURRENT_LIST_DIR}/qml/QmlModuleType.h
     ${CMAKE_CURRENT_LIST_DIR}/qml/QmlDialogManager.h
     ${CMAKE_CURRENT_LIST_DIR}/qml/QmlManager.h
     ${CMAKE_CURRENT_LIST_DIR}/qml/QmlTheme.h

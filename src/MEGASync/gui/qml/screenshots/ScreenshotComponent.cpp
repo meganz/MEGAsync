@@ -18,9 +18,9 @@ void ScreenshotComponent::enableScreenshotUploads()
     ScreenshotsController::instance()->onEnableOfferAccepted();
 }
 
-QUrl ScreenshotComponent::getQmlUrl()
+QmlModuleType ScreenshotComponent::getQmlModuleType()
 {
-    return QUrl(QString::fromUtf8("qrc:/screenshots/Screenshot.qml"));
+    return {QStringLiteral("screenshots"), QStringLiteral("Screenshot")};
 }
 
 void ScreenshotComponent::registerQmlModules()

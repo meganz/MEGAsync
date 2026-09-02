@@ -26,9 +26,9 @@ OfferComponent::OfferComponent(QObject* parent):
 
 OfferComponent::~OfferComponent() {}
 
-QUrl OfferComponent::getQmlUrl()
+QmlModuleType OfferComponent::getQmlModuleType()
 {
-    return QUrl(QLatin1String("qrc:/offer/OfferDialog.qml"));
+    return {QStringLiteral("offer"), QStringLiteral("OfferDialog")};
 }
 
 void OfferComponent::registerQmlModules()

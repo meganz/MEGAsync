@@ -10,7 +10,7 @@ class ScreenshotComponent: public QMLComponent
 public:
     explicit ScreenshotComponent(QObject* parent = nullptr);
 
-    QUrl getQmlUrl() override;
+    QmlModuleType getQmlModuleType() override;
 
     // Called from QML when the user accepts the one-time enable offer.
     Q_INVOKABLE void enableScreenshotUploads();

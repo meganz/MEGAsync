@@ -17,7 +17,7 @@ public:
     explicit MessageDialogComponent(QObject* parent, QPointer<MessageDialogData> data);
     virtual ~MessageDialogComponent() = default;
 
-    QUrl getQmlUrl() override;
+    QmlModuleType getQmlModuleType() override;
     QList<QObject*> getInstancesFromContext() override;
 
     static void registerQmlModules();

@@ -105,6 +105,12 @@ void MegaProxyStyle::drawPrimitive(QStyle::PrimitiveElement element, const QStyl
         }
     }
 
+    if ((element == QStyle::PE_PanelItemViewItem || element == QStyle::PE_PanelItemViewRow) &&
+        dynamic_cast<const QTreeView*>(widget))
+    {
+        return;
+    }
+
     if (element == QStyle::PE_IndicatorItemViewItemDrop && !option->rect.isNull())
     {
         auto view = dynamic_cast<const QAbstractItemView*>(widget);
@@ -184,6 +190,35 @@ int MegaProxyStyle::pixelMetric(PixelMetric metric, const QStyleOption * option,
         return 24;
     }
     return QProxyStyle::pixelMetric(metric, option, widget);
+}
+
+QSize MegaProxyStyle::sizeFromContents(ContentsType type,
+                                       const QStyleOption* option,
+                                       const QSize& contentsSize,
+                                       const QWidget* widget) const
+{
+#ifdef Q_OS_WIN
+    // Qt 6 Windows native style inflates QSpinBox sizeHint via uxtheme metrics,
+    // producing widgets significantly wider than on Linux/macOS. Recompute the
+    // size to match the geometry defined in WidgetsComponentsStyleSheetsSizes.css:
+    //   - 1px border on each side
+    //   - 5px left padding
+    //   - 18px button strip on the right (::up-button / ::down-button)
+    if (type == CT_SpinBox)
+    {
+        if (const auto spinOpt = qstyleoption_cast<const QStyleOptionSpinBox*>(option))
+        {
+            const int buttonStrip =
+                (spinOpt->buttonSymbols == QAbstractSpinBox::NoButtons) ? 0 : 16;
+            const int frame = spinOpt->frame ? 2 : 0;
+            const int leftPadding = 2;
+            const int width = contentsSize.width() + buttonStrip + frame + leftPadding;
+            const int height = qMax(contentsSize.height() + frame, 20);
+            return QSize(width, height);
+        }
+    }
+#endif
+    return QProxyStyle::sizeFromContents(type, option, contentsSize, widget);
 }
 
 int MegaProxyStyle::styleHint(StyleHint hint, const QStyleOption *option, const QWidget *widget, QStyleHintReturn *returnData) const

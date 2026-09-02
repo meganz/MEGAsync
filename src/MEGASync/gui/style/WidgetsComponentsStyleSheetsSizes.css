@@ -470,26 +470,33 @@ QSpinBox
 border-radius: 8px;
 border-style: solid;
 border-width: 1px;
-height: 25px;
+height: 24px;
 padding-left: 5px;
 /* Regular and Body-2 (inherited by general rule)*/
 }
 
-QSpinBox::up-arrow
+QSpinBox::up-button
 {
-subcontrol-origin: padding;
+subcontrol-origin: border;
 subcontrol-position: top right;
-padding-right: 4px;
-padding-top: 4px;
+width: 12px;
+height: 12px;
+border: none;
+margin-right: 4px;
+margin-top: 2px;
 }
 
-QSpinBox::down-arrow
+QSpinBox::down-button
 {
-subcontrol-origin: padding;
+subcontrol-origin: border;
 subcontrol-position: bottom right;
-padding-right: 4px;
-padding-bottom: 4px;
+width: 12px;
+height: 12px;
+border: none;
+margin-right: 4px;
+margin-bottom: 2px;
 }
+
 
 /*
     SwitchButton

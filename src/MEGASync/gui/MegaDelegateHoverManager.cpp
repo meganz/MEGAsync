@@ -43,7 +43,7 @@ bool MegaDelegateHoverManager::eventFilter(QObject *watched, QEvent *event)
             {
                 if(auto enterEvent = dynamic_cast<QEnterEvent*>(event))
                 {
-                    mCurrentIndex = mView->indexAt(enterEvent->pos());
+                    mCurrentIndex = mView->indexAt(enterEvent->position().toPoint());
                     sendEvent(MegaDelegateHoverEvent::Enter);
                 }
             }

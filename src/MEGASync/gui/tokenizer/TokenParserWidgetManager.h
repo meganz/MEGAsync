@@ -36,6 +36,7 @@ private:
     void loadStandardStyleSheetComponents();
     void onThemeChanged();
     void onUpdateRequested();
+    void updateToolTipPalette();
     void applyTheme(QWidget* widget, bool prependStandardComponents = true);
     void replaceColorTokens(QString& styleSheet, const ColorTokens& colorTokens);
     void removeFrameOnDialogCombos(QWidget* widget);

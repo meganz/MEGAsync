@@ -11,6 +11,7 @@
 #include <QLineEdit>
 #include <QtConcurrent/QtConcurrent>
 #include <QToolButton>
+#include <QToolTip>
 #include <QVariant>
 
 #include <utility>
@@ -57,6 +58,7 @@ TokenParserWidgetManager::TokenParserWidgetManager(QObject* parent):
 
     loadColorThemeJson();
     loadStandardStyleSheetComponents();
+    updateToolTipPalette();
 }
 
 void TokenParserWidgetManager::loadStandardStyleSheetComponents()
@@ -363,7 +365,21 @@ std::shared_ptr<TokenParserWidgetManager> TokenParserWidgetManager::instance()
 
 void TokenParserWidgetManager::onThemeChanged()
 {
+    updateToolTipPalette();
     applyCurrentTheme();
+}
+
+void TokenParserWidgetManager::updateToolTipPalette()
+{
+    // Since Qt6, QStyleSheetStyle no longer lets the stylesheet "color" rule
+    // override palette brushes explicitly set by the application (it checks
+    // QPalette::isBrushSet), and QTipLabel applies QToolTip::palette() to
+    // itself. Keep the tooltip palette in sync with the theme tokens so it
+    // matches the QToolTip rule in the standard components stylesheet.
+    QPalette palette = QToolTip::palette();
+    palette.setColor(QPalette::ToolTipBase, getColor(QLatin1String("background-inverse")));
+    palette.setColor(QPalette::ToolTipText, getColor(QLatin1String("text-inverse")));
+    QToolTip::setPalette(palette);
 }
 
 void TokenParserWidgetManager::tokenizeChildStyleSheets(QWidget* widget)

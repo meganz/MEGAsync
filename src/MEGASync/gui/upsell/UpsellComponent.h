@@ -17,7 +17,7 @@ public:
     explicit UpsellComponent(QWidget* parent, UpsellPlans::ViewMode mode);
     virtual ~UpsellComponent() = default;
 
-    QUrl getQmlUrl() override;
+    QmlModuleType getQmlModuleType() override;
 
     static void registerQmlModules();
 
