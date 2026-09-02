@@ -1,0 +1,350 @@
+#include "WinNativeMenu.h"
+
+#include "IconTokenizer.h"
+#include "Platform.h"
+#include "ThemeManager.h"
+#include "TokenParserWidgetManager.h"
+#include <VersionHelpers.h>
+
+#include <QAction>
+#include <QColor>
+#include <QIcon>
+#include <QImage>
+#include <QList>
+#include <QMenu>
+#include <QPixmap>
+
+#include <string>
+#include <vector>
+#include <windows.h>
+
+// clang-format off
+// <windows.h> must precede <VersionHelpers.h>, which depends on its types.
+#include <windows.h>
+#include <VersionHelpers.h>
+// clang-format on
+
+namespace
+{
+
+// ---------------------------------------------------------------------------
+// Dark-mode (undocumented uxtheme ordinals, the same ones Explorer uses). This
+// lets the SYSTEM draw our native menu dark (and, on Win11, rounded) by itself
+// — no owner-draw needed. Loaded lazily; degrades to light if unavailable.
+// ---------------------------------------------------------------------------
+enum class PreferredAppMode
+{
+    Default = 0,
+    AllowDark = 1
+};
+
+using SetPreferredAppModeFn = PreferredAppMode(WINAPI*)(PreferredAppMode);
+using RefreshImmersiveColorPolicyStateFn = void(WINAPI*)();
+using FlushMenuThemesFn = void(WINAPI*)();
+
+FlushMenuThemesFn pFlushMenuThemes = nullptr;
+
+// Opt the whole process into dark menus (ordinal 135 SetPreferredAppMode +
+// 104 RefreshImmersiveColorPolicyState). The system then draws our native menu
+// dark when the OS is dark; pFlushMenuThemes (136) applies live theme changes.
+void initDarkMode()
+{
+    static bool initialized = false;
+    if (initialized)
+    {
+        return;
+    }
+    initialized = true;
+
+    if (!IsWindows10OrGreater())
+    {
+        return;
+    }
+
+    HMODULE ux = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!ux)
+    {
+        return;
+    }
+
+    auto setPreferredAppMode =
+        reinterpret_cast<SetPreferredAppModeFn>(GetProcAddress(ux, MAKEINTRESOURCEA(135)));
+    auto refreshPolicy = reinterpret_cast<RefreshImmersiveColorPolicyStateFn>(
+        GetProcAddress(ux, MAKEINTRESOURCEA(104)));
+    pFlushMenuThemes =
+        reinterpret_cast<FlushMenuThemesFn>(GetProcAddress(ux, MAKEINTRESOURCEA(136)));
+
+    if (setPreferredAppMode)
+    {
+        setPreferredAppMode(PreferredAppMode::AllowDark);
+    }
+    if (refreshPolicy)
+    {
+        refreshPolicy();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// DPI handling: size the menu icons for the DPI of the monitor under the cursor
+// (MEGAsync scales via QT_SCALE_FACTOR, so Qt's devicePixelRatio can't be
+// trusted; we ask Windows directly).
+// ---------------------------------------------------------------------------
+UINT cursorMonitorDpi()
+{
+    POINT pt;
+    GetCursorPos(&pt);
+    HMONITOR monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+
+    using GetDpiForMonitorFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+    static auto getDpiForMonitor = reinterpret_cast<GetDpiForMonitorFn>(
+        GetProcAddress(LoadLibraryW(L"shcore.dll"), "GetDpiForMonitor"));
+
+    if (getDpiForMonitor && monitor)
+    {
+        UINT dpiX = 0;
+        UINT dpiY = 0;
+        if (SUCCEEDED(getDpiForMonitor(monitor, 0 /*MDT_EFFECTIVE_DPI*/, &dpiX, &dpiY)) && dpiX)
+        {
+            return dpiX;
+        }
+    }
+    return 96;
+}
+
+int menuIconSidePx()
+{
+    // 16 logical px is the conventional small-menu-icon size, scaled to the DPI
+    // of the monitor under the cursor (Qt's devicePixelRatio is unreliable here
+    // because MEGAsync scales via QT_SCALE_FACTOR).
+    return MulDiv(16, static_cast<int>(cursorMonitorDpi()), 96);
+}
+
+// ---------------------------------------------------------------------------
+// Icon: render the action's icon at menu size and recolor it to its design
+// token so it's visible in both light and dark menus. Rebuilt each popup, so
+// it follows the OS theme automatically.
+// ---------------------------------------------------------------------------
+QPixmap themedIcon(const QAction* action, int side)
+{
+    if (!action || action->icon().isNull() || side <= 0)
+    {
+        return QPixmap();
+    }
+
+    QPixmap pixmap = action->icon().pixmap(QSize(side, side));
+
+    const QString token = action->property("icon-token").toString();
+    if (!token.isEmpty())
+    {
+        const QColor color = TokenParserWidgetManager::instance()->getColor(
+            token,
+            ThemeManager::instance()->getColorSchemaString(
+                Platform::getInstance()->getCurrentThemeAppearance().systemScheme));
+        if (auto recolored = IconTokenizer::changePixmapColor(pixmap, color))
+        {
+            pixmap = *recolored;
+        }
+    }
+
+    QImage img = pixmap.toImage();
+    img.setDevicePixelRatio(1.0);
+    if (img.width() != side || img.height() != side)
+    {
+        img = img.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    return QPixmap::fromImage(img);
+}
+
+// Converts a pixmap to a 32bpp top-down DIB section for use as a menu item
+// bitmap (Win32 honors the alpha channel of 32bpp ARGB menu bitmaps).
+HBITMAP toMenuBitmap(const QPixmap& pixmap)
+{
+    if (pixmap.isNull())
+    {
+        return nullptr;
+    }
+
+    QImage img = pixmap.toImage();
+    if (img.isNull())
+    {
+        return nullptr;
+    }
+    img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = img.width();
+    bi.bmiHeader.biHeight = -img.height(); // negative => top-down
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+
+    void* bits = nullptr;
+    HDC screenDc = GetDC(nullptr);
+    HBITMAP bmp = CreateDIBSection(screenDc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    ReleaseDC(nullptr, screenDc);
+
+    if (bmp && bits)
+    {
+        const int rowBytes = img.width() * 4;
+        for (int y = 0; y < img.height(); ++y)
+        {
+            memcpy(static_cast<uchar*>(bits) + y * rowBytes, img.scanLine(y), rowBytes);
+        }
+    }
+    return bmp;
+}
+
+// Hidden, foreground-capable owner window. TrackPopupMenuEx needs a real HWND
+// so the menu can take focus and dismiss on outside clicks.
+HWND ownerWindow()
+{
+    static HWND hwnd = nullptr;
+    if (hwnd)
+    {
+        return hwnd;
+    }
+
+    static const wchar_t* kClassName = L"MEGAsyncNativeTrayMenuOwner";
+    WNDCLASSEXW wc = {};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = kClassName;
+    RegisterClassExW(&wc);
+
+    hwnd = CreateWindowExW(0,
+                           kClassName,
+                           L"",
+                           WS_POPUP,
+                           0,
+                           0,
+                           0,
+                           0,
+                           nullptr,
+                           nullptr,
+                           wc.hInstance,
+                           nullptr);
+    return hwnd;
+}
+
+// Builds a plain, system-drawn HMENU from `actions`. `actionsById` maps each
+// command id (id = index + 1) to its QAction; `bitmaps` holds the icon DIBs to
+// free after the menu closes.
+HMENU buildMenu(const QList<QAction*>& actions,
+                std::vector<QAction*>& actionsById,
+                std::vector<HBITMAP>& bitmaps,
+                int iconSide)
+{
+    HMENU hmenu = CreatePopupMenu();
+    if (!hmenu)
+    {
+        return nullptr;
+    }
+
+    for (QAction* action: actions)
+    {
+        if (!action || !action->isVisible())
+        {
+            continue;
+        }
+
+        MENUITEMINFOW mii = {};
+        mii.cbSize = sizeof(mii);
+
+        if (action->isSeparator())
+        {
+            mii.fMask = MIIM_FTYPE;
+            mii.fType = MFT_SEPARATOR;
+            InsertMenuItemW(hmenu, static_cast<UINT>(GetMenuItemCount(hmenu)), TRUE, &mii);
+            continue;
+        }
+
+        std::wstring text = action->text().toStdWString();
+
+        mii.fMask = MIIM_STRING | MIIM_STATE | MIIM_FTYPE;
+        mii.fType = MFT_STRING;
+        mii.fState = action->isEnabled() ? MFS_ENABLED : MFS_GRAYED;
+        mii.dwTypeData = text.data();
+
+        if (action->menu())
+        {
+            mii.fMask |= MIIM_SUBMENU;
+            mii.hSubMenu = buildMenu(action->menu()->actions(), actionsById, bitmaps, iconSide);
+        }
+        else
+        {
+            actionsById.push_back(action);
+            mii.fMask |= MIIM_ID;
+            mii.wID = static_cast<UINT>(actionsById.size()); // 1-based
+        }
+
+        if (HBITMAP bmp = toMenuBitmap(themedIcon(action, iconSide)))
+        {
+            mii.fMask |= MIIM_BITMAP;
+            mii.hbmpItem = bmp;
+            bitmaps.push_back(bmp);
+        }
+
+        InsertMenuItemW(hmenu, static_cast<UINT>(GetMenuItemCount(hmenu)), TRUE, &mii);
+    }
+
+    return hmenu;
+}
+
+} // namespace
+
+bool WinNativeMenu::popup(const QList<QAction*>& actions)
+{
+    initDarkMode();
+
+    HWND owner = ownerWindow();
+    if (!owner)
+    {
+        return false;
+    }
+
+    if (pFlushMenuThemes)
+    {
+        pFlushMenuThemes(); // pick up live OS light/dark changes
+    }
+
+    POINT cursor;
+    GetCursorPos(&cursor);
+
+    const int iconSide = menuIconSidePx();
+    std::vector<QAction*> actionsById;
+    std::vector<HBITMAP> bitmaps;
+    HMENU hmenu = buildMenu(actions, actionsById, bitmaps, iconSide);
+    if (!hmenu)
+    {
+        return false;
+    }
+
+    SetForegroundWindow(owner);
+
+    const UINT command = TrackPopupMenuEx(hmenu,
+                                          TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,
+                                          cursor.x,
+                                          cursor.y,
+                                          owner,
+                                          nullptr);
+
+    PostMessageW(owner, WM_NULL, 0, 0);
+
+    DestroyMenu(hmenu);
+    for (HBITMAP bmp: bitmaps)
+    {
+        DeleteObject(bmp);
+    }
+
+    if (command >= 1 && command <= static_cast<UINT>(actionsById.size()))
+    {
+        if (QAction* chosen = actionsById[command - 1])
+        {
+            chosen->trigger();
+        }
+    }
+
+    return true;
+}

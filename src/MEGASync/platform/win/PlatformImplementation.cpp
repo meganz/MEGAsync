@@ -21,7 +21,6 @@
 #include <QOperatingSystemVersion>
 #include <QScreen>
 #include <QSettings>
-#include <QtPlatformHeaders/QWindowsWindowFunctions>
 
 #include <comdef.h>
 #include <dpapi.h>
@@ -80,8 +79,9 @@ void PlatformImplementation::initialize(int, char *[])
                 std::make_shared<RecursiveShellNotifier>(baseNotifier)
                 );
 
-    //In order to show dialogs when the application is inactive (for example, from the webclient)
-    QWindowsWindowFunctions::setWindowActivationBehavior(QWindowsWindowFunctions::AlwaysActivateWindow);
+    // In order to show dialogs when the application is inactive (for example, from the webclient)
+    //  Verify and test on Qt6, this function is not available
+    //  QWindowsWindowFunctions::setWindowActivationBehavior(QWindowsWindowFunctions::AlwaysActivateWindow);
 
     watcher = new WinThemeWatcher(this);
 
@@ -625,28 +625,6 @@ void PlatformImplementation::setRenderingBackend() const
     }
     else
     {
-        // Default to ANGLE to mitigate driver issues
-        MegaApi::log(MegaApi::LOG_LEVEL_INFO, "Setting QT_OPENGL value to \"angle\"");
-        qputenv("QT_OPENGL", "angle");
-
-        auto qtAnglePlatform = qEnvironmentVariable("QT_ANGLE_PLATFORM");
-        if (!qtAnglePlatform.isEmpty())
-        {
-            MegaApi::log(MegaApi::LOG_LEVEL_INFO,
-                         QString::fromUtf8("Using system QT_ANGLE_PLATFORM value: %1")
-                             .arg(qtAnglePlatform)
-                             .toUtf8()
-                             .constData());
-        }
-        else
-        {
-            // Default to WARP
-            MegaApi::log(MegaApi::LOG_LEVEL_INFO, "Setting QT_ANGLE_PLATFORM value to \"warp\"");
-            qputenv("QT_ANGLE_PLATFORM", "warp");
-        }
-
-        QCoreApplication::setAttribute(Qt::AA_UseOpenGLES);
-
         // Improve QtQuickWidget compatibility
         QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     }
@@ -1304,13 +1282,13 @@ bool PlatformImplementation::loadThemeResource(const QString& theme)
         QResource::unregisterResource(currentTheme);
     }
 
-    QStringList rccFiles =
-        QStringList()
-        << QCoreApplication::applicationDirPath() + QString::fromUtf8("/Resources_common.rcc")
-        << QCoreApplication::applicationDirPath() + QString::fromUtf8("/Resources_qml.rcc")
-        << QCoreApplication::applicationDirPath() + QString::fromUtf8("/qml.rcc")
-        << QCoreApplication::applicationDirPath() +
-               QString::fromUtf8("/Resources_%1.rcc").arg(theme.toLower());
+    QStringList rccFiles = QStringList()
+                           << QCoreApplication::applicationDirPath() +
+                                  QString::fromUtf8("/Resources_common.rcc")
+                           << QCoreApplication::applicationDirPath() +
+                                  QString::fromUtf8("/Resources_qml.rcc")
+                           << QCoreApplication::applicationDirPath() +
+                                  QString::fromUtf8("/Resources_%1.rcc").arg(theme.toLower());
 
     bool allLoaded = loadRccResources(rccFiles);
 
