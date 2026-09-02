@@ -1,18 +1,18 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.views 1.0
+import components.views
 
-import onboard 1.0
-import onboard.syncs_types.backups 1.0
+import onboard
+import onboard.syncs_types.backups
 
-import LoginController 1.0
-import SettingsTabIds 1.0
+import LoginController
+import SettingsDialog
 
-import ServiceUrls 1.0
+import ServiceUrls
 
 Rectangle {
     id: root

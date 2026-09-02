@@ -1,11 +1,11 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.buttons 1.0
-import components.progressBars 1.0
+import components.texts as Texts
+import components.buttons
+import components.progressBars
 
 Item {
     id: root

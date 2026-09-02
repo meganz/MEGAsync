@@ -1,15 +1,15 @@
-import QtQuick.Layouts 1.15
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.pages 1.0
+import components.pages
 
-import backups 1.0
+import backups
 
-import onboard 1.0
+import onboard
 
-import BackupCandidatesProxyModel 1.0
-import BackupCandidates 1.0
+import BackupCandidatesProxyModel
+import BackupCandidates
 
 FooterButtonsPage {
     id: root

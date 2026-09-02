@@ -1,9 +1,9 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import OnboardingQmlDialog 1.0
-import SyncInfo 1.0
+import OnboardingQmlDialog
+import SyncInfo
 
 OnboardingQmlDialog {
     id: window

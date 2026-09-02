@@ -1,16 +1,16 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.accountData 1.0
-import components.pages 1.0
+import components.accountData
+import components.pages
 
-import backups 1.0
+import backups
 
-import onboard 1.0
+import onboard
 
-import BackupCandidatesProxyModel 1.0
+import BackupCandidatesProxyModel
 
 FooterButtonsPage {
     id: root

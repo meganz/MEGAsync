@@ -1,11 +1,11 @@
-import QtQuick 2.15
+import QtQuick
 
-import onboard 1.0
-import onboard.syncs_types 1.0
+import onboard
+import onboard.syncs_types
 
-import BackupsComponent 1.0
-import BackupCandidates 1.0
-import SyncInfo 1.0
+import BackupsComponent
+import BackupCandidates
+import SyncInfo
 
 BackupsFlow {
     id: root

@@ -1,8 +1,8 @@
-import QtQuick.Layouts 1.15
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.buttons 1.0
+import components.buttons
 
 CardHorizontalButton {
     id: root

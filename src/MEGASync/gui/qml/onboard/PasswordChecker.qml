@@ -1,8 +1,8 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import PasswordStrengthChecker 1.0
+import PasswordStrengthChecker
 
 Item {
     id: root

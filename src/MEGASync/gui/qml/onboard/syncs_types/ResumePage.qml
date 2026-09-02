@@ -1,11 +1,11 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import backups 1.0 as Backup
-import syncs 1.0
+import backups as Backup
+import syncs
 
-import onboard 1.0
+import onboard
 
 ResumePageForm {
     id: root

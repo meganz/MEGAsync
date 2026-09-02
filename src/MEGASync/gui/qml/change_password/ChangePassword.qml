@@ -1,11 +1,11 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import components.views 1.0
-import components.textFields 1.0
+import components.views
+import components.textFields
 
-import ChangePasswordComponents 1.0
+import ChangePasswordComponents
 
 ChangePasswordDialog {
     id: window
