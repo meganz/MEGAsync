@@ -31,6 +31,8 @@ target_sources_conditional(${ExecutableTarget}
    ${CMAKE_CURRENT_LIST_DIR}/win/WinAPIShell.h
    ${CMAKE_CURRENT_LIST_DIR}/win/WindowsFileAttributePath.h
    ${CMAKE_CURRENT_LIST_DIR}/win/DesktopManager.h
+   ${CMAKE_CURRENT_LIST_DIR}/win/WinNativeMenu.h
+   ${CMAKE_CURRENT_LIST_DIR}/win/WinTrayMenu.h
    ${CMAKE_CURRENT_LIST_DIR}/win/PlatformImplementation.cpp
    ${CMAKE_CURRENT_LIST_DIR}/win/RecursiveShellNotifier.cpp
    ${CMAKE_CURRENT_LIST_DIR}/win/ThreadedQueueShellNotifier.cpp
@@ -40,6 +42,8 @@ target_sources_conditional(${ExecutableTarget}
    ${CMAKE_CURRENT_LIST_DIR}/win/PowerOptions.cpp
    ${CMAKE_CURRENT_LIST_DIR}/win/PlatformStrings.cpp
    ${CMAKE_CURRENT_LIST_DIR}/win/DesktopManager.cpp
+   ${CMAKE_CURRENT_LIST_DIR}/win/WinNativeMenu.cpp
+   ${CMAKE_CURRENT_LIST_DIR}/win/WinTrayMenu.cpp
    ${CMAKE_CURRENT_LIST_DIR}/win/Laf.h.in
    ${CMAKE_CURRENT_LIST_DIR}/win/WinThemeWatcher.h
    ${CMAKE_CURRENT_LIST_DIR}/win/WinThemeWatcher.cpp
@@ -137,12 +141,10 @@ elseif (APPLE)
         "-framework ServiceManagement"
     )
 else ()
-    find_package(Qt5 REQUIRED COMPONENTS X11Extras DBus)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS DBus)
     target_link_libraries(${ExecutableTarget}
         PRIVATE
-        Qt5::X11Extras
-        xcb
-        Qt5::DBus
+        Qt6::DBus
     )
     target_compile_definitions(${ExecutableTarget}
         PUBLIC
