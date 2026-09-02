@@ -1,9 +1,9 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
+import QtQuick
+import QtQuick.Controls
 
-import common 1.0
+import common
 
-import components.views 1.0
+import components.views
 
 Item {
     id: root

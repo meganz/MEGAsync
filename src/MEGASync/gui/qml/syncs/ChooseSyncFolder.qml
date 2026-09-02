@@ -1,15 +1,15 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
-import QtQuick.Controls 2.15
-import QtQuick.Dialogs 1.3
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
+import QtQuick.Dialogs
 
-import common 1.0
+import common
 
-import components.buttons 1.0
-import components.textFields 1.0
+import components.buttons
+import components.textFields
 
-import syncs 1.0
-import SyncsComponents 1.0
+import syncs
+import SyncsComponents
 
 FocusScope {
     id: root

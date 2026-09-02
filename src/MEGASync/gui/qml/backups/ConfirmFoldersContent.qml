@@ -1,13 +1,13 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.textFields 1.0
+import components.texts as Texts
+import components.textFields
 
-import BackupCandidates 1.0
-import BackupCandidatesProxyModel 1.0
-import QmlDeviceName 1.0
+import BackupCandidates
+import BackupCandidatesProxyModel
+import QmlDeviceName
 
 Column {
     id: root

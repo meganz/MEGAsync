@@ -1,10 +1,10 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.images 1.0
-import components.buttons 1.0
+import components.images
+import components.buttons
 
 /*
   Shared "no items yet" placeholder for the Syncs and Backups settings tabs:

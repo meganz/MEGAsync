@@ -1,14 +1,14 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import components.views 1.0
-import components.steps 1.0
+import components.views
+import components.steps
 
-import BackupsComponent 1.0
-import SyncInfo 1.0
+import BackupsComponent
+import SyncInfo
 
-import ServiceUrls 1.0
+import ServiceUrls
 
 SyncsQmlDialog {
     id: window

@@ -1,14 +1,14 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.images 1.0
-import components.texts 1.0
-import components.buttons 1.0
+import components.images
+import components.texts
+import components.buttons
 
-import BackupSettingsModel 1.0
+import BackupSettingsModel
 
 Item {
     id: root
