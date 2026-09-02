@@ -18,15 +18,28 @@ GuestQmlDialog::GuestQmlDialog(QWindow *parent)
 
 bool GuestQmlDialog::isHiddenForLongTime() const
 {
-    return (QDateTime::currentMSecsSinceEpoch() - mLastHideTime) > 500;
+    // A visible popup (including one mid fade-out) must swallow the tray
+    // click: that IS the toggle-close. The visibility check was removed in
+    // SNC-6639 because the 1x1 "ghost" window stayed visible forever and
+    // blocked re-shows; that root cause is now fixed by the minimum-size
+    // fixup in DialogOpener::showDialogImpl, so the check is safe again.
+    return !isVisible() && (QDateTime::currentMSecsSinceEpoch() - mLastHideTime) > 500;
 }
 
 void GuestQmlDialog::realocate()
 {
+    // Use the effective size: on the first show the native geometry can
+    // still be 1x1 (the QML fixed size is not flushed yet, see SNC-6639),
+    // which would offset the popup by its own width/height.
+    QRect rect = geometry();
+    rect.setSize(rect.size().expandedTo(QSize(minimumWidth(), minimumHeight())));
+
     int posx, posy;
-    Platform::getInstance()->calculateInfoDialogCoordinates(geometry(), &posx, &posy);
-    setX(posx);
-    setY(posy);
+    Platform::getInstance()->calculateInfoDialogCoordinates(rect, &posx, &posy);
+
+    // Single native move: setX()+setY() are two separate moves and the
+    // window can be presented in between (visible hop on Qt6).
+    setPosition(posx, posy);
 }
 
 void GuestQmlDialog::showEvent(QShowEvent *event)

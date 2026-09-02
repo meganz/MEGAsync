@@ -36,9 +36,9 @@ Onboarding::Onboarding(QObject* parent):
     QQuickWindow::setDefaultAlphaBuffer(true);
 }
 
-QUrl Onboarding::getQmlUrl()
+QmlModuleType Onboarding::getQmlModuleType()
 {
-    return QUrl(QString::fromUtf8("qrc:/onboard/OnboardingDialog.qml"));
+    return {QStringLiteral("onboard"), QStringLiteral("OnboardingDialog")};
 }
 
 void Onboarding::openPreferences(int tabIndex) const
