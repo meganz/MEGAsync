@@ -75,9 +75,9 @@ void SyncsComponent::updateDefaultFolders()
     mSyncs->updateDefaultFolders();
 }
 
-QUrl SyncsComponent::getQmlUrl()
+QmlModuleType SyncsComponent::getQmlModuleType()
 {
-    return QUrl(QString::fromUtf8("qrc:/syncs/SyncsDialog.qml"));
+    return {QStringLiteral("syncs"), QStringLiteral("SyncsDialog")};
 }
 
 void SyncsComponent::registerQmlModules()

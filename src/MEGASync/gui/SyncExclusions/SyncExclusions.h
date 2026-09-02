@@ -60,7 +60,7 @@ public:
     std::pair<unsigned long long, int> fromDisplay(double value , int unit) const;
     std::pair<double, int> toDisplay(unsigned long long value , int unit) const;
 
-    QUrl getQmlUrl() override;
+    QmlModuleType getQmlModuleType() override;
 
 public slots:
     void applyChanges();

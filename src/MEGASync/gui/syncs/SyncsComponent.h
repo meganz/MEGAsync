@@ -14,7 +14,7 @@ class SyncsComponent : public QMLComponent
 public:
     explicit SyncsComponent(QObject* parent = 0);
 
-    QUrl getQmlUrl() override;
+    QmlModuleType getQmlModuleType() override;
 
     static void registerQmlModules();
 

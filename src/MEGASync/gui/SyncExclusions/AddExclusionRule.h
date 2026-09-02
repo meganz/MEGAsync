@@ -10,7 +10,7 @@ class AddExclusionRule : public QMLComponent
 public:
     explicit AddExclusionRule(QObject *parent = nullptr, const QStringList &folders = {});
 
-    QUrl getQmlUrl() override;
+    QmlModuleType getQmlModuleType() override;
 
     Q_INVOKABLE void appendRuleToFolders(int targetType, int wildCard, QString ruleValue);
     static void copyCurrentRulesTo(const QString& sourceFolder, const QString& targetFolder);
