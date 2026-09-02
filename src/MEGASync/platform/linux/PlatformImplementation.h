@@ -5,9 +5,6 @@
 #include "ExtServer.h"
 #include "NotifyServer.h"
 
-#include <xcb/xcb.h>
-#include <xcb/xproto.h>
-
 #ifndef QT_NO_DBUS
 #include <QDBusMessage>
 #endif
@@ -78,7 +75,6 @@ public:
     static QString gnomeCaptureFolderName();
 
 private:
-    static xcb_atom_t getAtom(xcb_connection_t* const connection, const char* name);
     bool isFedoraWithGnome();
     void promptFedoraGnomeUser();
     bool installAppIndicatorForFedoraGnome();

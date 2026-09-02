@@ -14,7 +14,6 @@
 #include <QScreen>
 #include <QSet>
 #include <QVariantMap>
-#include <QX11Info>
 #include <sys/statvfs.h>
 
 #include <libintl.h>
@@ -423,7 +422,6 @@ bool PlatformImplementation::loadThemeResource(const QString& theme)
     QStringList rccFiles =
         QStringList() << execPath + QString::fromUtf8("/Resources_common.rcc")
                       << execPath + QString::fromUtf8("/Resources_qml.rcc")
-                      << execPath + QString::fromUtf8("/qml.rcc")
                       << execPath + QString::fromUtf8("/Resources_%1.rcc").arg(theme.toLower());
 
     bool allLoaded = loadRccResources(rccFiles);
@@ -539,69 +537,12 @@ QString PlatformImplementation::getWindowManagerName()
 
     if (!cached)
     {
-        if (QX11Info::isPlatformX11())
-        {
-            const int maxLen = 1024;
-            const auto connection = QX11Info::connection();
-            const auto appRootWindow = static_cast<xcb_window_t>(QX11Info::appRootWindow());
-
-            if (connection != nullptr)
-            {
-                auto wmCheckAtom = getAtom(connection, "_NET_SUPPORTING_WM_CHECK");
-                // Get window manager
-                auto reply = xcb_get_property_reply(connection,
-                                                    xcb_get_property(connection,
-                                                                     false,
-                                                                     appRootWindow,
-                                                                     wmCheckAtom,
-                                                                     XCB_ATOM_WINDOW,
-                                                                     0,
-                                                                     maxLen),
-                                                    nullptr);
-
-                if (reply && reply->format == 32 && reply->type == XCB_ATOM_WINDOW &&
-                    xcb_get_property_value_length(reply) >= static_cast<int>(sizeof(xcb_window_t)))
-                {
-                    // Get window manager name
-                    const xcb_window_t windowManager =
-                        *(static_cast<xcb_window_t*>(xcb_get_property_value(reply)));
-
-                    if (windowManager != XCB_WINDOW_NONE)
-                    {
-                        const auto utf8StringAtom = getAtom(connection, "UTF8_STRING");
-                        const auto wmNameAtom = getAtom(connection, "_NET_WM_NAME");
-
-                        auto wmReply = xcb_get_property_reply(connection,
-                                                              xcb_get_property(connection,
-                                                                               false,
-                                                                               windowManager,
-                                                                               wmNameAtom,
-                                                                               utf8StringAtom,
-                                                                               0,
-                                                                               maxLen),
-                                                              nullptr);
-                        if (wmReply && wmReply->format == 8 && wmReply->type == utf8StringAtom)
-                        {
-                            wmName = QString::fromUtf8(
-                                static_cast<const char*>(xcb_get_property_value(wmReply)),
-                                xcb_get_property_value_length(wmReply));
-                        }
-                        free(wmReply);
-                    }
-                }
-                free(reply);
-                cached = true;
-            }
-        }
-    }
-
-    if (!cached)
-    {
         // The previous method failed. We are most probably on Wayland.
         // Try to get info from environment.
         wmName = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
         cached = !wmName.isEmpty();
     }
+
     return wmName;
 }
 
@@ -709,22 +650,6 @@ QString PlatformImplementation::getGfxProviderPath()
     return QCoreApplication::applicationDirPath() + QLatin1String("/mega-desktop-app-gfxworker");
 }
 #endif
-
-xcb_atom_t PlatformImplementation::getAtom(xcb_connection_t * const connection, const char *name)
-{
-    xcb_intern_atom_cookie_t cookie =
-      xcb_intern_atom(connection, 0, static_cast<uint16_t>(strlen(name)), name);
-    xcb_intern_atom_reply_t *reply =
-      xcb_intern_atom_reply(connection, cookie, nullptr);
-
-    if (!reply)
-        return XCB_ATOM_NONE;
-
-    xcb_atom_t result = reply->atom;
-    free(reply);
-
-    return result;
-}
 
 bool PlatformImplementation::validateSystemTrayIntegration()
 {
