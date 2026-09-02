@@ -1,7 +1,5 @@
 #include "ScaleFactorManager.h"
 
-#include "Platform.h"
-
 #include <QDebug>
 #include <QGuiApplication>
 #include <QProcess>
@@ -29,53 +27,14 @@ double getDpiOnLinux()
     return qRound(output.toDouble());
 }
 
-double getWindowScalingFactorOnXcfe()
-{
-    // when zoom is set on Xcfe on Ubuntu 20 the only way to check the value is to query xfconf-query
-    // querying xrdb would give 96.0 even when zoom is configured
-    auto windowScalingFactor = 1.0;
-    QProcess p;
-    p.start(QString::fromUtf8("bash"),
-            QStringList() << QString::fromUtf8("-c")
-                          << QString::fromUtf8(
-                                 "xfconf-query -c xsettings -p /Gdk/WindowScalingFactor"));
-    p.waitForFinished(2000);
-    QString output = QString::fromUtf8(p.readAllStandardOutput().constData()).trimmed();
-    QString e = QString::fromUtf8(p.readAllStandardError().constData());
-    const bool outputCorrect{e.isEmpty() && output.size() == 1};
-    if (outputCorrect)
-    {
-        bool conversionOk;
-        const auto scalingFactor = output.toDouble(&conversionOk);
-        if(conversionOk)
-        {
-            windowScalingFactor = scalingFactor;
-        }
-    }
-    return windowScalingFactor;
-}
-
-ScreensInfo createScreensInfo(OsType osType, const QString& desktopName)
+ScreensInfo createScreensInfo(OsType osType)
 {
     if (QSysInfo::prettyProductName() == LINUX_OS_DEEPIN_20)
     {
         return {};
     }
 
-    auto linuxDpi = 0.;
-    // The DPI probe relies on X11-only tools (xrdb/xfconf) and is meaningless
-    // on Wayland — where scale handling is disabled anyway, so the result is
-    // unused. Skip it there to avoid the (potentially stalling) subprocesses.
-    if (osType == OsType::LINUX && !Platform::getInstance()->isWayland())
-    {
-        linuxDpi = getDpiOnLinux();
-
-        if (desktopName == QString::fromUtf8("XFCE"))
-        {
-            linuxDpi *= getWindowScalingFactorOnXcfe();
-        }
-    }
-    else if (osType == OsType::WIN)
+    if (osType == OsType::WIN)
     {
         // Set QT_SCALE_FACTOR_ROUNDING_POLICY to PassThrough, but do not override user setting
         // Note: Qt5 default value is Round, but Qt6 default value is PassThrough
@@ -114,9 +73,7 @@ ScreensInfo createScreensInfo(OsType osType, const QString& desktopName)
         screenInfo.availableHeightPixels = screen->availableGeometry().height();
         screenInfo.devicePixelRatio = screen->devicePixelRatio();
 
-        const bool isLinuxAndDpiCalculationIsCorrect{osType == OsType::LINUX && linuxDpi > 0};
-        screenInfo.dotsPerInch =
-            isLinuxAndDpiCalculationIsCorrect ? linuxDpi : screen->logicalDotsPerInch();
+        screenInfo.dotsPerInch = screen->logicalDotsPerInch();
 
         screensInfo.push_back(screenInfo);
     }
@@ -130,7 +87,7 @@ QString getDesktopName()
 
 ScaleFactorManager::ScaleFactorManager(OsType osType):
     ScaleFactorManager(osType,
-                       createScreensInfo(osType, getDesktopName()),
+                       createScreensInfo(osType),
                        QSysInfo::prettyProductName(),
                        getDesktopName())
 {}
@@ -178,18 +135,17 @@ QString createScreenScaleFactorsVariable(std::vector<double> calculatedScales)
 
 void ScaleFactorManager::setScaleFactorEnvironmentVariable()
 {
-    if (mOsType == OsType::LINUX && Platform::getInstance()->isWayland())
+    if (mOsType == OsType::LINUX)
     {
-        // Scale handling is disabled on Wayland: let Qt use the compositor's
-        // native per-output scale. Injecting QT_SCALE_FACTOR /
-        // QT_SCREEN_SCALE_FACTORS multiplied on top of the compositor scale
-        // (double-scaling) and distorted the windows; the DPI was also derived
-        // from X11-only tools (xrdb/xfconf) meaningless on Wayland. X11 keeps
-        // its existing scaling.
-        // TODO Qt6: REVIEW - cross-version fix, not a pure Qt5 workaround — do NOT
-        // blindly revert.
+        // Scale handling is disabled on Linux: let Qt6 use the platform's
+        // native scaling — the Wayland compositor's per-output scale, or
+        // Xft/screen DPI on X11. Injecting QT_SCALE_FACTOR /
+        // QT_SCREEN_SCALE_FACTORS here multiplied on top of the platform's own
+        // scale (double-scaling), which distorted the windows; and the DPI was
+        // derived from X11-only tools (xrdb/xfconf) that are meaningless on
+        // Wayland. This also disables the former Deepin 20 special case.
         mLogMessages.push_back(
-            QString::fromUtf8("Scale handling disabled on Wayland; using Qt native scaling."));
+            QString::fromUtf8("Scale handling disabled on Linux; using Qt native scaling."));
         return;
     }
 
