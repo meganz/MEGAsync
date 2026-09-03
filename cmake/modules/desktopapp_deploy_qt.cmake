@@ -45,6 +45,8 @@ install(DIRECTORY "${DEPLOY_QT_LIBRARIES_PATH}/lib/"
     PATTERN "libQt6QuickDialogs2QuickImpl.so*"
     PATTERN "libQt6QuickDialogs2Utils.so*"
     PATTERN "libQt6LabsFolderListModel.so*" # Used by QtQuick.Dialogs non-native fallback
+    PATTERN "libQt6QuickTimeline.so*" # Backs the QtQuick/Timeline QML module deployed below
+    PATTERN "libQt6QuickTimelineBlendTrees.so*"
     # Platform plugins backing libraries
     PATTERN "libQt6XcbQpa.so*"
     PATTERN "libQt6WaylandClient.so*"
