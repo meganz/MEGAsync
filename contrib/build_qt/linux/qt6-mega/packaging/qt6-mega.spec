@@ -41,12 +41,30 @@ BuildRequires: libopenssl-devel
 BuildRequires: openssl-devel
 %endif
 
-# OpenGL / EGL / GBM: build_minimum.sh configures with -egl -opengl desktop
+# OpenGL / EGL / GBM: build_minimum.sh configures with -egl, and picks
+# -opengl desktop or es2 by build architecture (see build_minimum.sh), so
+# both the desktop GL and GLES devel packages are needed on every arch.
 %if 0%{?is_opensuse} || 0%{?suse_version}
-BuildRequires: Mesa-libGL-devel, Mesa-libEGL-devel, Mesa-libgbm-devel
+BuildRequires: Mesa-libGL-devel, Mesa-libEGL-devel, Mesa-libgbm-devel, Mesa-libGLESv2-devel
 %else
 BuildRequires: mesa-libGL-devel, mesa-libEGL-devel, mesa-libgbm-devel
+# GLES devel package name differs on el9 (AlmaLinux 9, CentOS Stream 9, RHEL 9):
+# mesa dropped mesa-libGLES-devel there and the GLES2 headers + glesv2.pc +
+# libGLESv2.so moved into libglvnd-devel. Fedora, el8 and el10 still ship
+# mesa-libGLES-devel. Detect el9 via the distro-provided %%rhel macro (set by the
+# *-release package, so present regardless of the build pipeline), with the
+# pipeline-injected rhel_version/centos_version as fallbacks.
+%if 0%{?rhel} == 9 || 0%{?rhel_version} == 900 || 0%{?centos_version} == 900
+BuildRequires: libglvnd-devel
+%else
+BuildRequires: mesa-libGLES-devel
 %endif
+%endif
+
+# Vulkan headers: build_minimum.sh does not pass -skip-vulkan, so Qt probes
+# for and optionally builds the Vulkan RHI backend (same package name on
+# Fedora/RHEL and openSUSE).
+BuildRequires: vulkan-headers
 
 # D-Bus
 %if 0%{?is_opensuse} || 0%{?suse_version}
@@ -66,6 +84,25 @@ Requires: libxcb-cursor0
 %else
 Requires: xcb-util-cursor
 %endif
+
+# Downstream consumers (e.g. the SDK build) link against Qt6Gui, whose
+# CMake config re-checks the same GL/EGL/GLESv2/Vulkan/XKB/Wayland
+# dependencies Qt itself was built with, so pull the same devel packages
+# in for anyone installing qt6-mega to build against it.
+%if 0%{?is_opensuse} || 0%{?suse_version}
+Requires: Mesa-libGL-devel, Mesa-libEGL-devel, Mesa-libGLESv2-devel
+%else
+Requires: mesa-libGL-devel, mesa-libEGL-devel
+# el9 ships the GLES devel files in libglvnd-devel (see BuildRequires above).
+%if 0%{?rhel} == 9 || 0%{?rhel_version} == 900 || 0%{?centos_version} == 900
+Requires: libglvnd-devel
+%else
+Requires: mesa-libGLES-devel
+%endif
+%endif
+Requires: vulkan-headers
+Requires: libxkbcommon-devel, libxkbcommon-x11-devel
+Requires: wayland-devel, wayland-protocols-devel
 
 %description
 Qt6.8 LTS
