@@ -101,7 +101,7 @@ pipeline {
             }
             environment {
                 VCPKGPATH  = "${windows_sources_workspace}\\..\\vcpkg"
-                MEGAQTPATH = "C:\\Qt\\Qt6.8.3\\6.8.3\\msvc2022_64"
+                MEGAQTPATH = "C:\\Qt\\Qt6.8.4\\6.8.4\\msvc2022_64"
                 _MSPDBSRV_ENDPOINT_ = "${BUILD_TAG}"
                 TMP       = "${windows_sources_workspace}\\tmp"
                 TEMP      = "${windows_sources_workspace}\\tmp"
@@ -137,7 +137,7 @@ pipeline {
                     }
                     environment{
                         MEGA_VCPKGPATH  = "${windows_sources_workspace}\\..\\vcpkg"
-                        MEGA_QTPATH = "C:\\Qt\\Qt6.8.3\\6.8.3\\msvc2022_64"
+                        MEGA_QTPATH = "C:\\Qt\\Qt6.8.4\\6.8.4\\msvc2022_64"
                         LAF_TOKEN = credentials('MEGASYNC_LAF_TOKEN')
                         MEGA_CRASH_BACKEND_URL = credentials('MEGA_CRASH_URL')
                     }
