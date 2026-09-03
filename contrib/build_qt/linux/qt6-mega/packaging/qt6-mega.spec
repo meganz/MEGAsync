@@ -1,5 +1,5 @@
 Name:		qt6-mega
-Version:	6.8.3
+Version:	6.8.4
 Release:	%(cat MEGA_BUILD_ID || echo "1").1
 Summary:	Qt6.8 LTS
 License:	LGPL-3.0-only
@@ -11,6 +11,8 @@ Packager:	MEGA Linux Team <linux@mega.io>
 
 BuildRequires: gcc-c++, make, perl, autoconf, automake, libtool, unzip
 BuildRequires: cmake
+# objcopy/strip/readelf drive the manual "-dbg" symbol split in %%install
+BuildRequires: binutils
 BuildRequires: python3
 BuildRequires: libzstd-devel
 BuildRequires: fontconfig-devel, freetype-devel
@@ -68,17 +70,29 @@ Requires: xcb-util-cursor
 %description
 Qt6.8 LTS
 
+%package dbg
+Summary:	Debug symbols for %{name}
+Group:		Development/Debug
+Requires:	%{name} = %{version}-%{release}
+AutoReqProv:	no
+%description dbg
+Detached debug symbols for %{name}. Install alongside %{name} to get
+symbolised backtraces and source-level debugging of the Qt libraries and
+plugins under /opt/mega.
+
 %prep
 
 %setup -q
 
-# Do not build a debug (debuginfo/debugsource) subpackage.
+# Produce a classic single "-dbg" symbol package (the Debian dbg-style, matching
+# the .deb side's "dh_strip --dbg-package=qt6-mega-dbg") instead of rpm's split
+# -debuginfo/-debugsource packages. Turn rpm's automatic debuginfo machinery
+# off...
 %global debug_package %{nil}
-
-# qmake/qmake6, qtpaths/qtpaths6 and qtdiag/qtdiag6 are byte-identical copies, so
-# each pair shares one build-id and rpm's .build-id symlink creation fails with
-# "Duplicate build-ids". Those symlinks are pointless for a /opt package; disable.
-%global _build_id_links none
+# ...and neutralise the brp strip pass so it cannot re-strip the binaries or
+# destroy the detached .debug files. We strip the shipped binaries and split
+# their symbols out by hand in %%install (see the objcopy loop there).
+%global __strip /bin/true
 
 %build
 
@@ -91,6 +105,28 @@ echo "Prefix=/opt/mega" >> target/opt/mega/bin/qt.conf
 for i in `find target/ -maxdepth 1 -mindepth 1`; do
 cp -rP ${i} $RPM_BUILD_ROOT/$(dirname ${i/target\///})
 done
+
+# --- Detach debug symbols into the "-dbg" package -------------------------
+# rpm's automatic debuginfo is disabled (see %%global debug_package above), so
+# split the symbols out by hand: for every ELF executable/shared object under
+# /opt/mega that still carries debug info, copy the debug info to
+# /usr/lib/debug/<path>.debug, strip the shipped file, and embed a
+# .gnu_debuglink so gdb can locate the symbols. The .debug tree is claimed by
+# the "%files dbg" section below. (find -type f skips the .so symlinks.)
+cd "$RPM_BUILD_ROOT"
+find opt/mega -type f | while read -r f; do
+    # ELF executables / shared objects only (skip .o, .a, scripts, data)...
+    readelf -h "$f" 2>/dev/null | grep -qE 'Type:[[:space:]]+(EXEC|DYN)' || continue
+    # ...that still carry debug info.
+    readelf -S "$f" 2>/dev/null | grep -q '\.debug_info' || continue
+    dbg="usr/lib/debug/${f}.debug"
+    mkdir -p "$(dirname "$dbg")"
+    objcopy --only-keep-debug "$f" "$dbg"
+    strip --strip-unneeded "$f"
+    objcopy --add-gnu-debuglink="$dbg" "$f"
+    chmod 0644 "$dbg"
+done
+cd - >/dev/null
 
 # ExtraFiles.list is normally produced by the external build pipeline and
 # consumed by "%%files -f" below; the real payload is the inline /opt entry.
@@ -110,5 +146,9 @@ fi
 %files -f %{_topdir}/ExtraFiles.list
 /opt
 %defattr(-,root,root)
+
+%files dbg
+%defattr(-,root,root)
+/usr/lib/debug
 
 %changelog

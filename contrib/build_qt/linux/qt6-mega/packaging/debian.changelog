@@ -1,3 +1,8 @@
+qt6-mega (6.8.4) stable; urgency=low
+  * Upgrade to QT 6.8.4
+
+ -- MEGA Team <linux@mega.io>  Tue, 14 Jul 2026 18:38:00 +0200
+
 qt6-mega (6.8.3) stable; urgency=low
   * Upgrade to QT 6.8.3
 

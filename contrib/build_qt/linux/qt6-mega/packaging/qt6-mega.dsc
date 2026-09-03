@@ -3,7 +3,7 @@ Source: qt6-mega
 Binary: qt6-mega
 Standards-Version: 4.6.2
 Architecture: any
-Version: 6.8.3
+Version: 6.8.4
 DEBTRANSFORM-RELEASE: 1
 Maintainer: MEGA Linux Team <linux@mega.io>
 Homepage: https://mega.io/desktop
