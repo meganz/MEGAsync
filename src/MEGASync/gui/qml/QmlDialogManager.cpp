@@ -72,19 +72,78 @@ bool QmlDialogManager::openOnboardingDialog(bool force)
         return false;
     }
 
+    runUnblockedByMessageDialog(
+        [this, force]()
+        {
+            showOnboardingDialogNow(force);
+        });
+    return true;
+}
+
+void QmlDialogManager::blockOnboardingUntilClosed(QObject* messageDialog)
+{
+    mOnboardingBlocker = messageDialog;
+}
+
+void QmlDialogManager::runUnblockedByMessageDialog(std::function<void()> action)
+{
+    // An unrelated dialog has no business deciding when the login window appears.
+    auto* blocker = qobject_cast<QmlDialogWrapperBase*>(mOnboardingBlocker.data());
+    if (!blocker || !blocker->isVisible())
+    {
+        action();
+        return;
+    }
+
+    // Queued because finished() is emitted from the Close event handler, while the
+    // window still reports isVisible() true — re-checking there would wait forever.
+    // Context is `this`, not the dialog, which its own finished() handler
+    // deleteLater()s: a queued call bound to it would be dropped.
+    //
+    // Re-arming keeps concurrent callers to one pending action, and disconnecting
+    // a dead connection is a no-op, so a dialog that never emits cannot wedge it.
+    QObject::disconnect(mUnblockedAction);
+    mUnblockedAction = QObject::connect(
+        blocker,
+        &QmlDialogWrapperBase::finished,
+        this,
+        [this, action]()
+        {
+            // Re-check: a second logout dialog may
+            // have replaced this one, which by now
+            // reads invisible.
+            runUnblockedByMessageDialog(action);
+        },
+        Qt::QueuedConnection);
+}
+
+bool QmlDialogManager::showOnboardingDialogNow(bool force)
+{
+    // Re-checked, not just in openOnboardingDialog(): a deferred call can land
+    // long after that guard ran, and building a dialog mid-teardown is not safe.
+    if (MegaSyncApp->finished())
+    {
+        mega::MegaApi::log(mega::MegaApi::LOG_LEVEL_INFO,
+                           "Logout diagnostics: showOnboardingDialogNow() dropped, app finished.");
+        return false;
+    }
+
+    const bool logged = Preferences::instance()->logged();
+    const auto session = Preferences::instance()->getSession();
+
     if(auto dialog = DialogOpener::findDialog<QmlDialogWrapper<Onboarding>>())
     {
         mega::MegaApi::log(
             mega::MegaApi::LOG_LEVEL_INFO,
-            "Logout diagnostics: openOnboardingDialog() reusing existing onboarding dialog.");
+            "Logout diagnostics: showOnboardingDialogNow() reusing existing onboarding dialog.");
         DialogOpener::showDialog(dialog->getDialog());
     }
     else
     {
         mega::MegaApi::log(
             mega::MegaApi::LOG_LEVEL_INFO,
-            QString::fromUtf8("Logout diagnostics: openOnboardingDialog() creating new onboarding "
-                              "dialog. force=%1 logged=%2 sessionEmpty=%3")
+            QString::fromUtf8("Logout diagnostics: showOnboardingDialogNow() creating new "
+                              "onboarding dialog. force=%1 logged=%2 sessionEmpty=%3")
                 .arg(force)
                 .arg(logged)
                 .arg(session.isEmpty())
@@ -127,10 +186,18 @@ void QmlDialogManager::raiseOnboardingDialog()
         }
         else if(auto dialog = DialogOpener::findDialog<QmlDialogWrapper<Onboarding>>())
         {
-            // showDialog() already raises; raising again here would lift the
-            // onboarding window over an application-modal message dialog,
-            // undoing DialogOpener::keepMessageDialogOnTop().
-            DialogOpener::showDialog(dialog->getDialog());
+            // showDialog() already raises; raising again would lift this window
+            // over an application-modal message dialog — as would showing it at
+            // all while one is up, hence the wait.
+            runUnblockedByMessageDialog(
+                [onboarding = dialog->getDialog()]()
+                {
+                    // Waiting takes time; the dialog can be gone by now.
+                    if (onboarding)
+                    {
+                        DialogOpener::showDialog(onboarding);
+                    }
+                });
         }
     }
 }

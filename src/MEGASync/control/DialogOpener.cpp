@@ -142,6 +142,11 @@ void DialogOpener::keepMessageDialogOnTop(QWidget* justShown)
     // mapped yet (requestActivate() on a hidden window warns): such a dialog
     // needs no help anyway, since it shows (and self-raises, see
     // QmlDialog::placeAndRaise) after the window that was just shown.
+    //
+    // Wayland ignores all of this: raise() is a no-op once a top-level is mapped,
+    // and setTransientParent() never reaches the compositor. Racing callers must
+    // hold their own window back instead — see
+    // QmlDialogManager::runUnblockedByMessageDialog().
     QWidget* messageDialog = info->getDialog();
     if (messageDialog && messageDialog != justShown && info->isVisible())
     {

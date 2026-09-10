@@ -138,6 +138,10 @@ struct MessageDialogInfo
     QString checkboxText;
     bool checkboxChecked;
 
+    // Announces a logout: the login window that follows waits for this dialog
+    // instead of opening underneath it (blockOnboardingUntilClosed).
+    bool deferOnboarding;
+
     QString getDialogTitle() const;
     bool getIgnoreCloseAll() const;
 

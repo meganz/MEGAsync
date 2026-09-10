@@ -310,7 +310,7 @@ public:
     // (macOS is immune: AppKit's modal session enforces the stacking natively).
     // Re-raises the open message dialog, if any. justShown: the dialog that
     // triggered the call, skipped so the message dialog is not re-raised over
-    // itself.
+    // itself. Has no effect on Wayland — see the implementation.
     static void keepMessageDialogOnTop(QWidget* justShown = nullptr);
 
     template <class ParentType>
