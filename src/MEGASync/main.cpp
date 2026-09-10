@@ -12,6 +12,7 @@
 
 #include <QFontDatabase>
 #include <QSaveFile>
+#include <QThread>
 
 #include <cassert>
 #include <iostream>
@@ -239,6 +240,13 @@ void sendUninstallEvent(std::shared_ptr<Preferences> preferences)
 }
 #endif
 
+// Maximum time (ms) the app-data folder removal below may spend retrying, i.e.
+// (kAppDataRemoveMaxRetries * kAppDataRemoveRetryDelayMs). The NSIS uninstaller's wait
+// after invoking "MEGAsync.exe /uninstall" (installer_win.nsi, Section Uninstall) must
+// be kept at least this long so it doesn't proceed before the retries are exhausted.
+constexpr int kAppDataRemoveMaxRetries = 5;
+constexpr unsigned long kAppDataRemoveRetryDelayMs = 500;
+
 void uninstall()
 {
     auto preferences = Preferences::instance();
@@ -270,7 +278,17 @@ void uninstall()
     preferences->sync();
 
     QDir dir(MegaApplication::applicationDataPath());
-    dir.removeRecursively();
+    // A just-terminated MEGASync.exe or the gfxworker process may take a moment to
+    // release the log file handles they hold inside the "logs" subfolder, so retry a
+    // few times before giving up (mirrors the retry done for the install directory).
+    for (int attempt = 0; dir.exists() && attempt < kAppDataRemoveMaxRetries; ++attempt)
+    {
+        if (dir.removeRecursively())
+        {
+            break;
+        }
+        QThread::msleep(kAppDataRemoveRetryDelayMs);
+    }
     Platform::getInstance()->uninstall();
 
 #ifdef WIN32

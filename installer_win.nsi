@@ -1428,11 +1428,16 @@ Function un.RemoveCommonCurrentUserReg
  
 Section Uninstall
   ExecDos::exec /DETAILED /DISABLEFSR "$WINDIR\System32\taskkill.exe /f /t /IM MEGASync.exe"
-  
+  ExecDos::exec /DETAILED /DISABLEFSR "$WINDIR\System32\taskkill.exe /f /t /IM MEGAupdater.exe"
+  ExecDos::exec /DETAILED /DISABLEFSR "$WINDIR\System32\taskkill.exe /f /t /IM mega-desktop-app-gfxworker.exe"
+
   Sleep 1000
-  
+
   ${UAC.CallFunctionAsUser} un.UninstallSyncs
-  Sleep 1000
+  ; "MEGAsync.exe /uninstall" (un.UninstallSyncs) internally retries removing the app data
+  ; folder up to 5 times, 500ms apart (main.cpp, kAppDataRemoveMaxRetries /
+  ; kAppDataRemoveRetryDelayMs), so wait at least that long (2500ms) here too.
+  Sleep 3000
 
   !insertmacro MUI_STARTMENU_GETFOLDER "Application" $ICONS_GROUP
   Delete "$INSTDIR\${PRODUCT_NAME}.url"
