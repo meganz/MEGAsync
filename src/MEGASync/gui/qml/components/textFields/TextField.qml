@@ -157,20 +157,6 @@ FocusScope {
                 width: sizes.focusBorderWidth
             }
 
-            SvgImage {
-                id: leftIcon
-
-                anchors {
-                    top: focusBorder.top
-                    left: focusBorder.left
-                    topMargin: sizes.iconMargin
-                    leftMargin: sizes.iconMargin
-                }
-                color: enabled ? colors.icon : colors.iconDisabled
-                sourceSize: sizes.iconSize
-                z: 2
-            }
-
             Rectangle {
                 id: backgroundRect
 
@@ -206,58 +192,74 @@ FocusScope {
                     width: sizes.borderWidth
                 }
             }
-
-            SvgImage {
-                id: rightIcon
-
-                anchors {
-                    top: focusBorder.top
-                    right: focusBorder.right
-                    topMargin: sizes.iconMargin
-                    rightMargin: sizes.iconMargin
-                }
-                sourceSize: sizes.iconSize
-                color: enabled ? colors.icon : colors.iconDisabled
-                z: 2
-
-                MouseArea {
-                    id: rightIconMouseArea
-
-                    anchors.fill: parent
-                    enabled: rightIcon.visible
-                    cursorShape: rightIcon.visible ? Qt.PointingHandCursor : Qt.ArrowCursor
-                }
-            }
-
-            SvgImage {
-                id: clearIcon
-
-                anchors {
-                    top: focusBorder.top
-                    right: rightIcon.visible ? rightIcon.left : focusBorder.right
-                    topMargin: sizes.iconMargin
-                    rightMargin: rightIcon.visible ? sizes.iconTextSeparation : sizes.iconMargin
-                }
-                source: Images.cross
-                sourceSize: sizes.iconSize
-                color: enabled ? colors.icon : colors.iconDisabled
-                visible: root.clearEnabled && textField.text.length > 0
-                z: 2
-
-                MouseArea {
-                    id: clearIconMouseArea
-
-                    anchors.fill: parent
-                    enabled: clearIcon.visible
-                    cursorShape: clearIcon.visible ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: {
-                        textField.clear();
-                        textField.forceActiveFocus();
-                    }
-                }
-            }
-
         } // Rectangle: focusBorder
+
+        // Icons live outside `background`: Qt 6 delivers pointer events to negative-z
+        // children (Controls set background z=-1) AFTER the control itself, so a MouseArea
+        // inside the background never receives the press (the TextField eats it).
+        SvgImage {
+            id: leftIcon
+
+            anchors {
+                top: textField.top
+                left: textField.left
+                topMargin: sizes.iconMargin
+                leftMargin: sizes.iconMargin
+            }
+            color: enabled ? colors.icon : colors.iconDisabled
+            sourceSize: sizes.iconSize
+            z: 2
+        }
+
+        SvgImage {
+            id: rightIcon
+
+            anchors {
+                top: textField.top
+                right: textField.right
+                topMargin: sizes.iconMargin
+                rightMargin: sizes.iconMargin
+            }
+            sourceSize: sizes.iconSize
+            color: enabled ? colors.icon : colors.iconDisabled
+            z: 2
+
+            MouseArea {
+                id: rightIconMouseArea
+
+                anchors.fill: parent
+                enabled: rightIcon.visible
+                cursorShape: rightIcon.visible ? Qt.PointingHandCursor : Qt.ArrowCursor
+            }
+        }
+
+        SvgImage {
+            id: clearIcon
+
+            anchors {
+                top: textField.top
+                right: rightIcon.visible ? rightIcon.left : textField.right
+                topMargin: sizes.iconMargin
+                rightMargin: rightIcon.visible ? sizes.iconTextSeparation : sizes.iconMargin
+            }
+            source: Images.cross
+            sourceSize: sizes.iconSize
+            color: enabled ? colors.icon : colors.iconDisabled
+            visible: root.clearEnabled && textField.text.length > 0
+            z: 2
+
+            MouseArea {
+                id: clearIconMouseArea
+
+                anchors.fill: parent
+                enabled: clearIcon.visible
+                cursorShape: clearIcon.visible ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: {
+                    textField.clear();
+                    textField.forceActiveFocus();
+                }
+            }
+        }
 
         Keys.onPressed: event => {
             if(event.key === Qt.Key_Backspace) {

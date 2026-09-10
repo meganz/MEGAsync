@@ -267,7 +267,7 @@ Rectangle {
                         manageChecked: true
                         checked: model ? !model.commented : false
 
-                        mouseArea.onClicked: {
+                        onClicked: {
                             model.commented = !model.commented;
                         }
                         Keys.onPressed: {

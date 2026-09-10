@@ -13,7 +13,6 @@ Basic.CheckBox {
     property bool manageChecked: false
 
     property alias textWordWrap: checkLabel.wrapMode
-    property alias mouseArea: rootMouseArea
 
     property Sizes sizes: Sizes {}
     property Colors colors: Colors {}
@@ -24,26 +23,36 @@ Basic.CheckBox {
         return checkState === Qt.PartiallyChecked;
     }
 
-    function toggleCheckboxState() {
+    // State the checkbox moves to on user interaction. With manageChecked the
+    // owner drives `checked` (usually a binding), so the current state is kept.
+    function nextState() {
         if(manageChecked) {
-            return;
+            return root.checkState;
         }
 
         if(root.tristate) {
             if (root.checkState === Qt.Checked) {
-                root.checkState = Qt.Unchecked;
+                return Qt.Unchecked;
             }
             else if (root.checkState === Qt.Unchecked) {
-                root.checkState = Qt.PartiallyChecked;
+                return Qt.PartiallyChecked;
             }
-            else {
-                root.checkState = Qt.Checked;
-            }
+            return Qt.Checked;
         }
-        else {
-            root.checked = !root.checked;
-        }
+        return root.checked ? Qt.Unchecked : Qt.Checked;
     }
+
+    function toggleCheckboxState() {
+        if(manageChecked) {
+            return; // never assign: a JS write would drop the owner's binding
+        }
+        root.checkState = nextState();
+    }
+
+    // Mouse clicks are handled by the native AbstractButton press path (Qt 6 delivers
+    // events to negative-z children after the control itself, so a MouseArea below the
+    // control never sees them). Route the native toggle through the same rules.
+    nextCheckState: nextState
 
     height: Math.max(contentItem.height, focusRect.height)
 
@@ -53,6 +62,9 @@ Basic.CheckBox {
     //If the leftPadding is 0 -> focus rect starts on x:-focusBorderWidh(4) and the checkbox indicator on x:0
     leftPadding: sizes.focusBorderWidth
     activeFocusOnTab: true
+    // Take focus on click on every platform (macOS defaults buttons to TabFocus).
+    // Keeps the pre-Qt6 behaviour where the click handler forced the focus.
+    focusPolicy: Qt.StrongFocus
 
     contentItem: Texts.RichText {
         id: checkLabel
@@ -99,7 +111,7 @@ Basic.CheckBox {
                 if(!root.enabled) {
                     return colors.borderDisabled;
                 }
-                else if(rootMouseArea.pressed) {
+                else if(root.down) {
                     return colors.borderPressed;
                 }
                 else if(root.hovered) {
@@ -115,7 +127,7 @@ Basic.CheckBox {
                 if(!root.enabled) {
                     return colors.backgroundDisabled;
                 }
-                else if(rootMouseArea.pressed) {
+                else if(root.down) {
                     return colors.backgroundPressed;
                 }
                 else if(root.hovered) {
@@ -161,17 +173,13 @@ Basic.CheckBox {
         }
     }
 
+    // Cursor only: clicks go to the native control (focus + toggle + clicked()).
     MouseArea {
-        id: rootMouseArea
+        id: cursorArea
 
         anchors.fill: parent
+        acceptedButtons: Qt.NoButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: {
-            toggleCheckboxState();
-            root.forceActiveFocus();
-            mouse.accepted = true;
-        }
-        z: -1
     }
 
 }
