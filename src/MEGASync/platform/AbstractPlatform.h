@@ -177,6 +177,14 @@ public:
     // platforms that need OS-specific handling override it.
     virtual void raiseToForeground(QWidget* widget) {}
 
+    // Same as above, for a QML dialog's native QWindow (message dialogs and other
+    // "show when created" QML dialogs have no QWidget of their own to raise: their
+    // visible window is a QQuickWindow). Needed e.g. for a logout message dialog
+    // triggered by a server-driven event (API_ESID) while MEGAsync is in the
+    // background. Default is a no-op; platforms that need OS-specific handling
+    // override it.
+    virtual void raiseToForeground(QWindow* window) {}
+
     virtual void setRenderingBackend() const {}
 
     // Sets platform-specific environment variables that must be in place before

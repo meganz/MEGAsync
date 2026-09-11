@@ -65,6 +65,13 @@ QmlDialog::QmlDialog(QWindow* parent):
                 requestActivate();
                 raise();
 
+                // requestActivate()/raise() alone are not enough on Windows: a dialog
+                // triggered by a server-driven event (e.g. a forced logout on API_ESID)
+                // fires while MEGAsync is not the foreground process, and Windows then
+                // blocks the activation, merely flashing the taskbar button instead. See
+                // PlatformImplementation::raiseToForeground(). No-op on other platforms.
+                Platform::getInstance()->raiseToForeground(this);
+
                 if (!mInitialLayoutComplete)
                 {
                     mInitialLayoutComplete = true;

@@ -586,14 +586,11 @@ void PlatformImplementation::applyCurrentThemeOnCurrentDialogFrame(QWindow* wind
     }
 }
 
-void PlatformImplementation::raiseToForeground(QWidget* widget)
+namespace
 {
-    if (widget == nullptr)
-    {
-        return;
-    }
 
-    auto* hwnd = reinterpret_cast<HWND>(widget->winId());
+void raiseHwndToForeground(HWND hwnd)
+{
     if (hwnd == nullptr)
     {
         return;
@@ -617,6 +614,28 @@ void PlatformImplementation::raiseToForeground(QWidget* widget)
     {
         AttachThreadInput(currentThread, foregroundThread, FALSE);
     }
+}
+
+} // namespace
+
+void PlatformImplementation::raiseToForeground(QWidget* widget)
+{
+    if (widget == nullptr)
+    {
+        return;
+    }
+
+    raiseHwndToForeground(reinterpret_cast<HWND>(widget->winId()));
+}
+
+void PlatformImplementation::raiseToForeground(QWindow* window)
+{
+    if (window == nullptr)
+    {
+        return;
+    }
+
+    raiseHwndToForeground(reinterpret_cast<HWND>(window->winId()));
 }
 
 void PlatformImplementation::setRenderingBackend() const
