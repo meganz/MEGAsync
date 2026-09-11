@@ -189,6 +189,18 @@ case "`uname -m`" in
 esac
 echo "OpenGL backend: -opengl $OPENGL_OPT (`uname -m`)"
 
+# Configure, compile and install each log to their own file under $ENV_ROOT
+# (not under build/, which the clean step below removes once install
+# succeeds) so an unattended build leaves a record of each stage to inspect
+# afterwards. Plain ">" redirection (not "| tee") is deliberate: piping into
+# tee would make the pipeline's exit status tee's, not the command's, so
+# "set -e" (top of script) would silently ignore a failed configure/build and
+# fall through to the next stage instead of aborting.
+CONFIGURE_LOG="$ENV_ROOT/configure.log"
+BUILD_LOG="$ENV_ROOT/build.log"
+INSTALL_LOG="$ENV_ROOT/install.log"
+
+echo "CONFIGURE ... (log: $CONFIGURE_LOG)"
 ../src/configure --prefix=$TARGET_DIR/opt/mega \
   -no-sbom \
   -no-feature-sql \
@@ -208,7 +220,20 @@ echo "OpenGL backend: -opengl $OPENGL_OPT (`uname -m`)"
   -submodules qtbase,qtimageformats,qtshadertools,qtsvg,qtdeclarative,qtnetworkauth,qtscxml,qttools,qttranslations,qtwayland,qtlanguageserver,qtquickeffectmaker,qtquick3d,qtquicktimeline \
   -skip qtmultimedia,qt3d,qtactiveqt,qtcharts,qtcoap,qtconnectivity,qtdatavis3d,qtgraphs,qtwebsockets,qtserialport,qtpositioning,qtlocation,qtwebengine,qtdoc,qtgrpc,qtlottie,qtmqtt,qtopcua,qtquick3dphysics,qtremoteobjects,qtsensors,qtserialbus,qtspeech,qtvirtualkeyboard,qtwebchannel,qtwebview \
   -xcb \
-  -ssl -fontconfig 2>&1 | tee salconfigure.txt
+  -ssl -fontconfig > "$CONFIGURE_LOG" 2>&1
 
-cmake --build . --parallel $jval
-cmake --install .
+echo "COMPILE ... (log: $BUILD_LOG)"
+cmake --build . --parallel $jval > "$BUILD_LOG" 2>&1
+
+echo "INSTALL ... (log: $INSTALL_LOG)"
+cmake --install . > "$INSTALL_LOG" 2>&1
+
+# Clean up the build tree. "set -e" already aborted the script above if
+# configure, compile or install failed, so reaching here means everything
+# needed is installed under $TARGET_DIR/opt/mega; the build tree itself
+# (object files, CMake/Ninja state) is multi-GB and no longer needed. The
+# next run always starts fresh anyway (src/ above and build/ here are both
+# wiped and recreated unconditionally), so nothing is lost by removing it.
+echo "CLEAN ... "
+cd "$ENV_ROOT"
+rm -rf build

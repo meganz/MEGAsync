@@ -192,6 +192,13 @@ function Build-And-Install-Qt {
     $vcvars       = 'C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Auxiliary\Build\vcvarsall.bat'
     $configureBat = Join-Path $MegaQtSrcDir 'configure.bat'
 
+    # Logs live under $MegaWorkDir, not $buildDir: $buildDir is deleted by the
+    # clean step below once install succeeds, and the logs need to survive
+    # that (and stay inspectable after a failure, when it isn't deleted).
+    $configureLog = Join-Path $MegaWorkDir "$ArchFolder-configure.log"
+    $buildLog     = Join-Path $MegaWorkDir "$ArchFolder-build.log"
+    $installLog   = Join-Path $MegaWorkDir "$ArchFolder-install.log"
+
     $configureArgs = @(
         # Module set mirrors the Linux build (build_minimum.sh), with two
         # platform-driven exceptions: qtwayland is Linux-only so it stays
@@ -225,13 +232,13 @@ function Build-And-Install-Qt {
     $batch = @"
 @echo off
 call "$vcvars" $ArchTag || exit /b 1
-call "$configureBat" $($configureArgs -join ' ') || exit /b 1
-cmake --build . --parallel || exit /b 1
+call "$configureBat" $($configureArgs -join ' ') > "$configureLog" 2>&1 || exit /b 1
+cmake --build . --parallel > "$buildLog" 2>&1 || exit /b 1
 rem -debug-and-release + -force-debug-info builds two configs with Ninja
 rem Multi-Config; a bare "cmake --install ." would only install the first
 rem one (RelWithDebInfo), leaving Debug app builds without Qt debug libs.
-cmake --install . --config RelWithDebInfo || exit /b 1
-cmake --install . --config Debug || exit /b 1
+cmake --install . --config RelWithDebInfo > "$installLog" 2>&1 || exit /b 1
+cmake --install . --config Debug >> "$installLog" 2>&1 || exit /b 1
 "@
     $batchFile = Join-Path $buildDir 'mega_build_step.cmd'
     Set-Content -LiteralPath $batchFile -Value $batch -Encoding ascii
@@ -242,7 +249,21 @@ cmake --install . --config Debug || exit /b 1
     finally {
         Remove-Item -LiteralPath $batchFile -Force -ErrorAction SilentlyContinue
     }
-    if ($rc -ne 0) { throw "Qt configure/build/install failed for $ArchFolder (exit $rc)" }
+    if ($rc -ne 0) {
+        throw "Qt configure/build/install failed for $ArchFolder (exit $rc). " +
+              "See $configureLog / $buildLog / $installLog"
+    }
+
+    # ---- Clean up the build tree -------------------------------------------
+    # Everything downstream needs is under the -prefix install location
+    # (Join-Path $MegaWorkDir $ArchFolder); the build tree itself (object
+    # files, Ninja state, a second full debug-info copy from
+    # -separate-debug-info) is multi-GB per architecture and unneeded once
+    # install has copied out its outputs, so free the disk space. Leave
+    # $buildDir first -- Windows can't remove a directory that's the current
+    # working directory.
+    Set-WorkingDir $MegaWorkDir
+    Remove-Item -LiteralPath $buildDir -Recurse -Force
 
     # ---- Install opengl32sw.dll -------------------------------------------
     # Optional: no software-OpenGL bundle exists for some targets (arm64).
@@ -269,114 +290,121 @@ cmake --install . --config Debug || exit /b 1
 New-Item -ItemType Directory -Force -Path $MegaWorkDir | Out-Null
 Set-WorkingDir $MegaWorkDir
 
-if (-not (Test-Path -LiteralPath $MegaQtSrcDir)) {
-    # Get sources
-    if (-not (Test-Path -LiteralPath $MegaSrcArchive)) {
-        Write-Host "Downloading $MegaQtSrcUrl"
-        Invoke-WebRequest -Uri $MegaQtSrcUrl -OutFile $MegaSrcArchive
-    }
+# Get sources (the archive itself is immutable per version, so only fetch it
+# if not already on disk)
+if (-not (Test-Path -LiteralPath $MegaSrcArchive)) {
+    Write-Host "Downloading $MegaQtSrcUrl"
+    Invoke-WebRequest -Uri $MegaQtSrcUrl -OutFile $MegaSrcArchive
+}
 
-    # Verify the SHA256 of the downloaded source archive before extracting
-    Test-FileSha256 -Path $MegaSrcArchive -Expected $MegaSrcSha
+# Verify the SHA256 of the downloaded source archive before extracting
+Test-FileSha256 -Path $MegaSrcArchive -Expected $MegaSrcSha
 
-    # .zip needs only one extraction step (unlike .tar.xz, which unpacks to an
-    # intermediate .tar that then needs a second pass).
-    & 7z x -aoa $MegaSrcArchive
-    if ($LASTEXITCODE -ne 0) { throw "7z failed to extract $MegaSrcArchive" }
+# Always re-extract and re-patch, even if $MegaQtSrcDir already exists from a
+# previous run: patch files under $MegaPatchesDir can change (new CVE fixes,
+# corrections to an existing local patch) between builds, and reusing a
+# stale, already-patched tree would silently ship the old, unpatched code.
+if (Test-Path -LiteralPath $MegaQtSrcDir) {
+    Remove-Item -LiteralPath $MegaQtSrcDir -Recurse -Force
+}
 
-    Move-Item -LiteralPath $MegaSrcPrefix -Destination $MegaQtSrcDir
+# .zip needs only one extraction step (unlike .tar.xz, which unpacks to an
+# intermediate .tar that then needs a second pass).
+& 7z x -aoa $MegaSrcArchive
+if ($LASTEXITCODE -ne 0) { throw "7z failed to extract $MegaSrcArchive" }
 
-    # apply patches
-    #
-    # TODO: CVE-2026-9499 (qt5compat, QTextCodec::codecForName() OOB read) has no
-    # patch here. The consolidated diff Qt publishes at
-    # https://download.qt.io/official_releases/qt/6.8/CVE-2026-9499-qt5compat-6.8.diff
-    # is truncated (last hunk header claims 7/7 lines, only 6/6 present -> "corrupt
-    # patch" from git apply), despite Qt's mailing-list "Update on ..." announcement
-    # (developement@qt-project.org, 2026-07-31) describing it as fixed. The
-    # per-commit alternative (Gerrit qt/tqtc-qt5compat changes 725002 then 725112)
-    # was not reachable either. qt5compat isn't built here anyway (-skip'd), so this
-    # is low-priority, but recheck download.qt.io/Gerrit access next time patches
-    # are refreshed.
-    #
-    # NOTE: CVE-2026-11573 (qtbase, QDomDocument::toByteArray() stack overflow via
-    # recursive serialization) is NOT patched here, unlike the other 2026 CVEs.
-    # Verified by hand on 2026-09-01 against a real, freshly-extracted 6.8.4 tree:
-    # qdom.cpp already has the fix's saveSubTree()/afterSave() iterative rewrite,
-    # and the patch's own test fixture (deeply-nested.svg) already exists on disk
-    # -> already fixed upstream in 6.8.4, applying it just fails with
-    # "patch does not apply". Recheck if bumping past 6.8.4.
-    #
-    # NOTE: CVE-2025-5683 (qtimageformats, ICNS QImage OOB read) is also NOT
-    # patched here, despite GitHub's advisory (GHSA-5mw2-w8pc-m6p6) stating it's
-    # affected "6.6.0 through 6.8.4" with the fix only in 6.8.5 -- that range is
-    # wrong, or at least doesn't match what Qt actually shipped. Verified by hand
-    # on 2026-09-01: qicnshandler.cpp's isBlockHeaderValid() in a real, freshly-
-    # extracted, checksum-verified 6.8.4 tree already has the fixed bounds check
-    # (ICNSBlockHeaderSize <= header.length && header.length <= bound instead of
-    # the vulnerable qBound() call), so the patch fails with "patch does not
-    # apply". Trust the actual source over the advisory text.
-    #
-    # NOTE: CVE-2025-23050 (qtconnectivity, bluez backend) is also NOT patched
-    # here. Unlike the two above, this is not confirmed "already fixed": applying
-    # it by hand on 2026-09-01 against a real 6.8.4 tree failed with "patch does
-    # not apply" at qlowenergycontroller_bluez.cpp:64, and that area of the file
-    # looks structurally different from what the patch expects (bit rot from
-    # unrelated refactoring, not an obvious pre-applied fix). Not investigated
-    # further since qtconnectivity isn't built here (-skip'd) -- revisit properly
-    # if this module ever gets built.
-    Set-WorkingDir $MegaQtSrcDir
-    $versionPatchDir = Join-Path $MegaPatchesDir $MegaQtVer
-    if (Test-Path -LiteralPath $versionPatchDir) {
-        # One directory per Qt submodule; files are "<order>.<os>.<name>".
-        Get-ChildItem -LiteralPath $versionPatchDir -Directory | ForEach-Object {
-            $submodule = $_.Name
-            Get-ChildItem -LiteralPath $_.FullName -File | Sort-Object Name | ForEach-Object {
-                # Apply "all" (every platform) and "win" (Windows-only); skip "macx".
-                if ($_.Name -match '^\d\d\.(all|win)\.') {
-                    # Verify against $MegaPatchSha256 when the upstream filename is
-                    # listed there; a patch not in the table (e.g. locally-authored)
-                    # is applied unverified rather than failing the build.
-                    $remoteName = $_.Name -replace '^\d\d\.(all|win)\.', ''
-                    $expectedSha = $MegaPatchSha256[$remoteName]
-                    if ($expectedSha) {
-                        Test-FileSha256 -Path $_.FullName -Expected $expectedSha
-                    } else {
-                        Write-Host "No recorded SHA256 for $remoteName; skipping integrity check."
-                    }
+Move-Item -LiteralPath $MegaSrcPrefix -Destination $MegaQtSrcDir
 
-                    # Try the default fuzz factor first (exact-ish match); only
-                    # escalate to a higher one if that fails. A patch that needed
-                    # --fuzz is logged so drift from upstream stays visible instead
-                    # of being silently absorbed.
-                    #
-                    # --forward is load-bearing, not optional: a multi-hunk/multi-
-                    # file patch can partially succeed on the first (default-fuzz)
-                    # attempt and only fail on some hunks; retrying the *same* file
-                    # at --fuzz=5 then finds the already-applied hunks and reports
-                    # "Reversed (or previously applied) patch detected!". Without
-                    # --forward, non-interactive `patch` resolves that prompt by
-                    # ASSUMING -R and reverse-applying (undoing!) the already-good
-                    # hunks -- verified by hand on 2026-09-01, it silently reverted
-                    # a working fix. --forward makes it skip those hunks instead
-                    # (still exits non-zero and writes a .rej for the ones it
-                    # skipped, harmless here since we only inspect .rej *after* the
-                    # final attempt, where a real unresolved hunk will also be
-                    # there). --batch alongside it just silences unrelated prompts.
-                    $submoduleDir = Join-Path $MegaQtSrcDir $submodule
-                    $patchArgs = @('-p1', '-d', $submoduleDir, '-i', $_.FullName, '--forward', '--batch', '--no-backup-if-mismatch')
+# apply patches
+#
+# TODO: CVE-2026-9499 (qt5compat, QTextCodec::codecForName() OOB read) has no
+# patch here. The consolidated diff Qt publishes at
+# https://download.qt.io/official_releases/qt/6.8/CVE-2026-9499-qt5compat-6.8.diff
+# is truncated (last hunk header claims 7/7 lines, only 6/6 present -> "corrupt
+# patch" from git apply), despite Qt's mailing-list "Update on ..." announcement
+# (developement@qt-project.org, 2026-07-31) describing it as fixed. The
+# per-commit alternative (Gerrit qt/tqtc-qt5compat changes 725002 then 725112)
+# was not reachable either. qt5compat isn't built here anyway (-skip'd), so this
+# is low-priority, but recheck download.qt.io/Gerrit access next time patches
+# are refreshed.
+#
+# NOTE: CVE-2026-11573 (qtbase, QDomDocument::toByteArray() stack overflow via
+# recursive serialization) is NOT patched here, unlike the other 2026 CVEs.
+# Verified by hand on 2026-09-01 against a real, freshly-extracted 6.8.4 tree:
+# qdom.cpp already has the fix's saveSubTree()/afterSave() iterative rewrite,
+# and the patch's own test fixture (deeply-nested.svg) already exists on disk
+# -> already fixed upstream in 6.8.4, applying it just fails with
+# "patch does not apply". Recheck if bumping past 6.8.4.
+#
+# NOTE: CVE-2025-5683 (qtimageformats, ICNS QImage OOB read) is also NOT
+# patched here, despite GitHub's advisory (GHSA-5mw2-w8pc-m6p6) stating it's
+# affected "6.6.0 through 6.8.4" with the fix only in 6.8.5 -- that range is
+# wrong, or at least doesn't match what Qt actually shipped. Verified by hand
+# on 2026-09-01: qicnshandler.cpp's isBlockHeaderValid() in a real, freshly-
+# extracted, checksum-verified 6.8.4 tree already has the fixed bounds check
+# (ICNSBlockHeaderSize <= header.length && header.length <= bound instead of
+# the vulnerable qBound() call), so the patch fails with "patch does not
+# apply". Trust the actual source over the advisory text.
+#
+# NOTE: CVE-2025-23050 (qtconnectivity, bluez backend) is also NOT patched
+# here. Unlike the two above, this is not confirmed "already fixed": applying
+# it by hand on 2026-09-01 against a real 6.8.4 tree failed with "patch does
+# not apply" at qlowenergycontroller_bluez.cpp:64, and that area of the file
+# looks structurally different from what the patch expects (bit rot from
+# unrelated refactoring, not an obvious pre-applied fix). Not investigated
+# further since qtconnectivity isn't built here (-skip'd) -- revisit properly
+# if this module ever gets built.
+Set-WorkingDir $MegaQtSrcDir
+$versionPatchDir = Join-Path $MegaPatchesDir $MegaQtVer
+if (Test-Path -LiteralPath $versionPatchDir) {
+    # One directory per Qt submodule; files are "<order>.<os>.<name>".
+    Get-ChildItem -LiteralPath $versionPatchDir -Directory | ForEach-Object {
+        $submodule = $_.Name
+        Get-ChildItem -LiteralPath $_.FullName -File | Sort-Object Name | ForEach-Object {
+            # Apply "all" (every platform) and "win" (Windows-only); skip "macx".
+            if ($_.Name -match '^\d\d\.(all|win)\.') {
+                # Verify against $MegaPatchSha256 when the upstream filename is
+                # listed there; a patch not in the table (e.g. locally-authored)
+                # is applied unverified rather than failing the build.
+                $remoteName = $_.Name -replace '^\d\d\.(all|win)\.', ''
+                $expectedSha = $MegaPatchSha256[$remoteName]
+                if ($expectedSha) {
+                    Test-FileSha256 -Path $_.FullName -Expected $expectedSha
+                } else {
+                    Write-Host "No recorded SHA256 for $remoteName; skipping integrity check."
+                }
 
-                    Write-Host "Applying $($_.FullName)"
-                    & $MegaPatchExe @patchArgs
+                # Try the default fuzz factor first (exact-ish match); only
+                # escalate to a higher one if that fails. A patch that needed
+                # --fuzz is logged so drift from upstream stays visible instead
+                # of being silently absorbed.
+                #
+                # --forward is load-bearing, not optional: a multi-hunk/multi-
+                # file patch can partially succeed on the first (default-fuzz)
+                # attempt and only fail on some hunks; retrying the *same* file
+                # at --fuzz=5 then finds the already-applied hunks and reports
+                # "Reversed (or previously applied) patch detected!". Without
+                # --forward, non-interactive `patch` resolves that prompt by
+                # ASSUMING -R and reverse-applying (undoing!) the already-good
+                # hunks -- verified by hand on 2026-09-01, it silently reverted
+                # a working fix. --forward makes it skip those hunks instead
+                # (still exits non-zero and writes a .rej for the ones it
+                # skipped, harmless here since we only inspect .rej *after* the
+                # final attempt, where a real unresolved hunk will also be
+                # there). --batch alongside it just silences unrelated prompts.
+                $submoduleDir = Join-Path $MegaQtSrcDir $submodule
+                $patchArgs = @('-p1', '-d', $submoduleDir, '-i', $_.FullName, '--forward', '--batch', '--no-backup-if-mismatch')
+
+                Write-Host "Applying $($_.FullName)"
+                & $MegaPatchExe @patchArgs
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host "Default fuzz failed for $($_.Name); retrying with --fuzz=5"
+                    & $MegaPatchExe @patchArgs '--fuzz=5'
                     if ($LASTEXITCODE -ne 0) {
-                        Write-Host "Default fuzz failed for $($_.Name); retrying with --fuzz=5"
-                        & $MegaPatchExe @patchArgs '--fuzz=5'
-                        if ($LASTEXITCODE -ne 0) {
-                            $rejects = Get-ChildItem -LiteralPath $submoduleDir -Recurse -Filter '*.rej' -ErrorAction SilentlyContinue
-                            throw "patch failed for $($_.FullName) even with --fuzz=5. Rejected: $($rejects.FullName -join ', ')"
-                        }
-                        Write-Host "Applied $($_.Name) with --fuzz=5 -- needed more tolerance than default, worth a look."
+                        $rejects = Get-ChildItem -LiteralPath $submoduleDir -Recurse -Filter '*.rej' -ErrorAction SilentlyContinue
+                        throw "patch failed for $($_.FullName) even with --fuzz=5. Rejected: $($rejects.FullName -join ', ')"
                     }
+                    Write-Host "Applied $($_.Name) with --fuzz=5 -- needed more tolerance than default, worth a look."
                 }
             }
         }
