@@ -95,7 +95,12 @@ mkdir -p src && tar xf "$SRC_ARCHIVE" -C src --strip-components=1
 # qtbase/qt5compat CVEs turned out to already be fixed in 6.8.4's actual
 # source, or are for a module that isn't built.
 echo "APPLY PATCHES ... "
-PATCHES_DIR="$ENV_ROOT/../../../patches/$ver"
+# A local ./patches next to this script (e.g. for a one-off override) takes
+# priority; otherwise fall back to the shared directory.
+PATCHES_DIR="./patches"
+if [ ! -d "$PATCHES_DIR" ]; then
+  PATCHES_DIR="$ENV_ROOT/../../../patches/$ver"
+fi
 if [ -d "$PATCHES_DIR" ]; then
   for submodule_dir in "$PATCHES_DIR"/*/; do
     [ -d "$submodule_dir" ] || continue
