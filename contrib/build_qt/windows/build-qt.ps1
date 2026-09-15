@@ -138,6 +138,19 @@ $MegaQtSrcUrl   = "$MegaQtBaseUrl/official_releases/qt/$MegaQtMajVer.$MegaQtMinV
 # by hand on 2026-09-01 against a real, freshly-extracted, checksum-verified
 # 6.8.4 tree. Corrected the hunk locally to match; hash below is of our fixed
 # file, not Qt's.
+#
+# Exception: CVE-2026-19248-qtbase-6.8.diff's hash below is also NOT Qt's
+# published one (that's 86c063884e0a274075f29d1aa452001cef7d7dfcee21b21eb9a7165679b4052a).
+# Confirmed by hand on 2026-09-15 against a real, freshly-extracted,
+# checksum-verified 6.8.4 tree: the qdom.cpp hunk applies fine (with patch's
+# default fuzz -- our tree carries two extra lines, "first = nullptr;" /
+# "last = nullptr;", that the upstream base commit this diff was rebased from
+# didn't have yet), but the accompanying tst_qdom.cpp hunk does not apply at
+# all (3 of 5 hunks fail even with --fuzz=5) and isn't needed anyway (tests
+# aren't built, -nomake tests above). Dropped that trailing "diff --git
+# a/tests/" section locally, mirroring how build_minimum.sh (Linux) handles
+# the structurally identical CVE-2025-12385-qtdeclarative-6.8-0002 case; hash
+# below is of that trimmed file, not Qt's.
 $MegaPatchSha256 = @{
     'CVE-2025-12385-qtdeclarative-6.8-0001.diff' = 'c0fcc2971682c303b554c37617af337ed2ca36be9d6f5aa3702d4a2cf561f173'
     'CVE-2025-12385-qtdeclarative-6.8-0002.diff' = '9bfe5e7f02d5d1bcc11355df01d6bef9016e434c5df3a371f88113e94047c7fd'
@@ -150,6 +163,8 @@ $MegaPatchSha256 = @{
     'CVE-2026-8168-qtsvg-6.8-0002.diff'        = 'cececa56f77d42838c95dec76549d6a8791cdfed481ce73a8bad2bf0e19a1166'
     'CVE-2026-8168-qtsvg-6.8-0003.diff'        = 'e08ad649fbbc58029ed1922617f9750f5f22a2210188f0c5b3308e0bcbcc18d8'
     'CVE-2026-8168-qtsvg-6.8-0004.diff'        = '83f5a4fa886284c3871dfbb369d38e51136dcfb539f60ff499e8a15c3f589aa3'
+    'CVE-2026-76151-qtbase-6.8.diff'           = '19683125f596b5278ff38461951ab778b1cc24a59065cc0721ff1a52e625f0c8'
+    'CVE-2026-19248-qtbase-6.8.diff'           = '924b8e3759b4762d6e50d6247e8cd58243989219f6429df468416a65ed9ec4f3'
 }
 
 # ---- Helpers --------------------------------------------------------------
@@ -354,6 +369,11 @@ Move-Item -LiteralPath $MegaSrcPrefix -Destination $MegaQtSrcDir
 # unrelated refactoring, not an obvious pre-applied fix). Not investigated
 # further since qtconnectivity isn't built here (-skip'd) -- revisit properly
 # if this module ever gets built.
+#
+# NOTE: CVE-2026-13326 (qtconnectivity, published 2026-09-10) is NOT patched
+# here either, for the same reason as CVE-2025-23050 above: qtconnectivity
+# isn't built (-skip'd), so the vulnerable code never ships. Not investigated
+# further; revisit if this module ever gets built.
 Set-WorkingDir $MegaQtSrcDir
 $versionPatchDir = Join-Path $MegaPatchesDir $MegaQtVer
 if (Test-Path -LiteralPath $versionPatchDir) {

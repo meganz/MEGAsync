@@ -71,8 +71,8 @@ download "https://download.qt.io/official_releases/qt/$mainver/$ver/single/$SRC_
 # The qtbase CVEs (3512, 4211, 5455, 5992, 6338, 14575) and the qtimageformats
 # CVE (5683) that were patched on top of 6.8.3 are now folded into the 6.8.4
 # release itself (see the 6.8.4 release notes and the already-applied checks),
-# so only the qtdeclarative and qtsvg fixes that have not yet shipped in a
-# release remain to be applied here.
+# so only the qtdeclarative, qtsvg and (newer, published after 6.8.4 shipped)
+# qtbase fixes remain to be applied here.
 mkdir -p patches
 for p in \
 CVE-2025-12385-qtdeclarative-6.8-0001.diff \
@@ -80,7 +80,9 @@ CVE-2025-12385-qtdeclarative-6.8-0002.diff \
 CVE-2025-14576-qtdeclarative-6.8.diff \
 CVE-2025-10728-qtsvg-6.8.diff \
 CVE-2025-10729-qtsvg-6.8.diff \
-CVE-2026-6210-qtsvg-6.8.diff
+CVE-2026-6210-qtsvg-6.8.diff \
+CVE-2026-76151-qtbase-6.8.diff \
+CVE-2026-19248-qtbase-6.8.diff
 do
   download "https://download.qt.io/official_releases/qt/$mainver/$p" "patches/$p"
 done
@@ -94,7 +96,9 @@ if ! echo 1da37a32a583e7856d6fc13357c8ff6ad3ef7b877b8d276713b85026426d5246 "$SRC
 || ! echo 554c6381035326ea6dc315555d8d1591c707929ff3eabcbe6af747d10ea95458 patches/CVE-2025-14576-qtdeclarative-6.8.diff | sha256sum -c - \
 || ! echo cfb2399cdf094b378c40cfa3faebd2e2b69de1b910b63286986e081cda474a99 patches/CVE-2025-10728-qtsvg-6.8.diff | sha256sum -c - \
 || ! echo 7fe9c1a9e20e8919bca677f4cdd791cc0179a31669e8b5f5793dabddb094c727 patches/CVE-2025-10729-qtsvg-6.8.diff | sha256sum -c - \
-|| ! echo a1edf7b97643432042446538bf8438ae3d5c1d7cf54d28528c9a8503c3cb9d08 patches/CVE-2026-6210-qtsvg-6.8.diff | sha256sum -c -
+|| ! echo a1edf7b97643432042446538bf8438ae3d5c1d7cf54d28528c9a8503c3cb9d08 patches/CVE-2026-6210-qtsvg-6.8.diff | sha256sum -c - \
+|| ! echo 19683125f596b5278ff38461951ab778b1cc24a59065cc0721ff1a52e625f0c8 patches/CVE-2026-76151-qtbase-6.8.diff | sha256sum -c - \
+|| ! echo 86c063884e0a274075f29d1aa452001cef7d7dfcee21b21eb9a7165679b4052a patches/CVE-2026-19248-qtbase-6.8.diff | sha256sum -c -
 then
 exit 1
 fi
@@ -111,6 +115,14 @@ echo "APPLY PATCHES ... "
 # to the release test file (its source hunks do apply). Tests are not built
 # (-nomake tests), so drop the trailing tests/ section and keep the source fix.
 sed -i '/^diff --git a\/tests\//,$d' patches/CVE-2025-12385-qtdeclarative-6.8-0002.diff
+
+# CVE-2026-19248's tst_qdom.cpp hunk is in the same situation: it does not
+# apply against our vendored source (3 of 5 hunks fail even with --fuzz=5,
+# confirmed by hand on 2026-09-15), and tests are not built anyway. Its
+# qdom.cpp source hunk does apply, with patch's default fuzz -- our tree
+# carries two extra lines ("first = nullptr;" / "last = nullptr;") that the
+# upstream base commit this diff was rebased from didn't have yet.
+sed -i '/^diff --git a\/tests\//,$d' patches/CVE-2026-19248-qtbase-6.8.diff
 
 for p in \
 CVE-2025-12385-qtdeclarative-6.8-0001.diff \
@@ -136,11 +148,24 @@ do
   fi
 done
 
-# CVE-2025-23050-qtconnectivity-6.8.diff is published under qt/6.8/ but is not
-# applied here: qtconnectivity is not built (it is in the configure -skip list
-# and absent from -submodules), so the vulnerable code never ships.
+for p in \
+CVE-2026-76151-qtbase-6.8.diff \
+CVE-2026-19248-qtbase-6.8.diff
+do
+  echo "Applying patch: patches/$p"
+  if ! patch -f --verbose -p1 -d src/qtbase < patches/$p ; then
+    echo "Applying patch: patches/$p failed" >&2
+    exit 1
+  fi
+done
+
+# CVE-2025-23050-qtconnectivity-6.8.diff and CVE-2026-13326-qtconnectivity-6.8.diff
+# are published under qt/6.8/ but are not applied here: qtconnectivity is not
+# built (it is in the configure -skip list and absent from -submodules), so
+# the vulnerable code never ships.
 # for p in \
-# CVE-2025-23050-qtconnectivity-6.8.diff
+# CVE-2025-23050-qtconnectivity-6.8.diff \
+# CVE-2026-13326-qtconnectivity-6.8.diff
 # do
 #   echo "Applying patch: patches/$p"
 #   if ! patch -f --verbose -p1 -d src/qtconnectivity < patches/$p ; then
