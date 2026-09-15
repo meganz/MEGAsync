@@ -66,39 +66,10 @@ SRC_ARCHIVE="qt-everywhere-opensource-src-$ver.tar.xz"
 # Download Qt package
 download "https://download.qt.io/official_releases/qt/$mainver/$ver/single/$SRC_ARCHIVE" "$SRC_ARCHIVE"
 
-# Get patches
-#
-# The qtbase CVEs (3512, 4211, 5455, 5992, 6338, 14575) and the qtimageformats
-# CVE (5683) that were patched on top of 6.8.3 are now folded into the 6.8.4
-# release itself (see the 6.8.4 release notes and the already-applied checks),
-# so only the qtdeclarative, qtsvg and (newer, published after 6.8.4 shipped)
-# qtbase fixes remain to be applied here.
-mkdir -p patches
-for p in \
-CVE-2025-12385-qtdeclarative-6.8-0001.diff \
-CVE-2025-12385-qtdeclarative-6.8-0002.diff \
-CVE-2025-14576-qtdeclarative-6.8.diff \
-CVE-2025-10728-qtsvg-6.8.diff \
-CVE-2025-10729-qtsvg-6.8.diff \
-CVE-2026-6210-qtsvg-6.8.diff \
-CVE-2026-76151-qtbase-6.8.diff \
-CVE-2026-19248-qtbase-6.8.diff
-do
-  download "https://download.qt.io/official_releases/qt/$mainver/$p" "patches/$p"
-done
-
-# Verify checksums
+# Verify checksum
 [ $download_only -eq 1 ] && exit 0
 echo "CHECKSUM ... "
-if ! echo 1da37a32a583e7856d6fc13357c8ff6ad3ef7b877b8d276713b85026426d5246 "$SRC_ARCHIVE" | sha256sum -c - \
-|| ! echo c0fcc2971682c303b554c37617af337ed2ca36be9d6f5aa3702d4a2cf561f173 patches/CVE-2025-12385-qtdeclarative-6.8-0001.diff | sha256sum -c - \
-|| ! echo 9bfe5e7f02d5d1bcc11355df01d6bef9016e434c5df3a371f88113e94047c7fd patches/CVE-2025-12385-qtdeclarative-6.8-0002.diff | sha256sum -c - \
-|| ! echo 554c6381035326ea6dc315555d8d1591c707929ff3eabcbe6af747d10ea95458 patches/CVE-2025-14576-qtdeclarative-6.8.diff | sha256sum -c - \
-|| ! echo cfb2399cdf094b378c40cfa3faebd2e2b69de1b910b63286986e081cda474a99 patches/CVE-2025-10728-qtsvg-6.8.diff | sha256sum -c - \
-|| ! echo 7fe9c1a9e20e8919bca677f4cdd791cc0179a31669e8b5f5793dabddb094c727 patches/CVE-2025-10729-qtsvg-6.8.diff | sha256sum -c - \
-|| ! echo a1edf7b97643432042446538bf8438ae3d5c1d7cf54d28528c9a8503c3cb9d08 patches/CVE-2026-6210-qtsvg-6.8.diff | sha256sum -c - \
-|| ! echo 19683125f596b5278ff38461951ab778b1cc24a59065cc0721ff1a52e625f0c8 patches/CVE-2026-76151-qtbase-6.8.diff | sha256sum -c - \
-|| ! echo 86c063884e0a274075f29d1aa452001cef7d7dfcee21b21eb9a7165679b4052a patches/CVE-2026-19248-qtbase-6.8.diff | sha256sum -c -
+if ! echo 1da37a32a583e7856d6fc13357c8ff6ad3ef7b877b8d276713b85026426d5246 "$SRC_ARCHIVE" | sha256sum -c -
 then
 exit 1
 fi
@@ -108,70 +79,36 @@ echo "EXTRACT SOURCES ... "
 [ -d src ] && rm -r src;
 mkdir -p src && tar xf "$SRC_ARCHIVE" -C src --strip-components=1
 
-# Apply patches
+# Apply patches from the shared contrib/build_qt/patches/<ver>/<submodule>/
+# directory -- the same local patch set macOS's build-qt.sh and Windows'
+# build-qt.ps1 use -- instead of downloading each CVE fix individually from
+# download.qt.io. Patches committed to this repo don't need the runtime
+# integrity check a live download does, and one shared set keeps the three
+# build scripts from drifting out of sync with each other. See
+# contrib/build_qt/patches/readme.md for the "<order>.<os>.<name>" naming
+# convention ("all" or "linux" apply here; "win"/"macx"-tagged ones don't).
+#
+# Some CVEs published for 6.8 have no patch here at all: see the detailed,
+# hand-verified notes in build-qt.ps1 (Windows) for why -- e.g. the
+# qtconnectivity fixes (CVE-2025-23050, CVE-2026-13326) don't apply because
+# qtconnectivity is -skip'd below (same on every platform), and a few
+# qtbase/qt5compat CVEs turned out to already be fixed in 6.8.4's actual
+# source, or are for a module that isn't built.
 echo "APPLY PATCHES ... "
-
-# CVE-2025-12385-0002 appends a tst_qquicktext.cpp test case that does not apply
-# to the release test file (its source hunks do apply). Tests are not built
-# (-nomake tests), so drop the trailing tests/ section and keep the source fix.
-sed -i '/^diff --git a\/tests\//,$d' patches/CVE-2025-12385-qtdeclarative-6.8-0002.diff
-
-# CVE-2026-19248's tst_qdom.cpp hunk is in the same situation: it does not
-# apply against our vendored source (3 of 5 hunks fail even with --fuzz=5,
-# confirmed by hand on 2026-09-15), and tests are not built anyway. Its
-# qdom.cpp source hunk does apply, with patch's default fuzz -- our tree
-# carries two extra lines ("first = nullptr;" / "last = nullptr;") that the
-# upstream base commit this diff was rebased from didn't have yet.
-sed -i '/^diff --git a\/tests\//,$d' patches/CVE-2026-19248-qtbase-6.8.diff
-
-for p in \
-CVE-2025-12385-qtdeclarative-6.8-0001.diff \
-CVE-2025-12385-qtdeclarative-6.8-0002.diff \
-CVE-2025-14576-qtdeclarative-6.8.diff
-do
-  echo "Applying patch: patches/$p"
-  if ! patch -f --verbose -p1 -d src/qtdeclarative < patches/$p ; then
-    echo "Applying patch: patches/$p failed" >&2
-    exit 1
-  fi
-done
-
-for p in \
-CVE-2025-10728-qtsvg-6.8.diff \
-CVE-2025-10729-qtsvg-6.8.diff \
-CVE-2026-6210-qtsvg-6.8.diff
-do
-  echo "Applying patch: patches/$p"
-  if ! patch -f --verbose -p1 -d src/qtsvg < patches/$p ; then
-    echo "Applying patch: patches/$p failed" >&2
-    exit 1
-  fi
-done
-
-for p in \
-CVE-2026-76151-qtbase-6.8.diff \
-CVE-2026-19248-qtbase-6.8.diff
-do
-  echo "Applying patch: patches/$p"
-  if ! patch -f --verbose -p1 -d src/qtbase < patches/$p ; then
-    echo "Applying patch: patches/$p failed" >&2
-    exit 1
-  fi
-done
-
-# CVE-2025-23050-qtconnectivity-6.8.diff and CVE-2026-13326-qtconnectivity-6.8.diff
-# are published under qt/6.8/ but are not applied here: qtconnectivity is not
-# built (it is in the configure -skip list and absent from -submodules), so
-# the vulnerable code never ships.
-# for p in \
-# CVE-2025-23050-qtconnectivity-6.8.diff \
-# CVE-2026-13326-qtconnectivity-6.8.diff
-# do
-#   echo "Applying patch: patches/$p"
-#   if ! patch -f --verbose -p1 -d src/qtconnectivity < patches/$p ; then
-#     exit 1
-#   fi
-# done
+PATCHES_DIR="$ENV_ROOT/../../../patches/$ver"
+if [ -d "$PATCHES_DIR" ]; then
+  for submodule_dir in "$PATCHES_DIR"/*/; do
+    [ -d "$submodule_dir" ] || continue
+    submodule=`basename "$submodule_dir"`
+    for p in `find "$submodule_dir" -maxdepth 1 -type f -regextype posix-extended -regex '.*/[0-9]{2}\.(all|linux)\..*' | sort`; do
+      echo "Applying patch: $p"
+      if ! patch -f --verbose -p1 -d "src/$submodule" < "$p" ; then
+        echo "Applying patch: $p failed" >&2
+        exit 1
+      fi
+    done
+  done
+fi
 
 # Build
 echo "BUILD ... "
