@@ -1,4 +1,6 @@
 #!/bin/zsh -e
+# The shebang flag is ignored when invoked as `zsh build-qt.sh`; make it explicit.
+set -e
 
 # Builds Qt for macOS as a universal (arm64 + x86_64) release kit with
 # separate debug info (dSYM), packaged as frameworks — the same profile as

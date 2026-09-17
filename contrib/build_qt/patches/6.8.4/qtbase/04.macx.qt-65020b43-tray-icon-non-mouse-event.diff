@@ -1,0 +1,57 @@
+Backport of qtbase 65020b43cdd2c923c42ac4bc894c967ac90a0477 (Tor Arne Vestbø,
+2026-07-30, Pick-to: 6.12 6.11 6.8):
+
+    macOS: Don't assume the current event is a mouse event in the tray icon
+
+    The status item button's action callback has no event parameter, so we
+    consult NSApp.currentEvent to determine the activation reason. As of
+    macOS 27 NSControls are driven by gesture recognizers, which defers the
+    action callback past the event that triggered it, so the current event
+    is not necessarily a mouse event anymore, and asking a non-mouse event
+    for its clickCount raises an exception.
+
+6.8.4 lacks the qt_mac_isMouseEvent() helper the upstream change relies on,
+so this patch also adds it (declaration + definition, as in dev).
+
+--- a/src/plugins/platforms/cocoa/qcocoahelpers.h
++++ b/src/plugins/platforms/cocoa/qcocoahelpers.h
+@@ -69,6 +69,7 @@
+ Qt::MouseButton cocoaButton2QtButton(NSEvent *event);
+ 
+ QEvent::Type cocoaEvent2QtMouseEvent(NSEvent *event);
++bool qt_mac_isMouseEvent(NSEvent *event);
+ 
+ Qt::MouseButtons cocoaMouseButtons2QtMouseButtons(NSInteger pressedMouseButtons);
+ Qt::MouseButtons currentlyPressedMouseButtons();
+--- a/src/plugins/platforms/cocoa/qcocoahelpers.mm
++++ b/src/plugins/platforms/cocoa/qcocoahelpers.mm
+@@ -311,6 +311,11 @@
+     return QEvent::None;
+ }
+ 
++bool qt_mac_isMouseEvent(NSEvent *event)
++{
++    return cocoaEvent2QtMouseEvent(event) != QEvent::None;
++}
++
+ /*!
+   \fn Qt::MouseButtons cocoaMouseButtons2QtMouseButtons(NSInteger pressedMouseButtons)
+ 
+--- a/src/plugins/platforms/cocoa/qcocoasystemtrayicon.mm
++++ b/src/plugins/platforms/cocoa/qcocoasystemtrayicon.mm
+@@ -220,6 +220,15 @@
+ 
+ void QCocoaSystemTrayIcon::emitActivated()
+ {
++    // NSControls are driven by gesture recognizers in macOS 27,
++    // which means NSApp.currentEvent may not be a mouse event
++    // at the point when we receive the status bar button's
++    // action callback. This is a quick fix to avoid crashing.
++    if (!qt_mac_isMouseEvent(NSApp.currentEvent)) {
++        emit activated(QPlatformSystemTrayIcon::Unknown);
++        return;
++    }
++
+     auto *mouseEvent = NSApp.currentEvent;
+ 
+     auto activationReason = QPlatformSystemTrayIcon::Unknown;
