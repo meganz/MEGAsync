@@ -51,28 +51,38 @@ mkdir -p $MEGA_WORK_DIR
 cd $MEGA_WORK_DIR
 mkdir -p $MEGA_QT_VER
 
-if [ ! -d "${MEGA_QT_SOURCES_DIR}" ]; then
-    # Get sources
-    if [ ! -f "${MEGA_SRC_ARCHIVE}" ]; then
-        curl -fL --retry 3 -o "${MEGA_SRC_ARCHIVE}" "${MEGA_QT_SRCURL}"
-    fi
-    if [ "$(md5 -q ${MEGA_SRC_ARCHIVE})" != "${MEGA_SRC_ARCHIVE_MD5}" ]; then
-        echo "Bad MD5 for ${MEGA_SRC_ARCHIVE}" >&2
-        exit 1
-    fi
-    mkdir -p "${MEGA_QT_SOURCES_DIR}"
-    tar -xJf "${MEGA_SRC_ARCHIVE}" -C "${MEGA_QT_SOURCES_DIR}" --strip-components=1
-
-    # Apply patches
-    cd "${MEGA_QT_SOURCES_DIR}"
-    for patch_directory in ${MEGA_PATCHES_DIR}/*; do
-        for file in $(find -E ${patch_directory} -type f -regex '.*/[0-9]{2}.(macx|all).*' | sort); do
-            echo "Applying patch ${file}"
-            git apply -v --directory=`basename "$patch_directory"` --ignore-whitespace $file
-        done
-    done
-    cd ..
+# Get sources (the archive itself is immutable per version, so only fetch it
+# if not already on disk)
+if [ ! -f "${MEGA_SRC_ARCHIVE}" ]; then
+    curl -fL --retry 3 -o "${MEGA_SRC_ARCHIVE}" "${MEGA_QT_SRCURL}"
 fi
+if [ "$(md5 -q ${MEGA_SRC_ARCHIVE})" != "${MEGA_SRC_ARCHIVE_MD5}" ]; then
+    echo "Bad MD5 for ${MEGA_SRC_ARCHIVE}" >&2
+    exit 1
+fi
+
+# Always re-extract and re-patch, even if the sources dir already exists from
+# a previous run: patch files can change between builds (new CVE fixes,
+# corrections to a local patch), and reusing a stale, already-patched tree
+# would silently ship the old code. Same policy as build-qt.ps1 (Windows).
+rm -rf "${MEGA_QT_SOURCES_DIR}"
+mkdir -p "${MEGA_QT_SOURCES_DIR}"
+tar -xJf "${MEGA_SRC_ARCHIVE}" -C "${MEGA_QT_SOURCES_DIR}" --strip-components=1
+
+# Apply patches with patch(1), like build_minimum.sh (Linux) and build-qt.ps1
+# (Windows), not git apply: some upstream CVE diffs only apply with patch's
+# default fuzz against the real 6.8.4 tree (e.g. CVE-2026-19248 qdom.cpp,
+# CVE-2026-8168-0001 qsvgstyle_p.h), and git apply has no fuzz. The script
+# runs with -e, so a failed patch still aborts the build.
+cd "${MEGA_QT_SOURCES_DIR}"
+for patch_directory in ${MEGA_PATCHES_DIR}/*; do
+    submodule=$(basename "${patch_directory}")
+    for file in $(find -E ${patch_directory} -type f -regex '.*/[0-9]{2}.(macx|all).*' | sort); do
+        echo "Applying patch ${file}"
+        patch -f --verbose -p1 -d "${submodule}" < "${file}"
+    done
+done
+cd ..
 
 # qt5compat is intentionally not built: Qt5Compat usages were removed from the
 # app in SNC-6590. Add it back to -submodules if an older branch needs it.
