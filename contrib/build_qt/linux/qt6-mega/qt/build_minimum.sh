@@ -77,7 +77,7 @@ fi
 # Extract sources
 echo "EXTRACT SOURCES ... "
 [ -d src ] && rm -r src;
-mkdir -p src && tar xf "$SRC_ARCHIVE" -C src --strip-components=1
+mkdir -p src && tar xf "$SRC_ARCHIVE" -C src --strip-components=1 && rm "$SRC_ARCHIVE"
 
 # Apply patches from the shared contrib/build_qt/patches/<ver>/<submodule>/
 # directory -- the same local patch set macOS's build-qt.sh and Windows'
@@ -156,18 +156,7 @@ case "`uname -m`" in
 esac
 echo "OpenGL backend: -opengl $OPENGL_OPT (`uname -m`)"
 
-# Configure, compile and install each log to their own file under $ENV_ROOT
-# (not under build/, which the clean step below removes once install
-# succeeds) so an unattended build leaves a record of each stage to inspect
-# afterwards. Plain ">" redirection (not "| tee") is deliberate: piping into
-# tee would make the pipeline's exit status tee's, not the command's, so
-# "set -e" (top of script) would silently ignore a failed configure/build and
-# fall through to the next stage instead of aborting.
-CONFIGURE_LOG="$ENV_ROOT/configure.log"
-BUILD_LOG="$ENV_ROOT/build.log"
-INSTALL_LOG="$ENV_ROOT/install.log"
-
-echo "CONFIGURE ... (log: $CONFIGURE_LOG)"
+echo "CONFIGURE ... "
 ../src/configure --prefix=$TARGET_DIR/opt/mega \
   -no-sbom \
   -no-feature-sql \
@@ -187,13 +176,13 @@ echo "CONFIGURE ... (log: $CONFIGURE_LOG)"
   -submodules qtbase,qtimageformats,qtshadertools,qtsvg,qtdeclarative,qtnetworkauth,qtscxml,qttools,qttranslations,qtwayland,qtlanguageserver,qtquickeffectmaker,qtquick3d,qtquicktimeline \
   -skip qtmultimedia,qt3d,qtactiveqt,qtcharts,qtcoap,qtconnectivity,qtdatavis3d,qtgraphs,qtwebsockets,qtserialport,qtpositioning,qtlocation,qtwebengine,qtdoc,qtgrpc,qtlottie,qtmqtt,qtopcua,qtquick3dphysics,qtremoteobjects,qtsensors,qtserialbus,qtspeech,qtvirtualkeyboard,qtwebchannel,qtwebview \
   -xcb \
-  -ssl -fontconfig > "$CONFIGURE_LOG" 2>&1
+  -ssl -fontconfig
 
-echo "COMPILE ... (log: $BUILD_LOG)"
-cmake --build . --parallel $jval > "$BUILD_LOG" 2>&1
+echo "COMPILE ... "
+cmake --build . --parallel $jval
 
-echo "INSTALL ... (log: $INSTALL_LOG)"
-cmake --install . > "$INSTALL_LOG" 2>&1
+echo "INSTALL ... "
+cmake --install .
 
 # Clean up the build tree. "set -e" already aborted the script above if
 # configure, compile or install failed, so reaching here means everything
