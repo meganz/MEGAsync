@@ -77,7 +77,7 @@ private:
         void setDialogClass(const QString &newDialogClass) {mDialogClass = newDialogClass;}
 
         virtual bool sameDialog(QObject* check) const = 0;
-        virtual void raise(bool raiseIfMinimized = false) = 0;
+        virtual void raise(bool raiseIfMinimized = false, bool activate = true) = 0;
         virtual void show() = 0;
         virtual void close() = 0;
         virtual bool isVisible() = 0;
@@ -114,7 +114,7 @@ private:
             return mDialog == check;
         }
 
-        void raise(bool raiseIfMinimized = false) override
+        void raise(bool raiseIfMinimized = false, bool activate = true) override
         {
             if(raiseIfMinimized && mDialog->isMinimized())
             {
@@ -124,6 +124,11 @@ private:
             if(!mDialog->isMinimized())
             {
                 mDialog->raise();
+                if (!activate)
+                {
+                    return;
+                }
+
                 if (QmlDialogWrapperUtilities::isQML(mDialog->windowHandle()))
                 {
                     // QmlDialogWrapper::activateWindow() is already Wayland-safe.
@@ -509,14 +514,17 @@ public:
         }
     }
 
-    static void raiseAllDialogs()
+    // activate = false only restacks the dialogs. On Wayland each activation needs its own
+    // xdg-activation token, so callers that must give focus to another window (e.g. the
+    // InfoDialog after a tray click) pass false to avoid consuming the token here.
+    static void raiseAllDialogs(bool activate = true)
     {
         bool anyRaised = false;
         foreach(auto dialogInfo, mOpenedDialogs)
         {
             if(!dialogInfo->ignoreRaiseAllAction())
             {
-                dialogInfo->raise();
+                dialogInfo->raise(false, activate);
                 anyRaised = true;
             }
         }

@@ -2820,7 +2820,9 @@ void MegaApplication::raiseInfoDialog(bool raiseOpenedDialogs)
 
         if (raiseOpenedDialogs)
         {
-            DialogOpener::raiseAllDialogs();
+            // On Wayland only the first activation can use the token handed over by the
+            // shell; keep it for the InfoDialog (see onTrayShowStatusTriggered()).
+            DialogOpener::raiseAllDialogs(!Platform::getInstance()->isWayland());
         }
 
 #ifdef __APPLE__
@@ -2894,7 +2896,15 @@ void MegaApplication::showInfoDialog()
 
     if (infoDialog)
     {
-        if (!infoDialog->isVisible() || ((infoDialog->windowState() & Qt::WindowMinimized)) )
+        bool mustRaise =
+            !infoDialog->isVisible() || (infoDialog->windowState() & Qt::WindowMinimized);
+#ifdef Q_OS_LINUX
+        // The InfoDialog hides itself when deactivated, so being visible but inactive means
+        // its activation was denied (e.g. by focus-stealing prevention) and it is left behind
+        // other windows: raise it again instead of hiding it.
+        mustRaise = mustRaise || !infoDialog->isActiveWindow();
+#endif
+        if (mustRaise)
         {
             if (storageState == MegaApi::STORAGE_STATE_RED)
             {
@@ -6128,7 +6138,12 @@ void MegaApplication::createTrayIconMenus()
 #ifdef Q_OS_LINUX
 void MegaApplication::onTrayShowStatusTriggered()
 {
-    DialogOpener::raiseAllDialogs();
+    // On Wayland, the shell sends a single-use xdg-activation token right before the menu
+    // action (StatusNotifierItem::ProvideXdgActivationToken), and the first window activated
+    // consumes it. Activating the other open dialogs here would leave the InfoDialog relying
+    // on a token request of its own, which GNOME may deny and turn into an "app is ready"
+    // notification instead of showing the dialog. So only restack them on Wayland.
+    DialogOpener::raiseAllDialogs(!Platform::getInstance()->isWayland());
     QmlDialogManager::instance()->raiseOnboardingDialog();
 
     if (infoDialog)
