@@ -137,9 +137,6 @@
         <file alias="arrow-down-brand-primary.svg">images/themed/dark/arrow-down-brand-primary.svg</file>
         <file alias="arrow-up-brand-primary.svg">images/themed/dark/arrow-up-brand-primary.svg</file>
         <file alias="syncing-icon-secondary.svg">images/themed/dark/syncing-icon-secondary.svg</file>
-        <file alias="file-search-02.svg">images/themed/dark/file-search-02.svg</file>
-        <file alias="file-question-02.svg">images/themed/dark/file-question-02.svg</file>
-        <file alias="link-01.svg">images/themed/dark/link-01.svg</file>
         <file alias="chevron-right-icon-secondary.svg">images/themed/dark/chevron-right-icon-secondary.svg</file>
         <file alias="folder.svg">images/themed/dark/folder.svg</file>
         <file alias="monitor.svg">images/themed/dark/monitor.svg</file>
@@ -162,10 +159,8 @@
         <file alias="chevron_down_small_thin_outline_secondary">images/themed/dark/chevron_down_small_thin_outline_secondary.svg</file>
         <file alias="chevron_up_small_thin_outline_secondary">images/themed/dark/chevron_up_small_thin_outline_secondary.svg</file>
         <file alias="pause_small_thin_outline_button_outline">images/themed/dark/pause_small_thin_outline_button_outline.svg</file>
-        <file alias="x_small_thin_outline_button_outline">images/themed/dark/x_small_thin_outline_button_outline.svg</file>
         <file alias="minus_square_small_thin_solid_support_warning">images/themed/dark/minus_square_small_thin_solid_support_warning.svg</file>
         <file alias="eraser_small_thin_solid_secondary">images/themed/dark/eraser_small_thin_solid_secondary.svg</file>
-        <file alias="x_small_thin_outline_button_outline_hover">images/themed/dark/x_small_thin_outline_button_outline_hover.svg</file>
         <file alias="pause_small_thin_outline_button_outline_hover">images/themed/dark/pause_small_thin_outline_button_outline_hover.svg</file>
         <file alias="play_small_thin_outline_button_outline">images/themed/dark/play_small_thin_outline_button_outline.svg</file>
         <file alias="play_small_thin_outline_button_outline_hover">images/themed/dark/play_small_thin_outline_button_outline_hover.svg</file>

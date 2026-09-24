@@ -1138,6 +1138,8 @@
         <file alias="search_small_thin_outline">images/themed/tokenizable/search_small_thin_outline.svg</file>
         <file alias="search_small_thin_solid">images/themed/tokenizable/search_small_thin_solid.svg</file>
         <file alias="link-01_small_thin_outline">images/themed/tokenizable/link-01_small_thin_outline.svg</file>
+        <file alias="file-search-02_small_thin_outline">images/themed/tokenizable/file-search-02_small_thin_outline.svg</file>
+        <file alias="file-question-02_small_thin_outline">images/themed/tokenizable/file-question-02_small_thin_outline.svg</file>
         <file alias="upload_small_thin_outline">images/themed/tokenizable/upload_small_thin_outline.svg</file>
         <file alias="chevron-left_small_thin_outline">images/themed/tokenizable/chevron-left_small_thin_outline.svg</file>
         <file alias="chevron-right_small_thin_outline">images/themed/tokenizable/chevron-right_small_thin_outline.svg</file>

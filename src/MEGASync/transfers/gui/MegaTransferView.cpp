@@ -619,6 +619,29 @@ void MegaTransferView::onCancelClearSelection(bool isClear)
     isClear ? sourceModel->clearTransfers(indexes) : sourceModel->cancelAndClearTransfers(indexes, this);
 }
 
+bool MegaTransferView::hasMultipleRowsSelected() const
+{
+    if (!selectionModel())
+    {
+        return false;
+    }
+
+    // Count ranges rather than indexes: this runs on every row paint, and a select-all on a
+    // long list would otherwise build the full index list each time
+    int rows(0);
+    const QItemSelection selection(selectionModel()->selection());
+    for (const auto& range: selection)
+    {
+        rows += range.height();
+        if (rows > 1)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void MegaTransferView::enableContextMenu()
 {
     setContextMenuPolicy(Qt::CustomContextMenu);

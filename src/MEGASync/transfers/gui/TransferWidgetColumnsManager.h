@@ -23,6 +23,8 @@ public:
         TIME,
         CLEAR_CANCEL,
         PAUSE_RESUME,
+        SHOW_IN_FOLDER,
+        LAST
     };
 
     TransferWidgetColumnsManager();

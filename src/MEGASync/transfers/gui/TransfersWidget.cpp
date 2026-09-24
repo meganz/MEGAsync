@@ -120,6 +120,7 @@ void TransfersWidget::configureTransferView()
     info.insert(TransferWidgetColumnsManager::Columns::TIME, ui->timeColumn);
     info.insert(TransferWidgetColumnsManager::Columns::CLEAR_CANCEL, ui->wCancelClear);
     info.insert(TransferWidgetColumnsManager::Columns::PAUSE_RESUME, ui->wPauseResume);
+    info.insert(TransferWidgetColumnsManager::Columns::SHOW_IN_FOLDER, ui->wShowInFolder);
 
     mColumnManager->addHeaderWidget(info);
 }

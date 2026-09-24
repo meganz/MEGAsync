@@ -14,6 +14,21 @@ using namespace mega;
 
 const QRect InfoDialogTransferDelegateWidget::FullRect = QRect(0,0,400,60);
 
+QString InfoDialogTransferDelegateWidget::copyLinkTooltipText()
+{
+    return tr("Copy link to file");
+}
+
+QString InfoDialogTransferDelegateWidget::showInFolderTooltipText()
+{
+    return tr("Show in folder");
+}
+
+QString InfoDialogTransferDelegateWidget::deletedOrMovedFileTooltipText()
+{
+    return tr("Deleted or moved file");
+}
+
 InfoDialogTransferDelegateWidget::InfoDialogTransferDelegateWidget(QWidget *parent) :
     TransferBaseDelegateWidget(parent),
     mUi(new Ui::InfoDialogTransferDelegateWidget),
@@ -291,14 +306,16 @@ TransferBaseDelegateWidget::ActionHoverType InfoDialogTransferDelegateWidget::mo
                 if (getData()->isPublicNode())
                 {
                     inAction = isMouseHoverInAction(mUi->lActionTransfer, pos);
+                    // Same feedback as the Transfer Manager rows: the hovered action takes
+                    // the hover color
                     setActionTransferIcon(mUi->lActionTransfer,
-                                          QString::fromLatin1(":/link-01.svg"));
-                    mUi->lActionTransfer->setToolTip(tr("Copy link to file"));
+                                          GET_LINK_ICON,
+                                          inAction ? ACTION_HOVER_TOKEN : ACTION_TOKEN);
+                    mUi->lActionTransfer->setToolTip(copyLinkTooltipText());
                 }
                 else
                 {
                     mUi->lActionTransfer->hide();
-                    inAction = true;
                 }
 
                 mUi->lShowInFolder->show();
@@ -307,11 +324,11 @@ TransferBaseDelegateWidget::ActionHoverType InfoDialogTransferDelegateWidget::mo
 
                 bool fileExists = QFile(getData()->path()).exists();
 
-                const char* baseIconName =
-                    (fileExists) ? "://file-search-02.svg" : "://file-question-02.svg";
-                setActionTransferIcon(mUi->lShowInFolder, QString::fromLatin1(baseIconName));
-                QString tooltipText = (fileExists) ? tr("Show in folder") : tr("Deleted or moved file");
-                mUi->lShowInFolder->setToolTip(tooltipText);
+                setActionTransferIcon(mUi->lShowInFolder,
+                                      fileExists ? SHOW_IN_FOLDER_ICON : MISSING_FILE_ICON,
+                                      inShowFolder ? ACTION_HOVER_TOKEN : ACTION_TOKEN);
+                mUi->lShowInFolder->setToolTip(fileExists ? showInFolderTooltipText() :
+                                                            deletedOrMovedFileTooltipText());
 
                 hoverType = (inAction || inShowFolder) ? ActionHoverType::HOVER_ENTER : ActionHoverType::HOVER_LEAVE;
             }
