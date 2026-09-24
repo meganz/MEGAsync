@@ -10,7 +10,7 @@ import onboard
 import onboard.syncs_types.backups
 
 import LoginController
-import SettingsDialog
+import SettingsTabIds
 
 import ServiceUrls
 
