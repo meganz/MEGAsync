@@ -165,7 +165,8 @@ void WordWrapLabel::onAdaptHeight(bool parentConstrained)
             //Check if this is the last line
             if ((mMaxHeight > 0 && ((lineCounter + 1) * fontHeight) >= mMaxHeight) ||
                 (mMaxLines > 0 && (lineCounter + 1 == mMaxLines)) ||
-                (parentConstrained && ((lineCounter + 2) * fontHeight) * devicePixelRatio() >= visibleRegion().boundingRect().height()))
+                (parentConstrained &&
+                 ((lineCounter + 2) * fontHeight) >= visibleRegion().boundingRect().height()))
             {
                 auto modifiedText(mText);
                 auto textNotToElide(modifiedText.left(processedStringLength));
