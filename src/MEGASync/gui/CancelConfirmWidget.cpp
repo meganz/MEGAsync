@@ -69,7 +69,7 @@ void CancelConfirmWidget::setupAnimation()
     mAnimation->setCacheMode(QMovie::CacheAll);
     qreal ratio = Utilities::getDevicePixelRatio();
     QString gifFile =
-        (ratio < 2) ? QString::fromUtf8(":/Activity.gif") : QString::fromUtf8(":/Activity@2x.gif");
+        (ratio > 1) ? QString::fromUtf8(":/Activity@2x.gif") : QString::fromUtf8(":/Activity.gif");
     mAnimation->setFileName(gifFile);
 }
 

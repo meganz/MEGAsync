@@ -9,8 +9,8 @@
 
 namespace
 {
+constexpr qreal RATIO_1X(1.0);
 constexpr qreal RATIO_2X(2.0);
-constexpr qreal RATIO_3X(3.0);
 const QLatin1String SCANNING_FILE(":/animations/scanning.gif");
 const QLatin1String SCANNING_FILE_2X(":/animations/scanning@2x.gif");
 const QLatin1String SCANNING_FILE_3X(":/animations/scanning@3x.gif");
@@ -117,11 +117,13 @@ QString ScanningWidget::getScanningFileName() const
 {
     QString gifFile;
     qreal ratio(Utilities::getDevicePixelRatio());
-    if (ratio >= RATIO_2X && ratio < RATIO_3X)
+    // Prefer downscaling a higher-resolution asset over upscaling a lower one
+    // (fractional ratios such as 1.25 or 1.5 are common).
+    if (ratio > RATIO_1X && ratio <= RATIO_2X)
     {
         gifFile = SCANNING_FILE_2X;
     }
-    else if (ratio >= RATIO_3X)
+    else if (ratio > RATIO_2X)
     {
         gifFile = SCANNING_FILE_3X;
     }
