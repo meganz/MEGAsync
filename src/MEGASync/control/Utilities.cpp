@@ -708,16 +708,20 @@ QIcon Utilities::getIcon(const QString& iconName, AttributeTypes attribute)
 QPixmap Utilities::getColoredPixmap(const QString& iconName,
                                     AttributeTypes attributes,
                                     const QString& token,
-                                    const QSize& size)
+                                    const QSize& size,
+                                    qreal devicePixelRatio)
 {
-    auto pixmap(Utilities::getPixmap(iconName, attributes, size));
+    auto pixmap(Utilities::getPixmap(iconName, attributes, size, devicePixelRatio));
     auto coloredPixmap =
         IconTokenizer::changePixmapColor(pixmap,
                                          TokenParserWidgetManager::instance()->getColor(token));
     return coloredPixmap.value_or(pixmap);
 }
 
-QPixmap Utilities::getPixmap(const QString& iconName, AttributeTypes attribute, const QSize& size)
+QPixmap Utilities::getPixmap(const QString& iconName,
+                             AttributeTypes attribute,
+                             const QSize& size,
+                             qreal devicePixelRatio)
 {
     if (size.isEmpty())
     {
@@ -726,7 +730,7 @@ QPixmap Utilities::getPixmap(const QString& iconName, AttributeTypes attribute, 
         return QPixmap();
     }
 
-    return getIcon(iconName, attribute).pixmap(size);
+    return getIcon(iconName, attribute).pixmap(size, devicePixelRatio);
 }
 
 QIcon Utilities::getExtensionPixmap(QString fileName, AttributeTypes attribute)

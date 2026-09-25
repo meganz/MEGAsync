@@ -147,51 +147,19 @@ void NodeSelectorTreeView::drawBranches(QPainter* painter,
     {
         bool expanded(isExpanded(index));
 
-        QString icon;
-        QPixmap pixmap;
-
-        // Get the cached pixmap. If not available, create new ones
-
-        if (expanded)
-        {
-            if (!mDownChevron.isNull())
-            {
-                pixmap = mDownChevron;
-            }
-            else
-            {
-                icon = QLatin1String("chevron_down");
-            }
-        }
-        else
-        {
-            if (!mRightChevron.isNull())
-            {
-                pixmap = mRightChevron;
-            }
-            else
-            {
-                icon = QLatin1String("chevron-right");
-            }
-        }
-
+        // Get the cached pixmap for the target pixel ratio. If not available, create it:
+        // rendering the SVG for that ratio draws it 1:1 instead of resampling it.
+        const qreal devicePixelRatio = painter->device()->devicePixelRatio();
+        QPixmap& pixmap = mChevrons[qMakePair(expanded, devicePixelRatio)];
         if (pixmap.isNull())
         {
-            pixmap = Utilities::getColoredPixmap(icon,
-                                                 Utilities::AttributeType::SMALL |
-                                                     Utilities::AttributeType::THIN |
-                                                     Utilities::AttributeType::OUTLINE,
-                                                 QLatin1String("icon-secondary"),
-                                                 iconSize);
-
-            if (expanded)
-            {
-                mDownChevron = pixmap;
-            }
-            else
-            {
-                mRightChevron = pixmap;
-            }
+            pixmap = Utilities::getColoredPixmap(
+                expanded ? QLatin1String("chevron_down") : QLatin1String("chevron-right"),
+                Utilities::AttributeType::SMALL | Utilities::AttributeType::THIN |
+                    Utilities::AttributeType::OUTLINE,
+                QLatin1String("icon-secondary"),
+                iconSize,
+                devicePixelRatio);
         }
 
         painter->drawPixmap(opt.rect, pixmap);
@@ -1011,8 +979,7 @@ bool NodeSelectorTreeView::event(QEvent* event)
 {
     if (event->type() == ThemeManager::ThemeChanged)
     {
-        mDownChevron = QPixmap();
-        mRightChevron = QPixmap();
+        mChevrons.clear();
     }
 
     return LoadingSceneView::event(event);
@@ -1432,18 +1399,21 @@ NodeSelectorHeaderView::NodeSelectorHeaderView(Qt::Orientation orientation, QWid
     QHeaderView(orientation, parent)
 {}
 
-QPixmap NodeSelectorHeaderView::sortArrowPixmap(Qt::SortOrder order) const
+QPixmap NodeSelectorHeaderView::sortArrowPixmap(Qt::SortOrder order, qreal devicePixelRatio) const
 {
-    auto& cachedPixmap = order == Qt::AscendingOrder ? mAscendingSortArrow : mDescendingSortArrow;
+    auto& cachedPixmap = mSortArrows[qMakePair(order, devicePixelRatio)];
 
     if (cachedPixmap.isNull())
     {
+        // Render the SVG for the target pixel ratio so it is drawn 1:1, not resampled
+        // (which aliases it on screens with a lower ratio than the application's).
         cachedPixmap = Utilities::getColoredPixmap(
             order == Qt::AscendingOrder ? QLatin1String("arrow-up") : QLatin1String("arrow-down"),
             Utilities::AttributeType::SMALL | Utilities::AttributeType::THIN |
                 Utilities::AttributeType::OUTLINE,
             QLatin1String("icon-secondary"),
-            QSize(16, 16));
+            QSize(16, 16),
+            devicePixelRatio);
     }
 
     return cachedPixmap;
@@ -1538,7 +1508,9 @@ void NodeSelectorHeaderView::paintSection(QPainter* painter,
             arrowRect.moveLeft(rect.left() + sortArrowMargin);
         }
 
-        painter->drawPixmap(arrowRect, sortArrowPixmap(sortIndicatorOrder()));
+        painter->drawPixmap(
+            arrowRect,
+            sortArrowPixmap(sortIndicatorOrder(), painter->device()->devicePixelRatio()));
 
         QStyleOptionHeader labelOpt(opt);
         // Force vertical centering explicitly: on Linux, platform proxies (GTK/KDE) can
@@ -1602,8 +1574,7 @@ bool NodeSelectorHeaderView::event(QEvent* e)
     // Refresh sort icons
     if (e->type() == ThemeManager::ThemeChanged)
     {
-        mAscendingSortArrow = QPixmap();
-        mDescendingSortArrow = QPixmap();
+        mSortArrows.clear();
     }
 
     return QHeaderView::event(e);

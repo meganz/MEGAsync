@@ -7,6 +7,7 @@
 
 #include <QHeaderView>
 #include <QHelpEvent>
+#include <QMap>
 #include <QPointer>
 #include <QSet>
 #include <QShortcut>
@@ -100,11 +101,11 @@ protected:
 
 private:
     QStyleOptionHeader::SectionPosition sectionPosition(int logicalIndex) const;
-    QPixmap sortArrowPixmap(Qt::SortOrder order) const;
+    QPixmap sortArrowPixmap(Qt::SortOrder order, qreal devicePixelRatio) const;
 
     QSet<int> mNonInteractiveSections;
-    mutable QPixmap mAscendingSortArrow;
-    mutable QPixmap mDescendingSortArrow;
+    // Tokenized sort arrows, by sort order and device pixel ratio.
+    mutable QMap<QPair<Qt::SortOrder, qreal>, QPixmap> mSortArrows;
 
     NodeSelectorStyledTooltip mTooltip;
     int mTooltipSection = -1; // Header section the tooltip is currently anchored to.
@@ -301,9 +302,8 @@ private:
     // Hover event
     std::unique_ptr<MegaDelegateHoverManager> mHoverManager;
 
-    // Branch pixmaps
-    mutable QPixmap mRightChevron;
-    mutable QPixmap mDownChevron;
+    // Branch pixmaps, by expanded state and device pixel ratio
+    mutable QMap<QPair<bool, qreal>, QPixmap> mChevrons;
 
     // All NodeSelector row tooltips are rendered through this styled tooltip instead of native
     // QToolTip. The whole-row access role takes priority over the per-cell ToolTipRole.
