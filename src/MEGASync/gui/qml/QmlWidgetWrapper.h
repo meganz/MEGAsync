@@ -118,8 +118,6 @@ public:
         // have been removed. The QmlInstancesManager class no longer exists —
         // data delivery to QML happens via the root QQmlContext properties
         // registered above (Phase 2b) BEFORE setSource() runs.
-
-        QApplication::postEvent(this, new QEvent(QEvent::ScreenChangeInternal));
     }
 
     ~QmlWidgetWrapper()

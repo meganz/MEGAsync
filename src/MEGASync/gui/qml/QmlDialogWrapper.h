@@ -345,11 +345,6 @@ public:
                 QmlDialogWrapperBase::reject();
             });
 
-            connect(mWindow, &QQuickWindow::screenChanged, this, [this]()
-            {
-                QApplication::postEvent(this, new QEvent(QEvent::ScreenChangeInternal));
-            });
-
             connect(mWindow,
                     &QObject::destroyed,
                     this,
@@ -365,8 +360,6 @@ public:
                     });
 
             mWindow->installEventFilter(MegaSyncApp->getStatsEventHandler());
-
-            QApplication::postEvent(this, new QEvent(QEvent::ScreenChangeInternal));
         }
         else
         {
