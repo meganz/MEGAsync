@@ -6,6 +6,9 @@
 #include "MegaApplication.h"
 #include "Preferences.h"
 
+#include <QGuiApplication>
+#include <QScreen>
+
 namespace UserAttributes
 {
 // AVATAR REQUEST
@@ -229,9 +232,9 @@ void Avatar::getLetterColor()
     }
 }
 
-const QPixmap& Avatar::getPixmap(const int& size) const
+const QPixmap& Avatar::getPixmap(int size, qreal devicePixelRatio) const
 {
-    auto& icon = mIcon[size];
+    auto& icon = mIcon[qMakePair(size, devicePixelRatio)];
     if (icon.isNull())
     {
         if (!mUseImgFile)
@@ -241,19 +244,44 @@ const QPixmap& Avatar::getPixmap(const int& size) const
                                                                        getEmail().at(0).toUpper(),
                                                   mLetterAvatarInfo.primaryColor,
                                                   mLetterAvatarInfo.secondaryColor,
-                                                  size);
+                                                  size,
+                                                  devicePixelRatio);
         }
         else
         {
-            icon = AvatarPixmap::maskFromImagePath(mIconPath, size);
+            icon = AvatarPixmap::maskFromImagePath(mIconPath, size, devicePixelRatio);
 
             // Check that the loaded image is valid. If not, force request the avatar
             if (icon.isNull())
             {
                 forceRequestAttribute();
-                icon = AvatarPixmap::maskFromImagePath(QString::fromUtf8(DEFAULT_AVATAR), size);
+                icon = AvatarPixmap::maskFromImagePath(QString::fromUtf8(DEFAULT_AVATAR),
+                                                       size,
+                                                       devicePixelRatio);
             }
         }
+    }
+    return icon;
+}
+
+QIcon Avatar::getIcon(int size) const
+{
+    // The 1x pixmap gives the icon its logical size; the others let QIcon pick the
+    // pixmap matching the screen it is painted on, so it is drawn without rescaling.
+    QList<qreal> devicePixelRatios{1.0};
+    const auto screens = QGuiApplication::screens();
+    for (const QScreen* screen: screens)
+    {
+        if (!devicePixelRatios.contains(screen->devicePixelRatio()))
+        {
+            devicePixelRatios.append(screen->devicePixelRatio());
+        }
+    }
+
+    QIcon icon;
+    for (const qreal devicePixelRatio: devicePixelRatios)
+    {
+        icon.addPixmap(getPixmap(size, devicePixelRatio));
     }
     return icon;
 }

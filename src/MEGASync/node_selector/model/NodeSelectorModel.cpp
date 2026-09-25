@@ -3041,7 +3041,7 @@ QVariant NodeSelectorModel::getIcon(const QModelIndex& index, NodeSelectorModelI
             // Keep the icon consistent with getUserText(): only inshare roots show the owner.
             if (showAccess(item->getNode().get()))
             {
-                return QVariant::fromValue<QPixmap>(item->getOwnerIcon());
+                return QVariant::fromValue<QIcon>(item->getOwnerIcon());
             }
             break;
         }

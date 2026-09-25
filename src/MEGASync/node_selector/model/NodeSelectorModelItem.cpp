@@ -6,7 +6,9 @@
 #include "MyBackupsHandle.h"
 #include "Utilities.h"
 
-const int NodeSelectorModelItem::ICON_SIZE = 17;
+// Multiple of 4, so it maps to whole device pixels at every 25% scale step (125%, 150%...)
+// and QIcon can paint the avatar 1:1 without resampling (which clips or blurs it).
+const int NodeSelectorModelItem::ICON_SIZE = 16;
 
 using namespace mega;
 
@@ -279,14 +281,14 @@ void NodeSelectorModelItem::onChildDestroyed()
     mChildrenCounter--;
 }
 
-QPixmap NodeSelectorModelItem::getOwnerIcon()
+QIcon NodeSelectorModelItem::getOwnerIcon()
 {
     if (mAvatarAttribute)
     {
-        return mAvatarAttribute->getPixmap(ICON_SIZE);
+        return mAvatarAttribute->getIcon(ICON_SIZE);
     }
 
-    return QPixmap();
+    return QIcon();
 }
 
 QIcon NodeSelectorModelItem::getStatusIcons()

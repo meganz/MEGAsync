@@ -4,6 +4,7 @@
 #include "UserAttributesManager.h"
 
 #include <QColor>
+#include <QIcon>
 #include <QPixmap>
 
 namespace UserAttributes
@@ -25,7 +26,11 @@ public:
     void requestAttribute() override;
     RequestInfo fillRequestInfo() override;
 
-    const QPixmap& getPixmap(const int& size) const;
+    // Returns the avatar as a size x size (logical pixels) pixmap rendered for devicePixelRatio.
+    const QPixmap& getPixmap(int size, qreal devicePixelRatio) const;
+    // Returns the avatar as an icon holding one pixmap per screen pixel ratio, so QIcon
+    // paints the one matching the target screen 1:1.
+    QIcon getIcon(int size) const;
 
     bool isAttributeReady() const override;
     static constexpr char DEFAULT_AVATAR[] = ":/images/default-avatar.jpg";
@@ -58,7 +63,8 @@ private:
 
     bool isFileValid(const QString& filePath);
 
-    mutable QMap<int,QPixmap> mIcon;
+    // Rendered pixmaps, by logical size and device pixel ratio.
+    mutable QMap<QPair<int, qreal>, QPixmap> mIcon;
     QString mIconPath;
     LetterInfo mLetterAvatarInfo;
     std::shared_ptr<const FullName> mFullName;

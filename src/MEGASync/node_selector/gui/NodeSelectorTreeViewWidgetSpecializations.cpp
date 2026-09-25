@@ -125,7 +125,7 @@ std::optional<IncomingShareHeaderData>
     if (inShareIndex.isValid() && item)
     {
         inShareIndex = inShareIndex.sibling(inShareIndex.row(), NodeSelectorModel::Column::USER);
-        incomingInfo.userIcon = qvariant_cast<QPixmap>(inShareIndex.data(Qt::DecorationRole));
+        incomingInfo.userIcon = qvariant_cast<QIcon>(inShareIndex.data(Qt::DecorationRole));
 
         inShareIndex = inShareIndex.sibling(inShareIndex.row(), NodeSelectorModel::Column::ACCESS);
         incomingInfo.accessIcon = qvariant_cast<QPixmap>(inShareIndex.data(Qt::DecorationRole));

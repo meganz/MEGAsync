@@ -6,7 +6,6 @@
 #include <QLinearGradient>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QWindow>
 
 static const int AVATAR_DIAMETER (60);
 static const int AVATAR_LETTER_SIZE_PT_FULL (60);
@@ -49,11 +48,13 @@ QSize AvatarWidget::sizeHint() const
 void AvatarWidget::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event)
+    const qreal dpr = devicePixelRatioF();
     const QPixmap avatarPixmap = (mAvatarRequest && mAvatarRequest->isAttributeReady()) ?
-                                     (mAvatarRequest->getPixmap(width())) :
+                                     (mAvatarRequest->getPixmap(width(), dpr)) :
                                      (AvatarPixmap::maskFromImagePath(
                                          QString::fromUtf8(UserAttributes::Avatar::DEFAULT_AVATAR),
-                                         width()));
+                                         width(),
+                                         dpr));
     QPainter painter(this);
     painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
     painter.drawPixmap(rect(), avatarPixmap);
@@ -67,7 +68,7 @@ void AvatarWidget::mousePressEvent(QMouseEvent *event)
     }
 }
 
-QPixmap AvatarPixmap::maskFromImagePath(const QString &pathToFile, int size)
+QPixmap AvatarPixmap::maskFromImagePath(const QString& pathToFile, int size, qreal devicePixelRatio)
 {
     // Return a QPixmap from image loaded from pathToFile masked with a smooth circle.
     // The returned image will have a size of size × size pixels.
@@ -110,19 +111,24 @@ QPixmap AvatarPixmap::maskFromImagePath(const QString &pathToFile, int size)
 
         painter.end();                                      // We are done (segfault if you forget this)
 
-        // Convert the image to a pixmap and rescale it.  Take pixel ratio into
-        // account to get a sharp image on retina displays:
-        qreal pr = QWindow().devicePixelRatio();
-        pm = QPixmap::fromImage(out_img);
-        pm.setDevicePixelRatio(pr);
-        size = qRound (pr * size);
-        pm = pm.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        // Convert the image to a pixmap and rescale it to the target device pixels,
+        // so it is drawn 1:1 (sharp) on a display with the given pixel ratio:
+        const int deviceSize = qMax(1, qRound(devicePixelRatio * size));
+        pm = QPixmap::fromImage(out_img).scaled(deviceSize,
+                                                deviceSize,
+                                                Qt::KeepAspectRatio,
+                                                Qt::SmoothTransformation);
+        pm.setDevicePixelRatio(devicePixelRatio);
     }
 
     return pm;
 }
 
-QPixmap AvatarPixmap::createFromLetter(const QString& letter, const QColor& primaryColor, const QColor& secondaryColor, int size)
+QPixmap AvatarPixmap::createFromLetter(const QString& letter,
+                                       const QColor& primaryColor,
+                                       const QColor& secondaryColor,
+                                       int size,
+                                       qreal devicePixelRatio)
 {
     QPixmap pm(QSize(LETTER_PIXMAP_SIZE, LETTER_PIXMAP_SIZE));
     QRect rect = pm.rect();
@@ -149,12 +155,11 @@ QPixmap AvatarPixmap::createFromLetter(const QString& letter, const QColor& prim
     painter.drawText(rect.adjusted(0, LATO_FONT_ADJUST, 0, 0), letter, QTextOption(Qt::AlignCenter));
 
     painter.end();
-    // Convert the image to a pixmap and rescale it.  Take pixel ratio into
-    // account to get a sharp image on retina displays:
-    qreal pr = QWindow().devicePixelRatio();
-    pm.setDevicePixelRatio(pr);
-    size = qRound (pr * size);
-    pm = pm.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    // Rescale to the target device pixels, so it is drawn 1:1 (sharp) on a display
+    // with the given pixel ratio:
+    const int deviceSize = qMax(1, qRound(devicePixelRatio * size));
+    pm = pm.scaled(deviceSize, deviceSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    pm.setDevicePixelRatio(devicePixelRatio);
 
     return pm;
 }

@@ -38,8 +38,13 @@ private:
 class AvatarPixmap
 {
 public:
-    static QPixmap maskFromImagePath(const QString& pathToFile, int size);
-    static QPixmap createFromLetter(const QString& letter, const QColor& primaryColor, const QColor& secondaryColor, int size);
+    // The returned pixmap is size x size logical pixels, rendered for devicePixelRatio.
+    static QPixmap maskFromImagePath(const QString& pathToFile, int size, qreal devicePixelRatio);
+    static QPixmap createFromLetter(const QString& letter,
+                                    const QColor& primaryColor,
+                                    const QColor& secondaryColor,
+                                    int size,
+                                    qreal devicePixelRatio);
 };
 
 #endif // AVATARWIDGET_H
