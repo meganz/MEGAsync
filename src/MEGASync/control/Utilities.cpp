@@ -1350,36 +1350,6 @@ QString Utilities::joinLogZipFiles(MegaApi *megaApi, const QDateTime *timestampS
     return QString();
 }
 
-void Utilities::adjustToScreenFunc(QPoint position, QWidget *what)
-{
-    const auto screen = QGuiApplication::screenAt(position);
-    auto screenGeometry = screen->availableGeometry();
-    if (screenGeometry.isValid())
-    {
-        int newx = what->x(), newy = what->y();
-        if (what->x() < screenGeometry.x())
-        {
-            newx = screenGeometry.x();
-        }
-        if (what->y() < screenGeometry.y())
-        {
-            newy = screenGeometry.y();
-        }
-        if (what->x() + what->width() > screenGeometry.right())
-        {
-            newx = screenGeometry.right() - what->width();
-        }
-        if (what->y() + what->height() > screenGeometry.bottom())
-        {
-            newy = screenGeometry.bottom() - what->height();
-        }
-        if (newx != what->x() || newy != what->y())
-        {
-            what->move(newx, newy);
-        }
-    }
-}
-
 QString Utilities::getReadableStringFromTs(MegaIntegerList *list)
 {
     if (!list || !list->size())
