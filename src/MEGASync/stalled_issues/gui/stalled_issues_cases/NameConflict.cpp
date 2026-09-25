@@ -32,7 +32,7 @@ void NameDuplicatedContainer::paintEvent(QPaintEvent* event)
 
     QRect textRect(5,10, width() - 5, 20);
     QFont font = painter.font();
-    font.setPointSize(Utilities::getDevicePixelRatio() < 2 ? 10 : 14);
+    font.setPointSize(10);
     font.setItalic(true);
     font.setWeight(QFont::Weight::DemiBold);
     painter.setFont(font);
