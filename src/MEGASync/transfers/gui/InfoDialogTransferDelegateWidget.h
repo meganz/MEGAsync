@@ -36,6 +36,12 @@ public:
     void setFileType(const QString& fileName);
     QString getTransferName();
 
+    // Tooltips of the quick actions. The Transfer Manager rows reuse them so both lists share
+    // the same translated strings
+    static QString copyLinkTooltipText();
+    static QString showInFolderTooltipText();
+    static QString deletedOrMovedFileTooltipText();
+
     bool mouseHoverRetryingLabel(QPoint pos);
 
     void updateFinishedTime();

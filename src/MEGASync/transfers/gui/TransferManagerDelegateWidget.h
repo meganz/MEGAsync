@@ -37,11 +37,15 @@ signals:
     void pauseResumeTransfer();
     void openTransfer();
     void retryTransfer();
+    void showInFolderTransfer();
+    void getLinkTransfer();
 
 private slots:
     void on_tPauseResumeTransfer_clicked();
     void on_tCancelClearTransfer_clicked();
     void on_tItemRetry_clicked();
+    void on_tShowInFolderTransfer_clicked();
+    void on_tGetLinkTransfer_clicked();
 
 private:
     void updateTransferState() override;
@@ -56,11 +60,21 @@ private:
     bool setCancelClearTransferIcon(const QString &name);
     bool setPauseResumeTransferIcon(const QString &name);
 
+    void resolveQuickActions();
+    bool refreshShowInFolderAction();
+
     Ui::TransferManagerDelegateWidget *mUi;
     QString mPauseResumeTransferDefaultIconName;
     // Unelided failure reason, so a resize never elides an already elided text
     QString mFailedReason;
     QPointer<TransferWidgetColumnsManager> mColumnManager;
+    // Show in folder / Get link availability is looked up on the SDK, so it is resolved
+    // once per transfer state and only for rows about to show their buttons
+    bool mQuickActionsResolved = false;
+    // Whether the mouse was over this row on the last hover notification
+    bool mIsHover = false;
+    // file-search or file-question, depending on whether the local file still exists
+    QString mShowInFolderIconName;
 };
 
 #endif // TRANSFERMANAGERDELEGATEWIDGET_H

@@ -43,6 +43,7 @@ public:
     void onClearVisibleTransfers();
 
     int getVerticalScrollBarWidth() const;
+    bool hasMultipleRowsSelected() const;
 
     SelectedIndexesInfo getVisibleCancelOrClearInfo();
     SelectedIndexesInfo getSelectedCancelOrClearInfo();

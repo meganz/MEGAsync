@@ -80,8 +80,10 @@ protected slots:
         void onPauseResumeTransfer();
         void onRetryTransfer();
         void onOpenTransfer();
+        void onShowInFolderTransfer();
+        void onGetLinkTransfer();
 
-protected:
+    protected:
         bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;
         bool lessThan(const QModelIndex& left, const QModelIndex& right) const override;
         QMimeData* mimeData(const QModelIndexList &indexes) const override;

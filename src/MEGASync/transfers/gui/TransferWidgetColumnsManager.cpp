@@ -6,7 +6,7 @@ constexpr const char* OLD_SIZE = "old_size";
 
 TransferWidgetColumnsManager::TransferWidgetColumnsManager()
 {
-    for (int index = toInt(Columns::NAME); index <= toInt(Columns::PAUSE_RESUME); index++)
+    for (int index = toInt(Columns::NAME); index < toInt(Columns::LAST); index++)
     {
         mColumnsVisibility.visibility.insert(static_cast<Columns>(index), true);
     }

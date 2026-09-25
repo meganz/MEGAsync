@@ -1,5 +1,6 @@
 #include "TransferManagerDelegateWidget.h"
 
+#include "InfoDialogTransferDelegateWidget.h"
 #include "megaapi.h"
 #include "MegaApplication.h"
 #include "MegaTransferView.h"
@@ -10,6 +11,7 @@
 #include "Utilities.h"
 #include <TokenParserWidgetManager.h>
 
+#include <QFileInfo>
 #include <QLayout>
 #include <QMouseEvent>
 #include <QPainterPath>
@@ -23,6 +25,7 @@ constexpr int RETRY_MIN_WIDTH = 60;
 const char* ACTION_BUTTONS_VISIBILITY = "action_visible";
 const QString HOVER_TOKEN = QStringLiteral("surface-1");
 const QString SELECTED_TOKEN = QStringLiteral("surface-2");
+const QString CLEAR_CANCEL_ICON = QStringLiteral("x");
 
 using namespace mega;
 
@@ -320,6 +323,10 @@ void TransferManagerDelegateWidget::updateTransferState()
         }
         mUi->tCancelClearTransfer->setProperty(ACTION_BUTTONS_VISIBILITY, showTCancelClear);
 
+        // Show in folder / Get link are decided in render(), once the row is hovered or
+        // selected, because checking the node ownership goes through the SDK
+        mQuickActionsResolved = false;
+
         mUi->lDone->setVisible(!(getData()->getState() & TransferData::FINISHED_STATES_MASK));
 
         //Update action icons (for example, when the transfer changes from active to completed)
@@ -489,6 +496,7 @@ void TransferManagerDelegateWidget::setColumnManager(
     info.insert(TransferWidgetColumnsManager::Columns::TIME, mUi->lItemTime);
     info.insert(TransferWidgetColumnsManager::Columns::CLEAR_CANCEL, mUi->wClearCancel);
     info.insert(TransferWidgetColumnsManager::Columns::PAUSE_RESUME, mUi->wPauseResume);
+    info.insert(TransferWidgetColumnsManager::Columns::SHOW_IN_FOLDER, mUi->wShowInFolder);
 
     mColumnManager->addColumnsWidget(this, info);
 }
@@ -503,29 +511,18 @@ TransferBaseDelegateWidget::ActionHoverType TransferManagerDelegateWidget::mouse
         return hoverType;
     }
 
-    auto isCompleted(getData()->isFinished() && !getData()->isFailed());
-
     if (isHover)
     {
         bool inCancelClear = isMouseHoverInAction(mUi->tCancelClearTransfer, pos);
 
-        if(isCompleted)
-        {
-            update = setActionTransferIcon(
-                mUi->tCancelClearTransfer,
-                inCancelClear ? QString::fromLatin1(":/x_small_thin_outline_button_outline_hover") :
-                                QString::fromLatin1(":/x_small_thin_outline_button_outline"));
-        }
-        else
-        {
-            update = setActionTransferIcon(
-                mUi->tCancelClearTransfer,
-                inCancelClear ? QString::fromLatin1(":/x_small_thin_outline_button_outline_hover") :
-                                QString::fromLatin1(":/x_small_thin_outline_button_outline"));
-        }
+        update = setActionTransferIcon(mUi->tCancelClearTransfer,
+                                       CLEAR_CANCEL_ICON,
+                                       inCancelClear ? ACTION_HOVER_TOKEN : ACTION_TOKEN);
 
         bool inPauseResume = isMouseHoverInAction(mUi->tPauseResumeTransfer, pos);
         bool inRetry = isMouseHoverInAction(mUi->tItemRetry, pos);
+        bool inShowInFolder = isMouseHoverInAction(mUi->tShowInFolderTransfer, pos);
+        bool inGetLink = isMouseHoverInAction(mUi->tGetLinkTransfer, pos);
 
         if(getData())
         {
@@ -538,7 +535,25 @@ TransferBaseDelegateWidget::ActionHoverType TransferManagerDelegateWidget::mouse
                                                             mPauseResumeTransferDefaultIconName);
         }
 
-        if(inCancelClear || inPauseResume || inRetry)
+        if (mQuickActionsResolved && getData()->isCompleted())
+        {
+            // The local file may have been deleted or moved since the row was completed:
+            // re-check it when the hover starts, not on every mouse move
+            if (!mIsHover)
+            {
+                update |= refreshShowInFolderAction();
+            }
+
+            // Same feedback as Pause/Clear: the hovered action takes the hover color
+            update |= setActionTransferIcon(mUi->tShowInFolderTransfer,
+                                            mShowInFolderIconName,
+                                            inShowInFolder ? ACTION_HOVER_TOKEN : ACTION_TOKEN);
+            update |= setActionTransferIcon(mUi->tGetLinkTransfer,
+                                            GET_LINK_ICON,
+                                            inGetLink ? ACTION_HOVER_TOKEN : ACTION_TOKEN);
+        }
+
+        if (inCancelClear || inPauseResume || inRetry || inShowInFolder || inGetLink)
         {
             hoverType = ActionHoverType::HOVER_ENTER;
         }
@@ -549,25 +564,25 @@ TransferBaseDelegateWidget::ActionHoverType TransferManagerDelegateWidget::mouse
     }
     else
     {
-        if(isCompleted)
+        update = setActionTransferIcon(mUi->tCancelClearTransfer, CLEAR_CANCEL_ICON, ACTION_TOKEN);
+        update |=
+            setActionTransferIcon(mUi->tPauseResumeTransfer, mPauseResumeTransferDefaultIconName);
+
+        if (mQuickActionsResolved && getData()->isCompleted())
         {
-            update =
-                setActionTransferIcon(mUi->tCancelClearTransfer,
-                                      QString::fromLatin1(":/x_small_thin_outline_button_outline"));
+            update |= setActionTransferIcon(mUi->tShowInFolderTransfer,
+                                            mShowInFolderIconName,
+                                            ACTION_TOKEN);
+            update |= setActionTransferIcon(mUi->tGetLinkTransfer, GET_LINK_ICON, ACTION_TOKEN);
         }
-        else
-        {
-            update =
-                setActionTransferIcon(mUi->tCancelClearTransfer,
-                                      QString::fromLatin1(":/x_small_thin_outline_button_outline"));
-        }
-        update |= setActionTransferIcon(mUi->tPauseResumeTransfer, mPauseResumeTransferDefaultIconName);
 
         if(update)
         {
             hoverType = ActionHoverType::HOVER_LEAVE;
         }
     }
+
+    mIsHover = isHover;
 
     return hoverType;
 }
@@ -648,7 +663,53 @@ void TransferManagerDelegateWidget::render(const QStyleOptionViewItem& option,
     mUi->tPauseResumeTransfer->setVisible(
         showButtons && mUi->tPauseResumeTransfer->property(ACTION_BUTTONS_VISIBILITY).toBool());
 
+    // Show in folder / Get link act on this row only, so with several rows selected the
+    // row keeps just Clear and leaves the per-row actions to the context menu
+    const bool showQuickActions = showButtons && !(view && view->hasMultipleRowsSelected());
+    if (showQuickActions)
+    {
+        resolveQuickActions();
+    }
+    mUi->tShowInFolderTransfer->setVisible(
+        showQuickActions &&
+        mUi->tShowInFolderTransfer->property(ACTION_BUTTONS_VISIBILITY).toBool());
+    mUi->tGetLinkTransfer->setVisible(
+        showQuickActions && mUi->tGetLinkTransfer->property(ACTION_BUTTONS_VISIBILITY).toBool());
+
     TransferBaseDelegateWidget::render(option, painter, sourceRegion);
+}
+
+void TransferManagerDelegateWidget::resolveQuickActions()
+{
+    if (mQuickActionsResolved || !getData())
+    {
+        return;
+    }
+    mQuickActionsResolved = true;
+
+    const bool isCompleted = getData()->isCompleted();
+    mUi->tShowInFolderTransfer->setProperty(ACTION_BUTTONS_VISIBILITY, isCompleted);
+    // A link needs a node the account owns: incoming shares and removed nodes have none to
+    // share, which is the same rule the transfers list of the main dialog applies
+    mUi->tGetLinkTransfer->setProperty(ACTION_BUTTONS_VISIBILITY,
+                                       isCompleted && getData()->isPublicNode());
+
+    if (isCompleted)
+    {
+        setActionTransferIcon(mUi->tGetLinkTransfer, GET_LINK_ICON, ACTION_TOKEN);
+        mUi->tGetLinkTransfer->setToolTip(InfoDialogTransferDelegateWidget::copyLinkTooltipText());
+        refreshShowInFolderAction();
+    }
+}
+
+bool TransferManagerDelegateWidget::refreshShowInFolderAction()
+{
+    const bool fileExists = QFileInfo::exists(getData()->path());
+    mShowInFolderIconName = fileExists ? SHOW_IN_FOLDER_ICON : MISSING_FILE_ICON;
+    mUi->tShowInFolderTransfer->setToolTip(
+        fileExists ? InfoDialogTransferDelegateWidget::showInFolderTooltipText() :
+                     InfoDialogTransferDelegateWidget::deletedOrMovedFileTooltipText());
+    return setActionTransferIcon(mUi->tShowInFolderTransfer, mShowInFolderIconName, ACTION_TOKEN);
 }
 
 void TransferManagerDelegateWidget::mouseDoubleClickEvent(QMouseEvent *event)
@@ -711,6 +772,9 @@ void TransferManagerDelegateWidget::reset()
 {
     mPauseResumeTransferDefaultIconName.clear();
     mFailedReason.clear();
+    mQuickActionsResolved = false;
+    mIsHover = false;
+    mShowInFolderIconName.clear();
     TransferBaseDelegateWidget::reset();
 }
 
@@ -727,4 +791,20 @@ void TransferManagerDelegateWidget::on_tCancelClearTransfer_clicked()
 void TransferManagerDelegateWidget::on_tItemRetry_clicked()
 {
     emit retryTransfer();
+}
+
+void TransferManagerDelegateWidget::on_tShowInFolderTransfer_clicked()
+{
+    if (isDataStillValid())
+    {
+        emit showInFolderTransfer();
+    }
+}
+
+void TransferManagerDelegateWidget::on_tGetLinkTransfer_clicked()
+{
+    if (isDataStillValid())
+    {
+        emit getLinkTransfer();
+    }
 }

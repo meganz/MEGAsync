@@ -301,6 +301,14 @@ TransferBaseDelegateWidget*
              this, &TransfersManagerSortFilterProxyModel::onRetryTransfer);
     connect(item, &TransferManagerDelegateWidget::openTransfer,
              this, &TransfersManagerSortFilterProxyModel::onOpenTransfer);
+    connect(item,
+            &TransferManagerDelegateWidget::showInFolderTransfer,
+            this,
+            &TransfersManagerSortFilterProxyModel::onShowInFolderTransfer);
+    connect(item,
+            &TransferManagerDelegateWidget::getLinkTransfer,
+            this,
+            &TransfersManagerSortFilterProxyModel::onGetLinkTransfer);
 
     return item;
 }
@@ -794,6 +802,36 @@ void TransfersManagerSortFilterProxyModel::onOpenTransfer()
             {
                 sourceM->openFolderByTag(tag);
             }
+        }
+    }
+}
+
+void TransfersManagerSortFilterProxyModel::onShowInFolderTransfer()
+{
+    auto delegateWidget = dynamic_cast<TransferManagerDelegateWidget*>(sender());
+    auto sourceM = dynamic_cast<TransfersModel*>(sourceModel());
+
+    if (delegateWidget && sourceM)
+    {
+        auto sourceIndex = mapToSource(delegateWidget->getCurrentIndex());
+        if (sourceIndex.isValid())
+        {
+            sourceM->openFolderByIndex(sourceIndex);
+        }
+    }
+}
+
+void TransfersManagerSortFilterProxyModel::onGetLinkTransfer()
+{
+    auto delegateWidget = dynamic_cast<TransferManagerDelegateWidget*>(sender());
+    auto sourceM = dynamic_cast<TransfersModel*>(sourceModel());
+
+    if (delegateWidget && sourceM)
+    {
+        auto sourceIndex = mapToSource(delegateWidget->getCurrentIndex());
+        if (sourceIndex.isValid())
+        {
+            sourceM->getLinks(QList<int>{sourceIndex.row()});
         }
     }
 }
