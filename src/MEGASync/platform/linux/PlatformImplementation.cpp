@@ -940,8 +940,6 @@ bool PlatformImplementation::verifyAndEnableAppIndicatorExtension()
 
 void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, int* posx, int* posy)
 {
-    int xSign = 1;
-    int ySign = 1;
     QPoint position;
     QRect screenGeometry;
 
@@ -973,20 +971,8 @@ void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, i
 
             logInfoDialogCoordinates("screenGeometry 2", screenGeometry, otherInfo);
         }
-        else
-        {
-            if (screenGeometry.y() < 0)
-            {
-                ySign = -1;
-            }
 
-            if (screenGeometry.x() < 0)
-            {
-                xSign = -1;
-            }
-        }
-
-        if (position.x() * xSign > (screenGeometry.right() / 2) * xSign)
+        if (position.x() > screenGeometry.center().x())
         {
             *posx = screenGeometry.right() - rect.width() - 2;
         }
@@ -995,7 +981,7 @@ void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, i
             *posx = screenGeometry.left() + 2;
         }
 
-        if (position.y() * ySign > (screenGeometry.bottom() / 2) * ySign)
+        if (position.y() > screenGeometry.center().y())
         {
             *posy = screenGeometry.bottom() - rect.height() - 2;
         }
