@@ -217,7 +217,7 @@ bool PlatformImplementation::isWayland()
         return AbstractPlatform::isWayland();
     }
 
-    // Called before the QApplication exists (e.g. the scale-factor setup):
+    // Called before the QApplication exists (platform name not known yet):
     // detect from the environment instead.
     return isWaylandFromEnvironment();
 }

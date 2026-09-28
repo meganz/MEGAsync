@@ -147,6 +147,7 @@ target_link_libraries(MEGAsync
     Qt6::Widgets
     Qt6::Core
     Qt6::Gui
+    Qt6::GuiPrivate # QHighDpiScaling, used by ScaleFactorManager
     Qt6::Network
     Qt6::Qml
     Qt6::Quick

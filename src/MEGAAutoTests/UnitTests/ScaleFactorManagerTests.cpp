@@ -1,137 +1,183 @@
-#include "ScaleFactorManagerTestFixture.h"
+#include "ScaleFactorManager.h"
 #include <catch.hpp>
 
-#include <string>
+#include <cmath>
 
-TEST_CASE_METHOD(ScaleFactorManagerTests, "setScaleFactorEnvironmentVariable()")
+namespace
 {
-    unsetEnvironmentVariables();
-    SECTION("Linux - Ubuntu 20")
+constexpr auto contentHeight = ScaleFactorManager::MAX_DIALOG_CONTENT_HEIGHT;
+constexpr auto contentWidth = ScaleFactorManager::MAX_DIALOG_CONTENT_WIDTH;
+// Windows 11 frame, set explicitly so that the expectations don't depend on the platform
+const QSize frame(2, 31);
+// Width large enough not to constrain the factor
+constexpr auto wide = 100000;
+
+// Windows 11 work area, in physical pixels: the taskbar (bottom) is 48px at 100% and is scaled
+QSize workArea(int screenWidth, int screenHeight, double scale)
+{
+    return QSize(screenWidth, screenHeight - static_cast<int>(std::lround(48 * scale)));
+}
+
+double compute(double nativeFactor, const QSize& platformAvailableSize)
+{
+    return ScaleFactorManager::computeScaleFactor(nativeFactor,
+                                                  platformAvailableSize,
+                                                  QSize(contentWidth, contentHeight),
+                                                  frame);
+}
+
+double computeForHeight(double nativeFactor, int platformAvailableHeight)
+{
+    return compute(nativeFactor, QSize(wide, platformAvailableHeight));
+}
+}
+
+TEST_CASE("ScaleFactorManager::computeScaleFactor()")
+{
+    SECTION("Dialogs fit: native factor is kept")
     {
-        configureAsUbuntu20();
-
-        testScaleFactorWithoutScaling("Single screen at FullHD", createFullHDdesk(96));
-
-        // Failing since the beginning
-        // testScaleFactorWithScaling("Single screen at FullHD and 200% scaling",
-        // createFullHDdesk(192), "1.66667");
-
-        testScaleFactorWithoutScaling("Single screen at 640x480 and 100% scaling",
-                                      create640x480desk(),
-                                      "No scaling needed, scale lower than 1.0");
-
-        // Failing since the beginning
-        // testScaleFactorWithScaling("Single screen at 8000x6000 and 100% scaling",
-        // createFullHDdesk(192),
-        //                           "1.66667", "Scaling set to max");
-
-        testScaleFactorWithScaling("Single screen at 4K", create4Kdesk(96), "1.5");
-
-        testScaleFactorWithScaling("Single screen at 4K and 200% scaling", create4Kdesk(192), "2");
-
-        // When QT_AUTO_SCREEN_SCALE_FACTOR is set Qt treats the screan as 1920x1080
-        // and sets the variable highDpiAutoScalingEnabled to 2.0
-        // Qt return 96 dpi but xrdb return 192
-        testScaleFactorWithoutScaling(
-            "Single screen at 4K and 200% scaling with QT_AUTO_SCREEN_SCALE_FACTOR",
-            create4Kdesk(192, 2.),
-            "Scale factor environment variable is not set because highDpi is enabled");
-
-        testTwoScreensScaleFactorScaling("Two screens at 4K and FullHD",
-                                         createFullHDand4Kdesk(96),
-                                         "1;1.5");
-
-        // Failing since the beginning
-        // testTwoScreensScaleFactorScaling("Two screens at 4K and FullHD with 200% scaling",
-        //                            createFullHDand4Kdesk(192), "1,666667;2,000000");
-
-        SECTION("QT_SCALE_FACTOR Environment variable already set")
-        {
-            // Needs to be auto to comply with setenv() on Linux and Windows
-            // (const char* on Linux, std::string on Windows)
-            const auto envvarValue = "1.27";
-            setenv("QT_SCALE_FACTOR", envvarValue, true);
-
-            testSetScaleFactorWhenEnvVarAlreadySet(
-                "Scale factor not calculated because QT_SCALE_FACTOR is already set to: " +
-                std::string(envvarValue));
-
-            CHECK(getenv(scaleEnvironmentVariableName) == std::string(envvarValue));
-        }
-
-        SECTION("QT_SCREEN_SCALE_FACTORS environment variable already set")
-        {
-            // Needs to be auto to comply with setenv() on Linux and Windows
-            // (const char* on Linux, std::string on Windows)
-            const auto envvarValue = "screenName1=1.22;screenName2=1.21";
-            setenv("QT_SCREEN_SCALE_FACTORS", envvarValue, true);
-
-            testSetScaleFactorWhenEnvVarAlreadySet(
-                "Scale factor not calculated because QT_SCREEN_SCALE_FACTORS is already set to: " +
-                std::string(envvarValue));
-
-            CHECK(getenv("QT_SCREEN_SCALE_FACTORS") == std::string(envvarValue));
-            CHECK_FALSE(getenv("QT_SCALE_FACTOR"));
-        }
-
-        // Failing since the beginning
-        /*
-        SECTION("QT_SCREEN_SCALE_FACTORS environment variable already set but screen names does not
-        match")
-        {
-            // Needs to be auto to comply with setenv() on Linux and Windows
-            // (const char* on Linux, std::string on Windows)
-            const auto envvarValue = "wrong_screen_name=1.22;screenName2=1.21";
-            setenv("QT_SCREEN_SCALE_FACTORS", envvarValue, true);
-
-            std::vector<std::string> lastLines = {
-                "Screen name screenName1 not found in predefined QT_SCREEN_SCALE_FACTORS: " +
-        std::string(envvarValue), "QT_SCREEN_SCALE_FACTORS set to 1,666667;2,000000"
-            };
-            testSetScaleFactorWhenEnvVarAlreadySet(lastLines);
-        }*/
+        CHECK(compute(1., workArea(1920, 1080, 1.)) == Catch::Approx(1.));
+        CHECK(compute(1.25, workArea(1920, 1080, 1.25)) == Catch::Approx(1.25));
+        CHECK(compute(1.5, workArea(2560, 1440, 1.5)) == Catch::Approx(1.5));
+        CHECK(compute(2.5, workArea(3840, 2160, 2.5)) == Catch::Approx(2.5));
+        CHECK(compute(1., workArea(1600, 900, 1.)) == Catch::Approx(1.));
+        CHECK(compute(1., workArea(1080, 1920, 1.)) == Catch::Approx(1.));
     }
 
-    SECTION("Linux - Deepin 20")
+    SECTION("Height does not fit: factor is reduced")
     {
-        configureAsDeepin20();
-
-        // Failing since the beginning
-        // testScaleFactorWithScaling("Two screens at 4K and FullHD with 200% scaling on Deepin 20
-        // distro",
-        //                              createFullHDand4Kdesk(192), "1.66667");
+        CHECK(compute(1.5, workArea(1920, 1080, 1.5)) == Catch::Approx(1.25));
+        CHECK(compute(1.75, workArea(1920, 1080, 1.75)) == Catch::Approx(1.23));
+        CHECK(compute(2., workArea(1920, 1080, 2.)) == Catch::Approx(1.20));
+        CHECK(compute(1., workArea(1366, 768, 1.)) == Catch::Approx(0.89));
+        CHECK(compute(1.25, workArea(1600, 900, 1.25)) == Catch::Approx(1.04));
+        CHECK(compute(1.75, workArea(2560, 1440, 1.75)) == Catch::Approx(1.70));
+        CHECK(compute(2., workArea(2560, 1440, 2.)) == Catch::Approx(1.67));
+        CHECK(compute(3., workArea(3840, 2160, 3.)) == Catch::Approx(2.51));
     }
 
-    SECTION("Windows 10")
+    SECTION("Width does not fit: factor is reduced")
     {
-        configureAsWindows10();
+        // Portrait 1080x1920 at 125%: (1080 - 2) / 1024 = 1.052
+        CHECK(compute(1.25, workArea(1080, 1920, 1.25)) == Catch::Approx(1.05));
+        // Portrait 1200x1920 at 150%: (1200 - 3) / 1024 = 1.168
+        CHECK(compute(1.5, workArea(1200, 1920, 1.5)) == Catch::Approx(1.16));
+        // 1024 content + 2 frame
+        CHECK(compute(1., QSize(1026, 2000)) == Catch::Approx(1.));
+        CHECK(compute(1., QSize(1025, 2000)) < 1.);
+    }
 
-        testScaleFactorWithoutScaling("Single screen at FullHD and 100% scaling",
-                                      createFullHDdesk(96));
+    SECTION("Both dimensions do not fit: the most constrained one wins")
+    {
+        // 1024x768 at 100%: width (1022 / 1024 = 0.998), height (688 / 765 = 0.899)
+        CHECK(compute(1., workArea(1024, 768, 1.)) == Catch::Approx(0.89));
+        // 1280x1024 at 150%: width (1277 / 1024 = 1.247), height (904 / 765 = 1.181)
+        CHECK(compute(1.5, workArea(1280, 1024, 1.5)) == Catch::Approx(1.18));
+    }
 
-        // Failing since the beginning
-        // testScaleFactorWithScaling("Single screen at 960x510 and 200% scaling", {{"screenName",
-        // 960, 510, 72., 2.0}},
-        //                              "0.75");
+    SECTION("Exact fit: native factor is kept")
+    {
+        // 765 content + 31 frame + 1 bottom border
+        CHECK(computeForHeight(1., 797) == Catch::Approx(1.));
+        CHECK(computeForHeight(1., 796) < 1.);
+        // 765 * 2 content + 62 frame + 1 bottom border
+        CHECK(computeForHeight(2., 1593) == Catch::Approx(2.));
+    }
 
-        testScaleFactorWithoutScaling("Single screen at 640x480 and 100% scaling",
-                                      create640x480desk());
+    SECTION("Reduced factor lands on a step and makes the window fit")
+    {
+        const double nativeFactor = 3.;
+        const double frameHeight = std::round(frame.height() * nativeFactor) + 1.;
+        const double frameWidth = std::round(frame.width() * nativeFactor);
+        for (int height = 500; height < 3000; height += 7)
+        {
+            const int width = height * 4 / 3;
+            const double factor = compute(nativeFactor, QSize(width, height));
+            const double steps = factor / ScaleFactorManager::SCALE_FACTOR_STEP;
+            CHECK(steps == Catch::Approx(std::round(steps)));
+            CHECK(factor <= nativeFactor);
+            if (factor > ScaleFactorManager::MIN_SCALE_FACTOR)
+            {
+                // The frame stays at the native scale, only the content is scaled
+                CHECK(height - frameHeight >= contentHeight * factor - 1e-6);
+                CHECK(width - frameWidth >= contentWidth * factor - 1e-6);
+            }
+        }
+    }
+
+    SECTION("Reduced factor is never lower than the minimum")
+    {
+        CHECK(computeForHeight(1., 200) == Catch::Approx(ScaleFactorManager::MIN_SCALE_FACTOR));
+        CHECK(compute(1., QSize(300, 2000)) == Catch::Approx(ScaleFactorManager::MIN_SCALE_FACTOR));
+    }
+
+    SECTION("Invalid values: native factor is kept")
+    {
+        CHECK(compute(1.5, QSize(0, 0)) == Catch::Approx(1.5));
+        CHECK(compute(1.5, QSize(-10, -10)) == Catch::Approx(1.5));
+        CHECK(ScaleFactorManager::computeScaleFactor(1.5, QSize(1000, 1000), QSize(0, 0)) ==
+              Catch::Approx(1.5));
     }
 }
 
-TEST_CASE_METHOD(ScaleFactorManagerTests, "getLogMessages()")
+TEST_CASE("ScaleFactorManager::computeAvailableSize()")
 {
-    unsetEnvironmentVariables();
-    configureAsUbuntu20();
+    constexpr auto panelHeight = ScaleFactorManager::UNKNOWN_WORK_AREA_PANEL_HEIGHT;
+    constexpr auto panelWidth = ScaleFactorManager::UNKNOWN_WORK_AREA_PANEL_WIDTH;
+    const QRect screen(0, 0, 1280, 720);
 
-    SECTION("Two screen setup")
+    SECTION("Work area reported by the platform (Windows, X11): used as is")
     {
-        testGetLogMessages();
+        const QRect workArea(0, 0, 1280, 676);
+        CHECK(ScaleFactorManager::computeAvailableSize(workArea, screen, false, 1.) ==
+              QSize(1280, 676));
+        CHECK(ScaleFactorManager::computeAvailableSize(workArea, screen, true, 1.) ==
+              QSize(1280, 676));
     }
 
-    SECTION("Two screen setup with QT_AUTO_SCREEN_SCALE_FACTOR environment set")
+    SECTION("Work area unknown on Wayland: room is reserved for horizontal and side panels")
     {
-        setenv("QT_AUTO_SCREEN_SCALE_FACTOR", "1", true);
-        testGetLogMessages();
+        CHECK(ScaleFactorManager::computeAvailableSize(screen, screen, true, 1.) ==
+              QSize(1280 - panelWidth, 720 - panelHeight));
+        CHECK(ScaleFactorManager::computeAvailableSize(screen, screen, true, 2.) ==
+              QSize(1280 - 2 * panelWidth, 720 - 2 * panelHeight));
+    }
+
+    SECTION("Whole screen available outside Wayland (auto-hidden taskbar): used as is")
+    {
+        CHECK(ScaleFactorManager::computeAvailableSize(screen, screen, false, 1.) ==
+              QSize(1280, 720));
+    }
+
+    SECTION("KDE Wayland, 1280x720 logical with a 44px panel: dialogs fit in the work area")
+    {
+        const auto available = ScaleFactorManager::computeAvailableSize(screen, screen, true, 1.);
+        const auto factor = ScaleFactorManager::computeScaleFactor(1., available);
+        CHECK(factor < 1.);
+        CHECK(contentHeight * factor + ScaleFactorManager::WINDOW_FRAME_HEIGHT + 1 <= 720 - 44);
+        CHECK(contentWidth * factor + ScaleFactorManager::WINDOW_FRAME_WIDTH <= 1280);
+    }
+
+    SECTION("Ubuntu Wayland, 1152x864 logical with a 32px top bar and a 72px dock: dialogs fit")
+    {
+        const QRect ubuntuScreen(0, 0, 1152, 864);
+        const auto available =
+            ScaleFactorManager::computeAvailableSize(ubuntuScreen, ubuntuScreen, true, 1.);
+        const auto factor = ScaleFactorManager::computeScaleFactor(1., available);
+        // Width is the limit: (1152 - 72 - 8) / 1024 = 1.046, height (864 - 48 - 37) / 765 = 1.018
+        CHECK(factor == Catch::Approx(1.));
+        CHECK(contentWidth * factor + ScaleFactorManager::WINDOW_FRAME_WIDTH <= 1152 - 72);
+        CHECK(contentHeight * factor + ScaleFactorManager::WINDOW_FRAME_HEIGHT + 1 <= 864 - 32);
+    }
+
+    SECTION("Wayland, narrow screen with a side dock: width is reduced")
+    {
+        const QRect narrowScreen(0, 0, 1080, 1920);
+        const auto available =
+            ScaleFactorManager::computeAvailableSize(narrowScreen, narrowScreen, true, 1.);
+        // (1080 - 72 - 8) / 1024 = 0.976
+        const auto factor = ScaleFactorManager::computeScaleFactor(1., available);
+        CHECK(factor == Catch::Approx(0.97));
+        CHECK(contentWidth * factor + ScaleFactorManager::WINDOW_FRAME_WIDTH <= 1080 - 72);
     }
 }

@@ -31,7 +31,6 @@ set(UNIT_TEST_FILES
     main.cpp
     MegaCatchReporter.cpp MegaCatchReporter.h
     MegaCatchReporterUtilities.cpp MegaCatchReporterUtilities.h
-    ScaleFactorManagerTestFixture.cpp ScaleFactorManagerTestFixture.h
     StringConversions.h
     TestSingletons.h
     ScaleFactorManagerTests.cpp
@@ -101,6 +100,7 @@ target_link_libraries(UnitTests
     Qt6::Widgets
     Qt6::Core
     Qt6::Gui
+    Qt6::GuiPrivate # QHighDpiScaling, used by ScaleFactorManager
     Qt6::Network
     Qt6::Qml
     Qt6::Quick

@@ -579,28 +579,6 @@ int main(int argc, char *argv[])
     }
 #endif
 
-#ifndef Q_OS_MACOS
-#if defined(WIN32)
-    ScaleFactorManager scaleFactorManager(OsType::WIN);
-#endif
-
-#if defined(Q_OS_LINUX)
-    ScaleFactorManager scaleFactorManager(OsType::LINUX);
-#endif
-
-    try
-    {
-        scaleFactorManager.setScaleFactorEnvironmentVariable();
-    }
-    catch (const std::exception& exception)
-    {
-        const QString errorMessage{
-            QString::fromStdString("Error while setting scale factor environment variable: " +
-                                   std::string(exception.what()))};
-        logMessages.emplace_back(MegaApi::LOG_LEVEL_DEBUG, errorMessage);
-    }
-#endif
-
 #if defined(Q_OS_LINUX)
     if (!qEnvironmentVariableIsSet("DO_NOT_UNSET_QT_QPA_PLATFORMTHEME") &&
         qEnvironmentVariableIsSet("QT_QPA_PLATFORMTHEME"))
@@ -631,8 +609,7 @@ int main(int argc, char *argv[])
     // Must match the installed desktop entry (/usr/share/applications/megasync.desktop).
     // Without it, Qt on Wayland derives the window app_id from the reversed organization
     // domain ("nz.co.mega.megasync"), which breaks dock/taskbar grouping and icon.
-    // Set it right before creating the application: ~QGuiApplication() clears it, and
-    // ScaleFactorManager creates and destroys a temporary QGuiApplication earlier on.
+    // Set it right before creating the application: ~QGuiApplication() clears it.
     QGuiApplication::setDesktopFileName(QString::fromUtf8("megasync"));
 #endif
 
@@ -651,15 +628,6 @@ int main(int argc, char *argv[])
         MegaApi::log(message.logLevel, message.message.toUtf8().constData());
     }
 
-    // Review as part of Qt6 update
-#ifndef Q_OS_MACOS
-    const QVector<QString> scaleFactorLogMessages = scaleFactorManager.getLogMessages();
-    for (const QString& message: scaleFactorLogMessages)
-    {
-        MegaApi::log(MegaApi::LOG_LEVEL_DEBUG, message.toUtf8().constData());
-    }
-#endif
-
 #if defined(Q_OS_LINUX)
     for (const auto& screen : app.screens())
     {
@@ -670,6 +638,13 @@ int main(int argc, char *argv[])
 #endif
 
     qInstallMessageHandler(messageHandler);
+
+#ifndef Q_OS_MACOS
+    // Started once the message handler is installed so that its logs reach the MEGA log,
+    // and before the first window is created.
+    ScaleFactorManager scaleFactorManager;
+    scaleFactorManager.start();
+#endif
 
 #ifdef Q_OS_MACOS
 

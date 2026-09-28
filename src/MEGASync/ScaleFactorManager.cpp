@@ -1,348 +1,212 @@
 #include "ScaleFactorManager.h"
 
+#include "Platform.h"
+
 #include <QDebug>
 #include <QGuiApplication>
-#include <QProcess>
 #include <QScreen>
+#include <QtGui/private/qhighdpiscaling_p.h>
+#include <QtGui/qpa/qplatformscreen.h>
 
-#include <stdexcept>
+#include <algorithm>
+#include <cmath>
 
-const QString LINUX_OS_DEEPIN_20 = QString::fromUtf8("Deepin 20");
-
-double getDpiOnLinux()
+namespace
 {
-    //the best cross platform solution found (caveat: screen agnostic)
-    QProcess p;
-    p.start(QString::fromUtf8("bash"),
-            QStringList() << QString::fromUtf8("-c")
-                          << QString::fromUtf8("xrdb -query | grep dpi | awk '{print $2}'"));
-    p.waitForFinished(2000);
-    QString output = QString::fromUtf8(p.readAllStandardOutput().constData()).trimmed();
-    QString e = QString::fromUtf8(p.readAllStandardError().constData());
-    if (e.size())
+// Scale factor Qt computes from the platform DPI (what Qt uses when nothing overrides it).
+// On Wayland the platform reports the base DPI and handles the compositor scale itself,
+// so this is 1.0 there.
+double getNativeScaleFactor(const QPlatformScreen* platformScreen)
+{
+    const auto baseDpi = platformScreen->logicalBaseDpi().second;
+    if (baseDpi <= 0.)
     {
-        qDebug() << "Error for \"xrdb -query\" command:" << e;
+        return 1.;
     }
-
-    return qRound(output.toDouble());
+    return QHighDpiScaling::roundScaleFactor(platformScreen->logicalDpi().second / baseDpi);
 }
 
-ScreensInfo createScreensInfo(OsType osType)
+// Scale factor for content of contentLength to fit, with its decorations of
+// platformFrameLength, in platformAvailableLength (one dimension). Returns nativeFactor when it
+// fits or when the values are invalid.
+double computeFittingFactor(double nativeFactor,
+                            int platformAvailableLength,
+                            int contentLength,
+                            double platformFrameLength)
 {
-    if (QSysInfo::prettyProductName() == LINUX_OS_DEEPIN_20)
+    if (platformAvailableLength <= 0 || contentLength <= 0)
     {
-        return {};
+        return nativeFactor;
     }
 
-    if (osType == OsType::WIN)
+    const auto platformContentLength = platformAvailableLength - platformFrameLength;
+    if (platformContentLength >= contentLength * nativeFactor)
     {
-        // Set QT_SCALE_FACTOR_ROUNDING_POLICY to PassThrough, but do not override user setting
-        // Note: Qt5 default value is Round, but Qt6 default value is PassThrough
-        const auto scaleFactorRoundingPolicyFromEnv =
-            qEnvironmentVariable("QT_SCALE_FACTOR_ROUNDING_POLICY");
-        const auto scaleFactorRoundingPolicyFromQt =
-            QGuiApplication::highDpiScaleFactorRoundingPolicy();
-
-        const auto targetPolicy = Qt::HighDpiScaleFactorRoundingPolicy::PassThrough;
-
-        if (scaleFactorRoundingPolicyFromEnv.isEmpty() &&
-            scaleFactorRoundingPolicyFromQt != targetPolicy)
-        {
-            QGuiApplication::setHighDpiScaleFactorRoundingPolicy(targetPolicy);
-            qDebug() << "Setting QT scale factor rounding policy to " << targetPolicy;
-        }
-        else
-        {
-            qDebug() << "QT scale factor rounding policy already set to "
-                     << scaleFactorRoundingPolicyFromQt;
-        }
+        return nativeFactor;
     }
 
-    // QGuiApplication needs to be created, even if screens() is static.
-    // Otherwise, the screens are not detected.
-    int argc = 0;
-    QGuiApplication app{argc, nullptr};
-    const auto screens = app.screens();
-
-    ScreensInfo screensInfo;
-    for (const auto& screen: screens)
-    {
-        ScreenInfo screenInfo;
-        screenInfo.name = screen->name();
-        screenInfo.availableWidthPixels = screen->availableGeometry().width();
-        screenInfo.availableHeightPixels = screen->availableGeometry().height();
-        screenInfo.devicePixelRatio = screen->devicePixelRatio();
-
-        screenInfo.dotsPerInch = screen->logicalDotsPerInch();
-
-        screensInfo.push_back(screenInfo);
-    }
-    return screensInfo;
+    const auto fittingFactor = platformContentLength / contentLength;
+    // Floor to the step, with some tolerance for floating point errors
+    auto factor = std::floor(fittingFactor / ScaleFactorManager::SCALE_FACTOR_STEP + 1e-9) *
+                  ScaleFactorManager::SCALE_FACTOR_STEP;
+    factor = std::max(factor, ScaleFactorManager::MIN_SCALE_FACTOR);
+    return std::min(factor, nativeFactor);
+}
 }
 
-QString getDesktopName()
-{
-    return qEnvironmentVariable("XDG_CURRENT_DESKTOP");
-}
-
-ScaleFactorManager::ScaleFactorManager(OsType osType):
-    ScaleFactorManager(osType,
-                       createScreensInfo(osType),
-                       QSysInfo::prettyProductName(),
-                       getDesktopName())
+ScaleFactorManager::ScaleFactorManager(QObject* parent):
+    QObject(parent)
 {}
 
-ScaleFactorManager::ScaleFactorManager(OsType osType,
-                                       ScreensInfo screensInfo,
-                                       const QString& osName,
-                                       const QString& desktopName):
-    mOsType(osType),
-    mOsName(osName),
-    mScreensInfo(screensInfo),
-    mDesktopName(desktopName)
+void ScaleFactorManager::start()
 {
-    if (mDesktopName.isEmpty())
+    const auto userOverride = getUserScalingOverride();
+    if (!userOverride.isEmpty())
     {
-        mLogMessages.push_back(mOsName);
-    }
-    else
-    {
-        mLogMessages.push_back(mOsName + QString::fromUtf8(" (") + mDesktopName +
-                               QString::fromUtf8(")"));
-    }
-
-    for (const auto& screenInfo: mScreensInfo)
-    {
-        QString msg = QString::fromUtf8("Screen detected: ") + screenInfo.toString();
-        mLogMessages.push_back(msg);
-    }
-}
-
-QString createScreenScaleFactorsVariable(std::vector<double> calculatedScales)
-{
-    QString screenScaleFactorVariable;
-    for (const double& calculatedScale : calculatedScales)
-    {
-        if (!screenScaleFactorVariable.isEmpty())
-        {
-            screenScaleFactorVariable.append(QString::fromUtf8(";"));
-        }
-
-        screenScaleFactorVariable.append(QString::number(calculatedScale));
-    }
-    return screenScaleFactorVariable;
-}
-
-void ScaleFactorManager::setScaleFactorEnvironmentVariable()
-{
-    if (mOsType == OsType::LINUX)
-    {
-        // Scale handling is disabled on Linux: let Qt6 use the platform's
-        // native scaling — the Wayland compositor's per-output scale, or
-        // Xft/screen DPI on X11. Injecting QT_SCALE_FACTOR /
-        // QT_SCREEN_SCALE_FACTORS here multiplied on top of the platform's own
-        // scale (double-scaling), which distorted the windows; and the DPI was
-        // derived from X11-only tools (xrdb/xfconf) that are meaningless on
-        // Wayland. This also disables the former Deepin 20 special case.
-        mLogMessages.push_back(
-            QString::fromUtf8("Scale handling disabled on Linux; using Qt native scaling."));
+        qInfo() << "Scale factor not adjusted because" << userOverride << "is set";
         return;
     }
 
-    if (mScreensInfo.empty() && mOsName != LINUX_OS_DEEPIN_20)
+    const auto screens = QGuiApplication::screens();
+    for (auto* screen: screens)
     {
-        throw std::runtime_error("No screens found");
+        watchScreen(screen);
+    }
+    connect(qGuiApp, &QGuiApplication::screenAdded, this, &ScaleFactorManager::watchScreen);
+}
+
+double ScaleFactorManager::computeScaleFactor(double nativeFactor,
+                                              const QSize& platformAvailableSize,
+                                              const QSize& contentSize,
+                                              const QSize& frameSize)
+{
+    if (nativeFactor <= 0.)
+    {
+        return nativeFactor;
     }
 
-    if(!checkEnvironmentVariables())
-    {
-        if (mOsName == LINUX_OS_DEEPIN_20)
-        {
-            const auto scale = getDpiOnLinux() / 96.0;
-            qputenv("QT_SCALE_FACTOR", QString::number(scale).toLatin1());
-            return;
-        }
+    // The decorations are drawn at the native scale whatever the Qt factor is (+1 for the
+    // bottom border), so only the content area can be shrunk.
+    const auto heightFactor =
+        computeFittingFactor(nativeFactor,
+                             platformAvailableSize.height(),
+                             contentSize.height(),
+                             std::round(frameSize.height() * nativeFactor) + 1.);
+    const auto widthFactor = computeFittingFactor(nativeFactor,
+                                                  platformAvailableSize.width(),
+                                                  contentSize.width(),
+                                                  std::round(frameSize.width() * nativeFactor));
+    return std::min(heightFactor, widthFactor);
+}
 
-        const bool needsRescaling{computeScales()};
-        if(needsRescaling)
-        {
-            if(mScreensInfo.size() > 1)
+QSize ScaleFactorManager::computeAvailableSize(const QRect& platformAvailableGeometry,
+                                               const QRect& platformGeometry,
+                                               bool isWayland,
+                                               double nativeFactor)
+{
+    auto size = platformAvailableGeometry.size();
+    if (isWayland && platformAvailableGeometry == platformGeometry)
+    {
+        size -= QSize(static_cast<int>(std::lround(UNKNOWN_WORK_AREA_PANEL_WIDTH * nativeFactor)),
+                      static_cast<int>(std::lround(UNKNOWN_WORK_AREA_PANEL_HEIGHT * nativeFactor)));
+    }
+    return size;
+}
+
+void ScaleFactorManager::watchScreen(QScreen* screen)
+{
+    if (!screen)
+    {
+        return;
+    }
+
+    // Changes of the platform DPI (logicalDotsPerInchChanged) or of the available area
+    // (resolution, panels...) may change the needed factor.
+    connect(screen,
+            &QScreen::availableGeometryChanged,
+            this,
+            [this, screen]()
             {
-                if (mOsName == LINUX_OS_DEEPIN_20)
-                {
-                    const auto minCalculatedScale =
-                        *std::min_element(mCalculatedScales.begin(), mCalculatedScales.end());
-                    const QString minCalculatedScaleString = QString::number(minCalculatedScale);
-                    qputenv("QT_SCALE_FACTOR", minCalculatedScaleString.toUtf8());
-                    mLogMessages.push_back(QString::fromUtf8("QT_SCALE_FACTOR set to ") +
-                                           minCalculatedScaleString);
-                }
-                else
-                {
-                    const auto screenScaleFactorVariable =
-                        createScreenScaleFactorsVariable(mCalculatedScales);
-                    qputenv("QT_SCREEN_SCALE_FACTORS", screenScaleFactorVariable.toUtf8());
-                    mLogMessages.push_back(QString::fromUtf8("QT_SCREEN_SCALE_FACTORS set to ") +
-                                           screenScaleFactorVariable);
-                }
-            }
-            else
+                adjustScreen(screen);
+            });
+    connect(screen,
+            &QScreen::logicalDotsPerInchChanged,
+            this,
+            [this, screen]()
             {
-                const QString scaleString = QString::number(mCalculatedScales.front());
-                qputenv("QT_SCALE_FACTOR", scaleString.toUtf8());
-                mLogMessages.push_back(QString::fromUtf8("QT_SCALE_FACTOR set to ") + scaleString);
-            }
-        }
-        else
-        {
-            mLogMessages.push_back(QString::fromUtf8("Scaling not needed."));
-        }
-    }
+                adjustScreen(screen);
+            });
+
+    adjustScreen(screen);
 }
 
-QVector<QString> ScaleFactorManager::getLogMessages() const
+void ScaleFactorManager::adjustScreen(QScreen* screen)
 {
-    return mLogMessages;
-}
-
-bool ScaleFactorManager::checkEnvironmentVariables() const
-{
-    QString envValueQtScaleFactor = qEnvironmentVariable("QT_SCALE_FACTOR");
-
-    if (!envValueQtScaleFactor.isEmpty())
+    const auto* platformScreen = screen->handle();
+    if (!platformScreen)
     {
-        qDebug() << "Not setting scale factors. Using predefined QT_SCALE_FACTOR="
-                 << envValueQtScaleFactor;
-        QString msg =
-            QString::fromUtf8(
-                "Scale factor not calculated because QT_SCALE_FACTOR is already set to: ") +
-            envValueQtScaleFactor;
-        mLogMessages.push_back(msg);
-        return true;
+        return;
     }
 
-    QString envValueQtScreenScaleFactors = qEnvironmentVariable("QT_SCREEN_SCALE_FACTORS");
+    // Platform values are not affected by the factor set by Qt (and by this class),
+    // so the computation is stable when the screen is re-evaluated after an adjustment.
+    const auto nativeFactor = getNativeScaleFactor(platformScreen);
+    const auto platformAvailableSize = computeAvailableSize(platformScreen->availableGeometry(),
+                                                            platformScreen->geometry(),
+                                                            Platform::getInstance()->isWayland(),
+                                                            nativeFactor);
+    const auto targetFactor = computeScaleFactor(nativeFactor, platformAvailableSize);
 
-    if (!envValueQtScreenScaleFactors.isEmpty())
+    const auto name = screen->name();
+    const bool reduced = !qFuzzyCompare(targetFactor, nativeFactor);
+    if (!reduced && !mOverriddenScreens.contains(name))
     {
-        qDebug() << "Predefined QT_SCREEN_SCALE_FACTORS found:" << envValueQtScreenScaleFactors;
-
-        bool screenScaleFactorsValid = true;
-        for (const auto& screenInfo: mScreensInfo)
-        {
-            if (!envValueQtScreenScaleFactors.contains(screenInfo.name))
-            {
-                screenScaleFactorsValid = false;
-                QString msg =
-                    QString::fromUtf8("Screen name ") + screenInfo.name +
-                    QString::fromUtf8(" not found in predefined QT_SCREEN_SCALE_FACTORS: ") +
-                    envValueQtScreenScaleFactors;
-
-                qDebug() << msg;
-                mLogMessages.push_back(msg);
-                break;
-            }
-        }
-
-        if (screenScaleFactorsValid)
-        {
-            qDebug() << "Not setting scale factors. Using predefined QT_SCREEN_SCALE_FACTORS="
-                     << envValueQtScreenScaleFactors;
-            QString msg = QString::fromUtf8("Scale factor not calculated because "
-                                            "QT_SCREEN_SCALE_FACTORS is already set to: ") +
-                          envValueQtScreenScaleFactors;
-            mLogMessages.push_back(msg);
-            return true;
-        }
-    }
-    return false;
-}
-
-double adjustScaleValueToSuitableIncrement(double scale, double maxScale)
-{
-    scale = std::min(scale, maxScale);
-    if (maxScale > 1.)
-    {
-        auto dpiScreensSuitableStep = 0.25; // Move by .25 steps
-        scale =
-            qRound(scale / dpiScreensSuitableStep) * dpiScreensSuitableStep; // Set to nearest step
-
-        while (scale > maxScale)
-        {
-            scale -= dpiScreensSuitableStep;
-        }
-    }
-    return scale;
-}
-
-double calculateMaxScale(const ScreenInfo& screenInfo, bool multiScreen)
-{
-    // This is the height of the biggest dialog in megassync (Settings) + headroom
-    constexpr auto maxDialogHeight = 810;
-
-    // We use different env vars to set scaling depending on the number of screens:
-    // It seems the scaling has not the same effect depending on the variable used...
-    // So we compute the scale differently.
-    // TODO: revamp all scaling code
-    return screenInfo.availableHeightPixels * (multiScreen ? screenInfo.devicePixelRatio : 1.)
-           / static_cast<double>(maxDialogHeight);
-}
-
-bool ScaleFactorManager::computeScales()
-{
-    bool needsRescaling = false;
-    const bool multiScreen = mScreensInfo.size() > 1;
-    for(auto& screenInfo : mScreensInfo)
-    {
-        auto scale = multiScreen ? screenInfo.devicePixelRatio : 1.;
-        if(mOsType == OsType::LINUX)
-        {
-            scale = computeScaleLinux(screenInfo);
-        }
-        const auto maxScale = calculateMaxScale(screenInfo, multiScreen);
-        scale = adjustScaleValueToSuitableIncrement(scale, maxScale);
-
-        const bool hdpiAutoEnabled{screenInfo.devicePixelRatio > 1.0};
-        const bool scaleNeedsToBeAdjusted{scale < 1.0 && !hdpiAutoEnabled};
-        if(scaleNeedsToBeAdjusted)
-        {
-            scale = 1.0;
-        }
-
-        if ((!multiScreen && scale != 1.0) || (multiScreen && scale != screenInfo.devicePixelRatio))
-        {
-            needsRescaling = true;
-            qDebug() << "Screen " << screenInfo.name << " needs rescaling: " << scale;
-        }
-        mCalculatedScales.push_back(scale);
-    }
-    return needsRescaling;
-}
-
-double ScaleFactorManager::computeScaleLinux(const ScreenInfo &screenInfo) const
-{
-    const bool hdpiAutoEnabled{screenInfo.devicePixelRatio > 1.0};
-    if(hdpiAutoEnabled)
-    {
-        return 1.0;
+        // Nominal case: let Qt handle it
+        return;
     }
 
-    constexpr auto baseDpi = 96.;
-    auto scale = 1.;
-    const bool highDpi{screenInfo.dotsPerInch > baseDpi};
-    if (highDpi)
+    const auto currentFactor = QHighDpiScaling::factor(screen);
+    if (qFuzzyCompare(targetFactor, currentFactor))
     {
-        scale = screenInfo.dotsPerInch / baseDpi;
+        return;
+    }
+
+    if (reduced)
+    {
+        mOverriddenScreens.insert(name);
+        qInfo() << "Screen" << name << "- available size:" << platformAvailableSize
+                << "platform pixels, native scale factor:" << nativeFactor
+                << "- reducing scale factor to" << targetFactor << "so that dialogs fit";
     }
     else
     {
-        constexpr auto baseWidthPixels = 1920.;
-        constexpr auto baseHeightPixels = 1080.;
-        constexpr auto correctionFactor = .75;
-        scale = std::min(screenInfo.availableWidthPixels / baseWidthPixels,
-                         screenInfo.availableHeightPixels / baseHeightPixels) * correctionFactor;
-        scale = std::max(scale, 1.0); // avoid problematic scales lower than 1.0 when no hdpi enabled
+        // The dialog fits again (resolution or DPI change): restore the native factor
+        mOverriddenScreens.remove(name);
+        qInfo() << "Screen" << name << "- restoring native scale factor" << nativeFactor;
     }
-    scale = std::min(scale, 3.0); // avoid too big scales
-    return scale;
+
+    QHighDpiScaling::setScreenFactor(screen, targetFactor);
+}
+
+QString ScaleFactorManager::getUserScalingOverride()
+{
+    static const char* const userVariables[] = {"QT_SCALE_FACTOR",
+                                                "QT_SCREEN_SCALE_FACTORS",
+                                                "QT_USE_PHYSICAL_DPI"};
+    for (const auto* variable: userVariables)
+    {
+        if (!qEnvironmentVariableIsEmpty(variable))
+        {
+            return QString::fromUtf8(variable);
+        }
+    }
+
+    // High-DPI scaling explicitly disabled
+    bool ok = false;
+    if (qEnvironmentVariableIntValue("QT_ENABLE_HIGHDPI_SCALING", &ok) < 1 && ok)
+    {
+        return QString::fromUtf8("QT_ENABLE_HIGHDPI_SCALING");
+    }
+
+    return {};
 }
