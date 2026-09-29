@@ -545,16 +545,6 @@ int main(int argc, char *argv[])
 
     Platform::getInstance()->setStartupEnvironment();
 
-#ifndef Q_OS_MACOS
-    const QString autoScreenScaleFactor = qEnvironmentVariable("QT_AUTO_SCREEN_SCALE_FACTOR");
-    if (autoScreenScaleFactor == QString::fromUtf8("0"))
-    {
-        logMessages.emplace_back(MegaApi::LOG_LEVEL_DEBUG,
-                                 QStringLiteral("auto screen scale factor disabled because of "
-                                                "QT_AUTO_SCREEN_SCALE_FACTOR set to 0"));
-    }
-#endif
-
 #ifdef Q_OS_MACOS
 
     bool harfbuzzEnabled = qputenv("QT_HARFBUZZ","old");

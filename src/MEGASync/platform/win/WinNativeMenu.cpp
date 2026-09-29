@@ -86,8 +86,8 @@ void initDarkMode()
 
 // ---------------------------------------------------------------------------
 // DPI handling: size the menu icons for the DPI of the monitor under the cursor
-// (MEGAsync scales via QT_SCALE_FACTOR, so Qt's devicePixelRatio can't be
-// trusted; we ask Windows directly).
+// (ScaleFactorManager may reduce Qt's scale factor below the monitor's, so Qt's
+// devicePixelRatio can't be trusted for native menus; we ask Windows directly).
 // ---------------------------------------------------------------------------
 UINT cursorMonitorDpi()
 {
@@ -115,7 +115,7 @@ int menuIconSidePx()
 {
     // 16 logical px is the conventional small-menu-icon size, scaled to the DPI
     // of the monitor under the cursor (Qt's devicePixelRatio is unreliable here
-    // because MEGAsync scales via QT_SCALE_FACTOR).
+    // because ScaleFactorManager may reduce Qt's scale factor).
     return MulDiv(16, static_cast<int>(cursorMonitorDpi()), 96);
 }
 
