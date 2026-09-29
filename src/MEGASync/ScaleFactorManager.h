@@ -1,12 +1,17 @@
 #ifndef SCALE_FACTOR_MANAGER_H
 #define SCALE_FACTOR_MANAGER_H
 
+#include <QMargins>
 #include <QObject>
 #include <QRect>
 #include <QSet>
 #include <QSize>
 #include <QString>
+#include <QTimer>
 
+#include <memory>
+
+class QAbstractNativeEventFilter;
 class QScreen;
 
 /**
@@ -23,7 +28,11 @@ class QScreen;
  *
  * It works on the screens detected by the running QGuiApplication, so it must be started
  * after the application is created, and before the first window is shown. It follows screen
- * changes (hotplug, resolution or DPI changes) for the lifetime of the application.
+ * changes (hotplug, resolution or work area changes) for the lifetime of the application.
+ *
+ * Once a factor has been set on a screen, Qt no longer follows the platform DPI of that screen
+ * and emits no signal when it changes, so the screens are also re-evaluated when the platform
+ * notifies a DPI or display change (Windows) and when the application becomes active.
  *
  * Nothing is done if the user already configured Qt scaling through environment variables.
  */
@@ -62,20 +71,33 @@ public:
     static constexpr int UNKNOWN_WORK_AREA_PANEL_WIDTH = 72;
     // Never reduce the scale below this value, the UI would not be usable anyway
     static constexpr double MIN_SCALE_FACTOR = 0.5;
+    // The reduced factor never makes the device pixel ratio (Qt factor x platform scale) go
+    // below this. Qt clamps the factors it computes itself to 1 as it "does not render
+    // correctly" below, but in practice the artifacts are minor and tolerated for these small
+    // screens (e.g. 1366x768 at 100%, which needs 0.89). Raise it to 1 if a platform turns out
+    // not to render correctly below.
+    static constexpr double MIN_DEVICE_PIXEL_RATIO = .5;
     // Reduced scale factors are floored to a multiple of this step
     static constexpr double SCALE_FACTOR_STEP = 0.01;
 
     explicit ScaleFactorManager(QObject* parent = nullptr);
+    ~ScaleFactorManager() override;
 
     // Adjusts the current screens and starts following screen changes.
     void start();
 
+    // Returns the lowest scale factor for a screen whose platform device pixel ratio (applied
+    // by the platform on top of the Qt factor: compositor scale on Wayland, Retina on macOS,
+    // 1 elsewhere) is platformDevicePixelRatio.
+    static double computeMinScaleFactor(double platformDevicePixelRatio);
+
     // Returns the scale factor to use for a screen whose native scale factor is nativeFactor
     // and whose available size, in platform pixels (unscaled by Qt), is platformAvailableSize,
     // so that a window of contentSize with frameSize decorations fits in both dimensions.
-    // Returns nativeFactor when it fits.
+    // The factor is never reduced below minFactor. Returns nativeFactor when it fits.
     static double computeScaleFactor(double nativeFactor,
                                      const QSize& platformAvailableSize,
+                                     double minFactor,
                                      const QSize& contentSize = QSize(MAX_DIALOG_CONTENT_WIDTH,
                                                                       MAX_DIALOG_CONTENT_HEIGHT),
                                      const QSize& frameSize = QSize(WINDOW_FRAME_WIDTH,
@@ -89,14 +111,30 @@ public:
                                       bool isWayland,
                                       double nativeFactor);
 
+    // Returns the geometry, in device independent pixels, to give to a window of geometry
+    // with frameMargins decorations so that it fits, frame included, in availableGeometry:
+    // it is moved inside, and shrunk when needed but not below minimumSize.
+    static QRect fitWindowGeometry(const QRect& geometry,
+                                   const QMargins& frameMargins,
+                                   const QSize& minimumSize,
+                                   const QRect& availableGeometry);
+
 private:
     void watchScreen(QScreen* screen);
+    void adjustScreens();
     void adjustScreen(QScreen* screen);
+    void setScreenFactor(QScreen* screen, double factor);
 
     static QString getUserScalingOverride();
 
-    // Screens (by name) whose factor has been overridden by this class
-    QSet<QString> mOverriddenScreens;
+    // Screens (by name) whose factor has been set by this class. Qt keeps using the factor set
+    // on a screen (there is no way to unset it), so they stay managed by this class for the
+    // lifetime of the application, even once their native factor is restored.
+    QSet<QString> mManagedScreens;
+    // Coalesces the re-evaluations requested by the platform notifications
+    QTimer mAdjustScreensTimer;
+    std::unique_ptr<QAbstractNativeEventFilter> mNativeEventFilter;
+    bool mAdjusting = false;
 };
 
 #endif

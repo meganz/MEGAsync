@@ -1,6 +1,7 @@
 #include "ScaleFactorManager.h"
 #include <catch.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 namespace
@@ -9,6 +10,12 @@ constexpr auto contentHeight = ScaleFactorManager::MAX_DIALOG_CONTENT_HEIGHT;
 constexpr auto contentWidth = ScaleFactorManager::MAX_DIALOG_CONTENT_WIDTH;
 // Windows 11 frame, set explicitly so that the expectations don't depend on the platform
 const QSize frame(2, 31);
+// Linux frame (KDE, GNOME), for the Wayland cases
+const QSize waylandFrame(8, 36);
+// Minimum factor when the platform applies no scale on top of Qt's (Windows, X11)
+const double noPlatformScaleMin = ScaleFactorManager::computeMinScaleFactor(1.);
+// Minimum factor with a compositor scale of 2 (Wayland at 200%)
+const double compositorScale2Min = ScaleFactorManager::computeMinScaleFactor(2.);
 // Width large enough not to constrain the factor
 constexpr auto wide = 100000;
 
@@ -18,18 +25,57 @@ QSize workArea(int screenWidth, int screenHeight, double scale)
     return QSize(screenWidth, screenHeight - static_cast<int>(std::lround(48 * scale)));
 }
 
-double compute(double nativeFactor, const QSize& platformAvailableSize)
+// The arithmetic is checked with the lowest minimum, the minimum itself in dedicated sections
+double compute(double nativeFactor,
+               const QSize& platformAvailableSize,
+               double minFactor = ScaleFactorManager::MIN_SCALE_FACTOR)
 {
     return ScaleFactorManager::computeScaleFactor(nativeFactor,
                                                   platformAvailableSize,
+                                                  minFactor,
                                                   QSize(contentWidth, contentHeight),
                                                   frame);
 }
 
-double computeForHeight(double nativeFactor, int platformAvailableHeight)
+double computeForHeight(double nativeFactor,
+                        int platformAvailableHeight,
+                        double minFactor = ScaleFactorManager::MIN_SCALE_FACTOR)
 {
-    return compute(nativeFactor, QSize(wide, platformAvailableHeight));
+    return compute(nativeFactor, QSize(wide, platformAvailableHeight), minFactor);
 }
+
+double computeWayland(const QSize& platformAvailableSize, double minFactor)
+{
+    return ScaleFactorManager::computeScaleFactor(1.,
+                                                  platformAvailableSize,
+                                                  minFactor,
+                                                  QSize(contentWidth, contentHeight),
+                                                  waylandFrame);
+}
+}
+
+TEST_CASE("ScaleFactorManager::computeMinScaleFactor()")
+{
+    constexpr auto minDpr = ScaleFactorManager::MIN_DEVICE_PIXEL_RATIO;
+    constexpr auto minFactor = ScaleFactorManager::MIN_SCALE_FACTOR;
+
+    SECTION("The device pixel ratio is not reduced below the minimum, nor the factor")
+    {
+        for (const double platformScale: {1., 1.5, 2., 3.})
+        {
+            const auto factor = ScaleFactorManager::computeMinScaleFactor(platformScale);
+            CHECK(factor == Catch::Approx(std::max(minFactor, minDpr / platformScale)));
+            CHECK(factor * platformScale >= minDpr - 1e-9);
+            CHECK(factor >= minFactor - 1e-9);
+        }
+    }
+
+    SECTION("Invalid values: no platform scale")
+    {
+        const auto noPlatformScale = ScaleFactorManager::computeMinScaleFactor(1.);
+        CHECK(ScaleFactorManager::computeMinScaleFactor(0.) == Catch::Approx(noPlatformScale));
+        CHECK(ScaleFactorManager::computeMinScaleFactor(-1.) == Catch::Approx(noPlatformScale));
+    }
 }
 
 TEST_CASE("ScaleFactorManager::computeScaleFactor()")
@@ -75,6 +121,13 @@ TEST_CASE("ScaleFactorManager::computeScaleFactor()")
         CHECK(compute(1.5, workArea(1280, 1024, 1.5)) == Catch::Approx(1.18));
     }
 
+    SECTION("Reduced to exactly 1")
+    {
+        // 1600x900 at 125% with an 805px work area: (805 - 40) / 765 = 1
+        CHECK(computeForHeight(1.25, 805, noPlatformScaleMin) == Catch::Approx(1.));
+        CHECK(computeForHeight(1.25, 812, noPlatformScaleMin) == Catch::Approx(1.));
+    }
+
     SECTION("Exact fit: native factor is kept")
     {
         // 765 content + 31 frame + 1 bottom border
@@ -96,7 +149,7 @@ TEST_CASE("ScaleFactorManager::computeScaleFactor()")
             const double steps = factor / ScaleFactorManager::SCALE_FACTOR_STEP;
             CHECK(steps == Catch::Approx(std::round(steps)));
             CHECK(factor <= nativeFactor);
-            if (factor > ScaleFactorManager::MIN_SCALE_FACTOR)
+            if (factor > ScaleFactorManager::MIN_SCALE_FACTOR + 1e-9)
             {
                 // The frame stays at the native scale, only the content is scaled
                 CHECK(height - frameHeight >= contentHeight * factor - 1e-6);
@@ -109,14 +162,36 @@ TEST_CASE("ScaleFactorManager::computeScaleFactor()")
     {
         CHECK(computeForHeight(1., 200) == Catch::Approx(ScaleFactorManager::MIN_SCALE_FACTOR));
         CHECK(compute(1., QSize(300, 2000)) == Catch::Approx(ScaleFactorManager::MIN_SCALE_FACTOR));
+        CHECK(computeForHeight(1.5, 200, 0.8) == Catch::Approx(0.8));
+    }
+
+    SECTION("Minimum factor of 1: the factor is not reduced below 1")
+    {
+        // 1366x768 at 100%: would be 0.89
+        CHECK(compute(1., workArea(1366, 768, 1.), 1.) == Catch::Approx(1.));
+        // 1366x768 at 125%: (708 - 40) / 765 = 0.873
+        CHECK(compute(1.25, workArea(1366, 768, 1.25), 1.) == Catch::Approx(1.));
+        // Reductions above 1 are not affected
+        CHECK(compute(1.5, workArea(1920, 1080, 1.5), 1.) == Catch::Approx(1.25));
+        CHECK(compute(1.25, workArea(1600, 900, 1.25), 1.) == Catch::Approx(1.04));
+    }
+
+    SECTION("No platform scale (Windows, X11): reduced down to the minimum device pixel ratio")
+    {
+        CHECK(compute(1., workArea(1366, 768, 1.), noPlatformScaleMin) ==
+              Catch::Approx(std::max(0.89, noPlatformScaleMin)));
+        CHECK(compute(1.25, workArea(1366, 768, 1.25), noPlatformScaleMin) ==
+              Catch::Approx(std::max(0.87, noPlatformScaleMin)));
     }
 
     SECTION("Invalid values: native factor is kept")
     {
         CHECK(compute(1.5, QSize(0, 0)) == Catch::Approx(1.5));
         CHECK(compute(1.5, QSize(-10, -10)) == Catch::Approx(1.5));
-        CHECK(ScaleFactorManager::computeScaleFactor(1.5, QSize(1000, 1000), QSize(0, 0)) ==
-              Catch::Approx(1.5));
+        CHECK(ScaleFactorManager::computeScaleFactor(1.5,
+                                                     QSize(1000, 1000),
+                                                     ScaleFactorManager::MIN_SCALE_FACTOR,
+                                                     QSize(0, 0)) == Catch::Approx(1.5));
     }
 }
 
@@ -149,13 +224,21 @@ TEST_CASE("ScaleFactorManager::computeAvailableSize()")
               QSize(1280, 720));
     }
 
-    SECTION("KDE Wayland, 1280x720 logical with a 44px panel: dialogs fit in the work area")
+    SECTION("KDE Wayland at 200%, 1280x720 logical with a 44px panel: dialogs fit in the work area")
     {
         const auto available = ScaleFactorManager::computeAvailableSize(screen, screen, true, 1.);
-        const auto factor = ScaleFactorManager::computeScaleFactor(1., available);
+        const auto factor = computeWayland(available, compositorScale2Min);
         CHECK(factor < 1.);
-        CHECK(contentHeight * factor + ScaleFactorManager::WINDOW_FRAME_HEIGHT + 1 <= 720 - 44);
-        CHECK(contentWidth * factor + ScaleFactorManager::WINDOW_FRAME_WIDTH <= 1280);
+        CHECK(contentHeight * factor + waylandFrame.height() + 1 <= 720 - 44);
+        CHECK(contentWidth * factor + waylandFrame.width() <= 1280);
+    }
+
+    SECTION("KDE Wayland at 100%, 1280x720 with a 44px panel: reduced down to the minimum")
+    {
+        const auto available = ScaleFactorManager::computeAvailableSize(screen, screen, true, 1.);
+        // Height: (720 - 48 - 37) / 765 = 0.83
+        CHECK(computeWayland(available, noPlatformScaleMin) ==
+              Catch::Approx(std::max(0.83, noPlatformScaleMin)));
     }
 
     SECTION("Ubuntu Wayland, 1152x864 logical with a 32px top bar and a 72px dock: dialogs fit")
@@ -163,21 +246,77 @@ TEST_CASE("ScaleFactorManager::computeAvailableSize()")
         const QRect ubuntuScreen(0, 0, 1152, 864);
         const auto available =
             ScaleFactorManager::computeAvailableSize(ubuntuScreen, ubuntuScreen, true, 1.);
-        const auto factor = ScaleFactorManager::computeScaleFactor(1., available);
+        const auto factor = computeWayland(available, compositorScale2Min);
         // Width is the limit: (1152 - 72 - 8) / 1024 = 1.046, height (864 - 48 - 37) / 765 = 1.018
         CHECK(factor == Catch::Approx(1.));
-        CHECK(contentWidth * factor + ScaleFactorManager::WINDOW_FRAME_WIDTH <= 1152 - 72);
-        CHECK(contentHeight * factor + ScaleFactorManager::WINDOW_FRAME_HEIGHT + 1 <= 864 - 32);
+        CHECK(contentWidth * factor + waylandFrame.width() <= 1152 - 72);
+        CHECK(contentHeight * factor + waylandFrame.height() + 1 <= 864 - 32);
     }
 
-    SECTION("Wayland, narrow screen with a side dock: width is reduced")
+    SECTION("Wayland at 200%, narrow screen with a side dock: width is reduced")
     {
         const QRect narrowScreen(0, 0, 1080, 1920);
         const auto available =
             ScaleFactorManager::computeAvailableSize(narrowScreen, narrowScreen, true, 1.);
         // (1080 - 72 - 8) / 1024 = 0.976
-        const auto factor = ScaleFactorManager::computeScaleFactor(1., available);
+        const auto factor = computeWayland(available, compositorScale2Min);
         CHECK(factor == Catch::Approx(0.97));
-        CHECK(contentWidth * factor + ScaleFactorManager::WINDOW_FRAME_WIDTH <= 1080 - 72);
+        CHECK(contentWidth * factor + waylandFrame.width() <= 1080 - 72);
+    }
+}
+
+TEST_CASE("ScaleFactorManager::fitWindowGeometry()")
+{
+    // Windows 11 at 125%, reduced to 1: 1920x1032 available (48px taskbar), 1px borders and a
+    // 31px title bar at the native scale (39px)
+    const QRect available(0, 0, 1920, 1032);
+    const QMargins frame(1, 39, 1, 1);
+    const QSize minimum(705, 765);
+
+    SECTION("Window that fits: unchanged")
+    {
+        const QRect geometry(100, 100, 705, 765);
+        CHECK(ScaleFactorManager::fitWindowGeometry(geometry, frame, minimum, available) ==
+              geometry);
+    }
+
+    SECTION("Window partly below the taskbar: moved up, frame included")
+    {
+        const auto fitted = ScaleFactorManager::fitWindowGeometry(QRect(100, 300, 705, 765),
+                                                                  frame,
+                                                                  minimum,
+                                                                  available);
+        CHECK(fitted == QRect(100, 1032 - 1 - 765, 705, 765));
+        CHECK(fitted.marginsAdded(frame).bottom() == available.bottom());
+    }
+
+    SECTION("Window partly left of or above the screen: moved inside, frame included")
+    {
+        CHECK(ScaleFactorManager::fitWindowGeometry(QRect(-50, 0, 705, 765),
+                                                    frame,
+                                                    minimum,
+                                                    available) == QRect(1, 39, 705, 765));
+    }
+
+    SECTION("Window bigger than the available area: shrunk, not below its minimum size")
+    {
+        CHECK(ScaleFactorManager::fitWindowGeometry(QRect(0, 0, 3000, 2000),
+                                                    frame,
+                                                    QSize(),
+                                                    available) ==
+              QRect(1, 39, 1920 - 2, 1032 - 40));
+        // Still bigger at its minimum size: top left corner kept visible
+        CHECK(ScaleFactorManager::fitWindowGeometry(QRect(0, 0, 705, 765),
+                                                    frame,
+                                                    minimum,
+                                                    QRect(0, 0, 1366, 720)) ==
+              QRect(1, 39, 705, 765));
+    }
+
+    SECTION("Invalid values: unchanged")
+    {
+        const QRect geometry(100, 100, 705, 765);
+        CHECK(ScaleFactorManager::fitWindowGeometry(geometry, frame, minimum, QRect()) == geometry);
+        CHECK(ScaleFactorManager::fitWindowGeometry(QRect(), frame, minimum, available) == QRect());
     }
 }
