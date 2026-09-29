@@ -25,6 +25,7 @@
 #include <QDBusVariant>
 #endif
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 
@@ -230,13 +231,19 @@ QPoint PlatformImplementation::initialDialogPosition(const QSize& dialogSize) co
         return QPoint();
     }
 
-    const auto primaryGeometry = primaryScreen->geometry();
+    // Centered in the area available for windows (without the panels, on X11). When the
+    // dialog is bigger than it, its top left corner is kept visible.
+    const auto availableGeometry = primaryScreen->availableGeometry();
 
     constexpr double CENTERING_FACTOR(0.5);
-    int xPos(primaryGeometry.x() + static_cast<int>(primaryGeometry.width() * CENTERING_FACTOR -
-                                                    dialogSize.width() * CENTERING_FACTOR));
-    int yPos(primaryGeometry.y() + static_cast<int>(primaryGeometry.height() * CENTERING_FACTOR -
-                                                    dialogSize.height() * CENTERING_FACTOR));
+    int xPos(availableGeometry.x() +
+             std::max(0,
+                      static_cast<int>(availableGeometry.width() * CENTERING_FACTOR -
+                                       dialogSize.width() * CENTERING_FACTOR)));
+    int yPos(availableGeometry.y() +
+             std::max(0,
+                      static_cast<int>(availableGeometry.height() * CENTERING_FACTOR -
+                                       dialogSize.height() * CENTERING_FACTOR)));
     return QPoint(xPos, yPos);
 }
 

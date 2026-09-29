@@ -857,10 +857,23 @@ private:
                         }
                         else
                         {
-                            auto pos(initialDialogPosition(dialog->geometry().size()));
-                            auto size(dialog->geometry().size());
+                            // The whole window, frame included, is centered: for widget
+                            // dialogs, the native window is created first so that the
+                            // frame margins are known.
+                            QMargins frameMargins;
+                            if (!isQML)
+                            {
+                                dialog->winId();
+                                if (QWindow* window = dialog->windowHandle())
+                                {
+                                    frameMargins = window->frameMargins();
+                                }
+                            }
+                            const auto size(dialog->geometry().size());
+                            const auto framePos(initialDialogPosition(size.grownBy(frameMargins)));
                             dialog->setGeometry(
-                                QRect(pos.x(), pos.y(), size.width(), size.height()));
+                                QRect(framePos + QPoint(frameMargins.left(), frameMargins.top()),
+                                      size));
                             dialog->show();
                         }
                     }
