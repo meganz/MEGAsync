@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.18)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickWidgets Svg)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickWidgets Svg StateMachine)
 
 find_package(Catch2 REQUIRED)
 find_package(TrompeLoeil REQUIRED)
@@ -105,6 +105,7 @@ target_link_libraries(UnitTests
     Qt6::Qml
     Qt6::Quick
     Qt6::QuickWidgets
+    Qt6::StateMachine
     Catch2::Catch2
     )
 
