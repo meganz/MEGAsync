@@ -180,6 +180,13 @@ void applyScreenFactor(QScreen* screen, double factor)
 
 QString getUserScalingOverride()
 {
+    // Qt scaling only, without this class (e.g. to compare with it, or if it causes issues)
+    const auto useQtScaling = qEnvironmentVariable(ScaleFactorManager::USE_QT_SCALING_ENV_VAR);
+    if (!useQtScaling.isEmpty() && useQtScaling != QLatin1String("0"))
+    {
+        return QString::fromLatin1(ScaleFactorManager::USE_QT_SCALING_ENV_VAR);
+    }
+
     static const char* const userVariables[] = {"QT_SCALE_FACTOR",
                                                 "QT_SCREEN_SCALE_FACTORS",
                                                 "QT_USE_PHYSICAL_DPI",

@@ -40,7 +40,8 @@ class QWindow;
  * and emits no signal when it changes, so the screens are also re-evaluated when the platform
  * notifies a DPI or display change (Windows) and when the application becomes active.
  *
- * Nothing is done if the user already configured Qt scaling through environment variables.
+ * Nothing is done if the user already configured Qt scaling through environment variables, or
+ * set MEGA_USE_QT_SCALING (to a value other than 0) to use Qt scaling only.
  */
 class ScaleFactorManager: public QObject
 {
@@ -89,6 +90,10 @@ public:
     static constexpr int WINDOW_SIZE_MAX = (1 << 24) - 1;
     // Reduced scale factors are floored to a multiple of this step
     static constexpr double SCALE_FACTOR_STEP = 0.01;
+
+    // Environment variable disabling this class when set to a value other than 0: Qt scaling
+    // only
+    static constexpr const char* USE_QT_SCALING_ENV_VAR = "MEGA_USE_QT_SCALING";
 
     explicit ScaleFactorManager(QObject* parent = nullptr);
     ~ScaleFactorManager() override;
