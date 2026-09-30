@@ -25,7 +25,6 @@
 #include <QDBusVariant>
 #endif
 
-#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 
@@ -221,46 +220,6 @@ bool PlatformImplementation::isWayland()
     // Called before the QApplication exists (platform name not known yet):
     // detect from the environment instead.
     return isWaylandFromEnvironment();
-}
-
-QPoint PlatformImplementation::initialDialogPosition(const QSize& dialogSize) const
-{
-    auto primaryScreen = QGuiApplication::primaryScreen();
-    if (!primaryScreen)
-    {
-        return QPoint();
-    }
-
-    // Centered in the area available for windows (without the panels, on X11). When the
-    // dialog is bigger than it, its top left corner is kept visible.
-    const auto availableGeometry = primaryScreen->availableGeometry();
-
-    constexpr double CENTERING_FACTOR(0.5);
-    int xPos(availableGeometry.x() +
-             std::max(0,
-                      static_cast<int>(availableGeometry.width() * CENTERING_FACTOR -
-                                       dialogSize.width() * CENTERING_FACTOR)));
-    int yPos(availableGeometry.y() +
-             std::max(0,
-                      static_cast<int>(availableGeometry.height() * CENTERING_FACTOR -
-                                       dialogSize.height() * CENTERING_FACTOR)));
-    return QPoint(xPos, yPos);
-}
-
-QPoint PlatformImplementation::initialDialogPosition(const QSize& dialogSize,
-                                                     const QRect& parentGeometry) const
-{
-    if (!parentGeometry.isValid())
-    {
-        return initialDialogPosition(dialogSize);
-    }
-
-    constexpr double CENTERING_FACTOR(0.5);
-    int xPos(parentGeometry.x() + static_cast<int>(parentGeometry.width() * CENTERING_FACTOR -
-                                                   dialogSize.width() * CENTERING_FACTOR));
-    int yPos(parentGeometry.y() + static_cast<int>(parentGeometry.height() * CENTERING_FACTOR -
-                                                   dialogSize.height() * CENTERING_FACTOR));
-    return QPoint(xPos, yPos);
 }
 
 void PlatformImplementation::moveDialog(QWidget* dialog, const QPoint& pos, QWindow* visualParent)
