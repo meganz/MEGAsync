@@ -54,11 +54,13 @@ public:
     static constexpr int MAX_DIALOG_CONTENT_HEIGHT = 765;
     static constexpr int MAX_DIALOG_CONTENT_WIDTH = 1024;
     // Size of the window decorations (title bar + borders) in device independent pixels at
-    // the native scale factor. The platform draws them at the native scale: they don't shrink
-    // when the Qt scale factor is reduced.
+    // the native scale factor (scaled with it, +1 unscaled pixel for the bottom border in
+    // height). The platform draws them at the native scale: they don't shrink when the Qt scale
+    // factor is reduced.
 #ifdef Q_OS_WIN
     // Windows 11: caption (23) + frame (4) + padded border (4), scaled by the OS with the DPI.
-    // Horizontally only the 1px visible borders count: the resize borders are invisible.
+    // Horizontally only the 1px visible borders count (the resize borders are invisible):
+    // scaled too, which is a little conservative.
     static constexpr int WINDOW_FRAME_HEIGHT = 31;
     static constexpr int WINDOW_FRAME_WIDTH = 2;
 #else

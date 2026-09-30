@@ -70,6 +70,19 @@ TEST_CASE("ScaleFactorManager::computeMinScaleFactor()")
         }
     }
 
+    SECTION("Platform scale below 1: the factor is raised to keep the minimum device pixel ratio")
+    {
+        // Independent from the values of the constants: the device pixel ratio limit is used
+        // whenever it is above the factor limit
+        for (const double platformScale: {0.25, 0.5, 0.75})
+        {
+            const auto factor = ScaleFactorManager::computeMinScaleFactor(platformScale);
+            CHECK(factor * platformScale ==
+                  Catch::Approx(std::max(minDpr, minFactor * platformScale)));
+        }
+        CHECK(ScaleFactorManager::computeMinScaleFactor(0.25) == Catch::Approx(minDpr / 0.25));
+    }
+
     SECTION("Invalid values: no platform scale")
     {
         const auto noPlatformScale = ScaleFactorManager::computeMinScaleFactor(1.);
@@ -176,7 +189,7 @@ TEST_CASE("ScaleFactorManager::computeScaleFactor()")
         CHECK(compute(1.25, workArea(1600, 900, 1.25), 1.) == Catch::Approx(1.04));
     }
 
-    SECTION("No platform scale (Windows, X11): reduced down to the minimum device pixel ratio")
+    SECTION("No platform scale (Windows, X11): reduced, not below the minimum factor")
     {
         CHECK(compute(1., workArea(1366, 768, 1.), noPlatformScaleMin) ==
               Catch::Approx(std::max(0.89, noPlatformScaleMin)));

@@ -195,7 +195,9 @@ InfoDialog::InfoDialog(MegaApplication* app, QWidget* parent, InfoDialog* olddia
     if (qEnvironmentVariableIsSet("QT_SCREEN_SCALE_FACTORS") ||
         qEnvironmentVariableIsSet("QT_SCALE_FACTOR"))
     {
-        //do not use WA_TranslucentBackground when using custom scale factors in windows
+        // do not use WA_TranslucentBackground when using custom scale factors in windows.
+        // Only set by the user now: ScaleFactorManager reduces the factor of a screen through
+        // Qt (small screens) without these variables, not covered here (to be checked on Windows)
         setStyleSheet(styleSheet().append(QString::fromUtf8("#wInfoDialogIn{border-radius: 0px;}" ) ));
     }
     else

@@ -77,11 +77,12 @@ QRect fitToScreen(const QWindow* window, const QRect& geometry, const QScreen* s
 double getNativeScaleFactor(const QPlatformScreen* platformScreen)
 {
     const auto baseDpi = platformScreen->logicalBaseDpi().first;
-    if (baseDpi <= 0.)
+    const auto dpi = platformScreen->logicalDpi().first;
+    if (baseDpi <= 0. || dpi <= 0. || !std::isfinite(dpi / baseDpi))
     {
         return 1.;
     }
-    return QHighDpiScaling::roundScaleFactor(platformScreen->logicalDpi().first / baseDpi);
+    return QHighDpiScaling::roundScaleFactor(dpi / baseDpi);
 }
 
 // Scale factor for content of contentLength to fit, with its decorations of
@@ -362,6 +363,10 @@ bool setDpiChangeMinMaxInfo(HWND hwnd, MINMAXINFO* minMaxInfo)
     if (maximumSize.width() < sizeMax || maximumSize.height() < sizeMax)
     {
         const auto nativeMaximumSize = toNativeFrameSize(hwnd, maximumSize, screen, dpi);
+        if (nativeMaximumSize.isEmpty())
+        {
+            return false;
+        }
         if (maximumSize.width() < sizeMax)
         {
             minMaxInfo->ptMaxTrackSize.x = nativeMaximumSize.width();
@@ -760,7 +765,8 @@ void ScaleFactorManager::adjustScreen(QScreen* screen, std::optional<double> sin
     {
         qInfo().noquote() << "Screen" << name << "- available size:" << screenFactor.availableSize
                           << "platform pixels, native scale factor:" << nativeFactor
-                          << "- reducing scale factor to" << targetFactor
+                          << "- setting scale factor to" << targetFactor << "(was"
+                          << QString::number(currentFactor) + QStringLiteral(")")
                           << (targetFactor < screenFactor.factor ?
                                   "so that dialogs fit on another screen (X11: same factor for "
                                   "all the screens)" :
@@ -769,7 +775,8 @@ void ScaleFactorManager::adjustScreen(QScreen* screen, std::optional<double> sin
     else
     {
         // Native factor: the dialogs fit (again, after a resolution or DPI change)
-        qInfo() << "Screen" << name << "- using native scale factor" << nativeFactor;
+        qInfo().noquote() << "Screen" << name << "- using native scale factor" << nativeFactor
+                          << "(was" << QString::number(currentFactor) + QStringLiteral(")");
     }
 
     setScreenFactor(screen, targetFactor);
@@ -934,8 +941,9 @@ void ScaleFactorManager::resizeWindow(QWindow* window, const QRect& geometry)
 
     if (geometry.topLeft() != window->position())
     {
-        // Moved inside its screen. QWindow::setGeometry() also sets the screen of the window
-        // from the new geometry.
+        // Moved inside its screen. QWindow::setGeometry() also sets the screen of the window from
+        // the new geometry, but keeps its current screen when it contains the geometry center, as
+        // here (even when screens overlap in device independent pixels, with factors below 1).
         window->setGeometry(geometry);
     }
     else if (geometry.size() != window->size())

@@ -859,7 +859,9 @@ private:
                         {
                             // The whole window, frame included, is centered: for widget
                             // dialogs, the native window is created first so that the
-                            // frame margins are known.
+                            // frame margins are known. Only on Windows: on X11 and Wayland,
+                            // they are known once the window is shown (0 before), and the
+                            // content is centered instead.
                             QMargins frameMargins;
                             if (!isQML)
                             {

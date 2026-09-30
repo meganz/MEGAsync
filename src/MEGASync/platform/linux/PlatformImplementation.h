@@ -23,7 +23,6 @@ public:
     bool startOnStartup(bool value) override;
     bool isStartOnStartupActive() override;
     bool isTilingWindowManager() override;
-    bool isWayland() override;
     void moveDialog(QWidget* dialog, const QPoint& pos, QWindow* visualParent = nullptr) override;
     bool showInFolder(QString pathIn) override;
     bool createFolderRestrictedToOwner(const QString& folder, QString* errorMessage) override;
