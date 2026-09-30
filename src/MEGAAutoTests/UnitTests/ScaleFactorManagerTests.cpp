@@ -104,9 +104,9 @@ TEST_CASE("ScaleFactorManager::computeScaleFactor()")
 
     SECTION("Width does not fit: factor is reduced")
     {
-        // Portrait 1080x1920 at 125%: (1080 - 2) / 1024 = 1.052
+        // Portrait 1080x1920 at 125%: (1080 - round(2 * 1.25)) / 1024 = 1.052
         CHECK(compute(1.25, workArea(1080, 1920, 1.25)) == Catch::Approx(1.05));
-        // Portrait 1200x1920 at 150%: (1200 - 3) / 1024 = 1.168
+        // Portrait 1200x1920 at 150%: (1200 - round(2 * 1.5)) / 1024 = 1.168
         CHECK(compute(1.5, workArea(1200, 1920, 1.5)) == Catch::Approx(1.16));
         // 1024 content + 2 frame
         CHECK(compute(1., QSize(1026, 2000)) == Catch::Approx(1.));
@@ -247,7 +247,8 @@ TEST_CASE("ScaleFactorManager::computeAvailableSize()")
         const auto available =
             ScaleFactorManager::computeAvailableSize(ubuntuScreen, ubuntuScreen, true, 1.);
         const auto factor = computeWayland(available, compositorScale2Min);
-        // Width is the limit: (1152 - 72 - 8) / 1024 = 1.046, height (864 - 48 - 37) / 765 = 1.018
+        // Both fit, with the reserve for panels: width (1152 - 72 - 8) / 1024 = 1.046, height
+        // (864 - 48 - 37) / 765 = 1.018
         CHECK(factor == Catch::Approx(1.));
         CHECK(contentWidth * factor + waylandFrame.width() <= 1152 - 72);
         CHECK(contentHeight * factor + waylandFrame.height() + 1 <= 864 - 32);

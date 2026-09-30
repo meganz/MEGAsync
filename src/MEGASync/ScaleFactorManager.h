@@ -13,9 +13,9 @@
 #include <QTimer>
 
 #include <memory>
+#include <optional>
 
 class QAbstractNativeEventFilter;
-class QPlatformScreen;
 class QScreen;
 class QWindow;
 
@@ -83,7 +83,7 @@ public:
     // screens (e.g. 1366x768 at 100%, which needs 0.89). Raise it to 1 if a platform turns out
     // not to render correctly below.
     static constexpr double MIN_DEVICE_PIXEL_RATIO = .5;
-    // Maximum size of a window (QWINDOWSIZE_MAX)
+    // Maximum size of a window (QWINDOWSIZE_MAX, only defined in a Qt platform header)
     static constexpr int WINDOW_SIZE_MAX = (1 << 24) - 1;
     // Reduced scale factors are floored to a multiple of this step
     static constexpr double SCALE_FACTOR_STEP = 0.01;
@@ -138,10 +138,10 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-    // Size of a window resized by this class on Wayland. The compositor may send it back one of
+    // Size given to a window by this class on Wayland. The compositor may send it back one of
     // its previous platform (surface) sizes, at any time (e.g. KWin after an output change, then
     // again when the window is moved), which Qt reads with the current factor.
-    struct WindowSize
+    struct SetSize
     {
         // Device independent size set by this class
         QSize size;
@@ -151,23 +151,29 @@ private:
         QList<QSize> previousPlatformSizes;
     };
 
-    // Returns the factor needed by a screen, and its available size (platform pixels)
-    static double computeScreenFactor(const QPlatformScreen* platformScreen,
-                                      QSize* platformAvailableSize);
+    // Top level window tracked on Wayland
+    struct WatchedWindow
+    {
+        // Its screen, to know the screen it leaves
+        QPointer<QScreen> screen;
+        std::optional<SetSize> setSize;
+    };
+
     // Returns whether the same factor is used for all the screens (X11)
-    static bool hasSingleFactor();
+    bool hasSingleFactor() const;
 
     void watchScreen(QScreen* screen);
+    // Adjusts the screen, or all of them when they have a single factor
+    void onScreenChanged(QScreen* screen);
     void adjustScreens();
-    void adjustScreen(QScreen* screen);
+    // singleFactor: the factor of all the screens, when they have a single factor
+    void adjustScreen(QScreen* screen, std::optional<double> singleFactor = std::nullopt);
     void setScreenFactor(QScreen* screen, double factor);
     void watchWindow(QWindow* window);
     void onWindowScreenChanged(QWindow* window, QScreen* screen);
     void resizeWindow(QWindow* window, const QRect& geometry);
     void watchCompositorResize(QWindow* window, const QSize& previousPlatformSize);
     void restoreCompositorResize(QWindow* window);
-
-    static QString getUserScalingOverride();
 
     // Screens (by name) whose factor has been set by this class. Qt keeps using the factor set
     // on a screen (there is no way to unset it), so they stay managed by this class for the
@@ -176,10 +182,9 @@ private:
     // Coalesces the re-evaluations requested by the platform notifications
     QTimer mAdjustScreensTimer;
     std::unique_ptr<QAbstractNativeEventFilter> mNativeEventFilter;
+    bool mIsWayland = false;
     bool mAdjusting = false;
-    QHash<QWindow*, WindowSize> mWindowSizes;
-    // Screen of each top level window, to know the screen it leaves (Wayland)
-    QHash<QWindow*, QPointer<QScreen>> mWindowScreens;
+    QHash<QWindow*, WatchedWindow> mWindows;
 };
 
 #endif
