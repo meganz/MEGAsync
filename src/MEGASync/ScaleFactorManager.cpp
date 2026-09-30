@@ -4,6 +4,7 @@
 
 #include <QAbstractNativeEventFilter>
 #include <QDebug>
+#include <QEvent>
 #include <QGuiApplication>
 #include <QPointer>
 #include <QScopedValueRollback>
@@ -12,11 +13,13 @@
 #include <QtGui/private/qhighdpiscaling_p.h>
 #include <QtGui/private/qwindow_p.h>
 #include <QtGui/qpa/qplatformscreen.h>
+#include <QtGui/qpa/qwindowsysteminterface.h>
 #include <QWindow>
 
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <utility>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -24,6 +27,19 @@
 
 namespace
 {
+// Returns whether the window can be moved by the user to another screen (through the window
+// manager): the other ones are placed by the application (e.g. InfoDialog, frameless popup), for
+// which Qt keeps the device independent size (QWindow::setGeometry() sets the screen before the
+// platform geometry).
+bool isMovedByUser(const QWindow* window)
+{
+    const auto type = window->type();
+    return window->isVisible() && !(window->flags() & Qt::FramelessWindowHint) &&
+           type != Qt::Popup && type != Qt::ToolTip && type != Qt::SplashScreen &&
+           !(window->windowStates() &
+             (Qt::WindowMaximized | Qt::WindowFullScreen | Qt::WindowMinimized));
+}
+
 // Scale factor Qt computes from the platform DPI (what Qt uses when nothing overrides it).
 // On Wayland the platform reports the base DPI and handles the compositor scale itself,
 // so this is 1.0 there. Mirrors QHighDpiScaling::rawScaleFactor(), which uses the horizontal DPI
@@ -390,6 +406,17 @@ void ScaleFactorManager::start()
         watchScreen(screen);
     }
     connect(qGuiApp, &QGuiApplication::screenAdded, this, &ScaleFactorManager::watchScreen);
+    connect(qGuiApp,
+            &QGuiApplication::screenRemoved,
+            this,
+            [this]()
+            {
+                // A removed screen may have been the one needing the smallest factor
+                if (hasSingleFactor())
+                {
+                    mAdjustScreensTimer.start();
+                }
+            });
 
     // DPI changes (see the class documentation)
     connect(qGuiApp,
@@ -419,6 +446,19 @@ void ScaleFactorManager::start()
                                         });
         });
     qGuiApp->installNativeEventFilter(mNativeEventFilter.get());
+#else
+    // Wayland: moves between screens of different factors (handled by the native event filter on
+    // Windows, and not needed on X11, where all the screens have the same factor) and compositor
+    // resizes
+    if (Platform::getInstance()->isWayland())
+    {
+        qGuiApp->installEventFilter(this);
+        const auto topLevelWindows = QGuiApplication::topLevelWindows();
+        for (auto* window: topLevelWindows)
+        {
+            watchWindow(window);
+        }
+    }
 #endif
 }
 
@@ -461,15 +501,17 @@ double ScaleFactorManager::computeScaleFactor(double nativeFactor,
 QRect ScaleFactorManager::fitWindowGeometry(const QRect& geometry,
                                             const QMargins& frameMargins,
                                             const QSize& minimumSize,
-                                            const QRect& availableGeometry)
+                                            const QRect& availableGeometry,
+                                            const QSize& maximumSize)
 {
     if (!geometry.isValid() || !availableGeometry.isValid())
     {
         return geometry;
     }
 
-    // Shrunk so that the window and its frame fit, down to its minimum size
-    const auto maxSize = availableGeometry.size().shrunkBy(frameMargins);
+    // Shrunk so that the window and its frame fit, down to its minimum size, and never bigger
+    // than its maximum size (e.g. fixed size window)
+    const auto maxSize = availableGeometry.size().shrunkBy(frameMargins).boundedTo(maximumSize);
     auto result = geometry;
     result.setWidth(std::max(std::min(result.width(), maxSize.width()), minimumSize.width()));
     result.setHeight(std::max(std::min(result.height(), maxSize.height()), minimumSize.height()));
@@ -485,16 +527,50 @@ QRect ScaleFactorManager::fitWindowGeometry(const QRect& geometry,
 
 QSize ScaleFactorManager::computeAvailableSize(const QRect& platformAvailableGeometry,
                                                const QRect& platformGeometry,
-                                               bool isWayland,
+                                               bool reserveForPanels,
                                                double nativeFactor)
 {
     auto size = platformAvailableGeometry.size();
-    if (isWayland && platformAvailableGeometry == platformGeometry)
+    if (reserveForPanels && platformAvailableGeometry == platformGeometry)
     {
         size -= QSize(static_cast<int>(std::lround(UNKNOWN_WORK_AREA_PANEL_WIDTH * nativeFactor)),
                       static_cast<int>(std::lround(UNKNOWN_WORK_AREA_PANEL_HEIGHT * nativeFactor)));
     }
     return size;
+}
+
+double ScaleFactorManager::computeScreenFactor(const QPlatformScreen* platformScreen,
+                                               QSize* platformAvailableSize)
+{
+    const auto nativeFactor = getNativeScaleFactor(platformScreen);
+#ifdef Q_OS_LINUX
+    // The work area is not known on Wayland, nor reliable on X11 with several screens
+    constexpr bool reserveForPanels = true;
+#else
+    constexpr bool reserveForPanels = false;
+#endif
+    const auto availableSize = computeAvailableSize(platformScreen->availableGeometry(),
+                                                    platformScreen->geometry(),
+                                                    reserveForPanels,
+                                                    nativeFactor);
+    if (platformAvailableSize)
+    {
+        *platformAvailableSize = availableSize;
+    }
+    const auto minFactor = computeMinScaleFactor(platformScreen->devicePixelRatio());
+    return computeScaleFactor(nativeFactor, availableSize, minFactor);
+}
+
+bool ScaleFactorManager::hasSingleFactor()
+{
+    // X11 has one DPI for all the screens (Xft.dpi): Qt handles windows moved between screens of
+    // different factors poorly there (their platform size is kept, and the window manager does not
+    // always notify their geometry), so the same factor is used for all the screens
+#ifdef Q_OS_LINUX
+    return !Platform::getInstance()->isWayland();
+#else
+    return false;
+#endif
 }
 
 void ScaleFactorManager::watchScreen(QScreen* screen)
@@ -513,10 +589,25 @@ void ScaleFactorManager::watchScreen(QScreen* screen)
             this,
             [this, screen]()
             {
-                adjustScreen(screen);
+                if (hasSingleFactor())
+                {
+                    // The factor of all the screens may change
+                    adjustScreens();
+                }
+                else
+                {
+                    adjustScreen(screen);
+                }
             });
 
-    adjustScreen(screen);
+    if (hasSingleFactor())
+    {
+        adjustScreens();
+    }
+    else
+    {
+        adjustScreen(screen);
+    }
 }
 
 void ScaleFactorManager::adjustScreens()
@@ -546,12 +637,22 @@ void ScaleFactorManager::adjustScreen(QScreen* screen)
     // Platform values are not affected by the factor set by Qt (and by this class),
     // so the computation is stable when the screen is re-evaluated after an adjustment.
     const auto nativeFactor = getNativeScaleFactor(platformScreen);
-    const auto platformAvailableSize = computeAvailableSize(platformScreen->availableGeometry(),
-                                                            platformScreen->geometry(),
-                                                            Platform::getInstance()->isWayland(),
-                                                            nativeFactor);
-    const auto minFactor = computeMinScaleFactor(platformScreen->devicePixelRatio());
-    const auto targetFactor = computeScaleFactor(nativeFactor, platformAvailableSize, minFactor);
+    QSize platformAvailableSize;
+    const auto screenFactor = computeScreenFactor(platformScreen, &platformAvailableSize);
+    auto targetFactor = screenFactor;
+    if (hasSingleFactor())
+    {
+        // The smallest factor needed by the screens (the same native factor for all of them)
+        const auto screens = QGuiApplication::screens();
+        for (auto* otherScreen: screens)
+        {
+            if (otherScreen->handle())
+            {
+                targetFactor =
+                    std::min(targetFactor, computeScreenFactor(otherScreen->handle(), nullptr));
+            }
+        }
+    }
 
     const auto name = screen->name();
     const bool reduced = !qFuzzyCompare(targetFactor, nativeFactor);
@@ -588,9 +689,13 @@ void ScaleFactorManager::adjustScreen(QScreen* screen)
     mManagedScreens.insert(name);
     if (reduced)
     {
-        qInfo() << "Screen" << name << "- available size:" << platformAvailableSize
-                << "platform pixels, native scale factor:" << nativeFactor
-                << "- reducing scale factor to" << targetFactor << "so that dialogs fit";
+        qInfo().noquote() << "Screen" << name << "- available size:" << platformAvailableSize
+                          << "platform pixels, native scale factor:" << nativeFactor
+                          << "- reducing scale factor to" << targetFactor
+                          << (targetFactor < screenFactor ?
+                                  "so that dialogs fit on another screen (X11: same factor for "
+                                  "all the screens)" :
+                                  "so that dialogs fit");
     }
     else
     {
@@ -611,6 +716,7 @@ void ScaleFactorManager::setScreenFactor(QScreen* screen, double factor)
     {
         QPointer<QWindow> window;
         QRect geometry;
+        QSize platformSize;
     };
 
     QList<WindowGeometry> windows;
@@ -619,9 +725,10 @@ void ScaleFactorManager::setScreenFactor(QScreen* screen, double factor)
     {
         if (window->handle() && window->screen() == screen)
         {
-            windows.append({window, window->geometry()});
+            windows.append({window, window->geometry(), window->handle()->geometry().size()});
         }
     }
+    const bool isWayland = Platform::getInstance()->isWayland();
 
     applyScreenFactor(screen, factor);
 
@@ -644,11 +751,208 @@ void ScaleFactorManager::setScreenFactor(QScreen* screen, double factor)
         }
 
         // The dialogs are made to fit the screen at the new factor: make them fit it
-        window->setGeometry(fitWindowGeometry(windowGeometry.geometry,
-                                              window->frameMargins(),
-                                              window->minimumSize(),
-                                              screen->availableGeometry()));
+        resizeWindow(window,
+                     fitWindowGeometry(windowGeometry.geometry,
+                                       window->frameMargins(),
+                                       window->minimumSize(),
+                                       screen->availableGeometry(),
+                                       window->maximumSize()));
+
+        // On Wayland, the compositor may configure the window afterwards with its size from
+        // before the factor change (e.g. KWin after an output change), which Qt reads with the
+        // new factor: watch for it to set the size again (see eventFilter())
+        if (isWayland)
+        {
+            watchCompositorResize(window, windowGeometry.platformSize);
+        }
     }
+}
+
+bool ScaleFactorManager::eventFilter(QObject* watched, QEvent* event)
+{
+    const auto type = event->type();
+    if (type == QEvent::Show || type == QEvent::Resize)
+    {
+        auto* window = qobject_cast<QWindow*>(watched);
+        if (window && window->isTopLevel())
+        {
+            if (type == QEvent::Show)
+            {
+                watchWindow(window);
+            }
+            else
+            {
+                restoreCompositorResize(window);
+            }
+        }
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+void ScaleFactorManager::watchWindow(QWindow* window)
+{
+    if (mWindowScreens.contains(window))
+    {
+        return;
+    }
+    mWindowScreens.insert(window, window->screen());
+    connect(window,
+            &QWindow::screenChanged,
+            this,
+            [this, window](QScreen* screen)
+            {
+                onWindowScreenChanged(window, screen);
+            });
+    connect(window,
+            &QObject::destroyed,
+            this,
+            [this, window]()
+            {
+                mWindowScreens.remove(window);
+                mWindowSizes.remove(window);
+            });
+}
+
+void ScaleFactorManager::onWindowScreenChanged(QWindow* window, QScreen* screen)
+{
+    const QPointer<QScreen> previousScreen = mWindowScreens.value(window);
+    mWindowScreens.insert(window, screen);
+
+    // Wayland only: on Windows, the native event filter handles it, and on X11 all the screens
+    // have the same factor (see adjustScreen()). The previous screen may be being removed.
+    if (!Platform::getInstance()->isWayland() || !previousScreen || !screen ||
+        previousScreen == screen || !previousScreen->handle() ||
+        !QGuiApplication::screens().contains(previousScreen.data()) || !window->handle() ||
+        !isMovedByUser(window))
+    {
+        return;
+    }
+
+    // Qt keeps the platform size of a window moved to a screen of another factor, so its
+    // device independent size changes (e.g. smaller when moved from a reduced screen). Unlike a
+    // platform DPI change, a factor set by this class is not compensated by the platform: keep
+    // its device independent size, fitted into the new screen.
+    const auto previousFactor = QHighDpiScaling::factor(previousScreen.data());
+    const auto factor = QHighDpiScaling::factor(screen);
+    if (qFuzzyCompare(previousFactor, factor) ||
+        !(mManagedScreens.contains(previousScreen->name()) ||
+          mManagedScreens.contains(screen->name())))
+    {
+        return;
+    }
+
+    const auto platformSize = window->handle()->geometry().size();
+    const QSize size(qRound(platformSize.width() / previousFactor),
+                     qRound(platformSize.height() / previousFactor));
+
+    const auto newSize = fitWindowGeometry(QRect(window->position(), size),
+                                           window->frameMargins(),
+                                           window->minimumSize(),
+                                           screen->availableGeometry(),
+                                           window->maximumSize())
+                             .size();
+    qInfo() << "Window" << window->title() << "- moved to screen" << screen->name()
+            << "of scale factor" << factor << "from" << previousFactor << ", keeping its size"
+            << newSize;
+
+    // Once Qt is done with the screen change, which sets the geometry from the platform one
+    QTimer::singleShot(0,
+                       window,
+                       [this, window, platformSize, newSize]()
+                       {
+                           if (!window->handle())
+                           {
+                               return;
+                           }
+                           resizeWindow(window, QRect(window->position(), newSize));
+                           watchCompositorResize(window, platformSize);
+                       });
+}
+
+void ScaleFactorManager::resizeWindow(QWindow* window, const QRect& geometry)
+{
+    // Qt sends a resize event only when the size differs from the one it last reported, which
+    // is not updated when the device independent size changes with the factor of the screen
+    // (screen change, factor set by this class): the window content would keep its previous
+    // size
+    QWindowPrivate::get(window)->resizeEventPending = true;
+
+    if (geometry.topLeft() != window->position())
+    {
+        // Moved inside its screen. QWindow::setGeometry() also sets the screen of the window
+        // from the new geometry.
+        window->setGeometry(geometry);
+    }
+    else if (geometry.size() != window->size())
+    {
+        // Unlike setGeometry(), keeps the screen of the window: on Wayland, the position of a
+        // window is the top left corner of the screen it was on, not of the one it is on
+        window->resize(geometry.size());
+    }
+    else
+    {
+        // Already the right size, but not its content: report its geometry again
+        QWindowSystemInterface::handleGeometryChange<QWindowSystemInterface::SynchronousDelivery>(
+            window,
+            window->handle()->geometry());
+    }
+}
+
+void ScaleFactorManager::watchCompositorResize(QWindow* window, const QSize& previousPlatformSize)
+{
+    if (!window->handle())
+    {
+        return;
+    }
+
+    auto& windowSize = mWindowSizes[window];
+    windowSize.size = window->size();
+    windowSize.platformSize = window->handle()->geometry().size();
+    if (!windowSize.previousPlatformSizes.contains(previousPlatformSize))
+    {
+        windowSize.previousPlatformSizes.append(previousPlatformSize);
+    }
+    windowSize.previousPlatformSizes.removeAll(windowSize.platformSize);
+}
+
+void ScaleFactorManager::restoreCompositorResize(QWindow* window)
+{
+    const auto it = mWindowSizes.constFind(window);
+    if (it == mWindowSizes.cend() || !window->handle() ||
+        (window->windowStates() &
+         (Qt::WindowMaximized | Qt::WindowFullScreen | Qt::WindowMinimized)))
+    {
+        return;
+    }
+
+    const auto platformSize = window->handle()->geometry().size();
+    if (window->size() == it->size || platformSize == it->platformSize)
+    {
+        // As set, or only its factor changed (screen change, handled by onWindowScreenChanged())
+        return;
+    }
+
+    if (it->previousPlatformSizes.contains(platformSize))
+    {
+        // Sent back by the compositor. Only a hint for a floating window (xdg_toplevel.configure):
+        // set the size again once Qt is done with the configure event.
+        qInfo() << "Window" << window->title() << "- resized by the compositor to a size"
+                << "from before the scale factor change, restoring" << it->size;
+        QTimer::singleShot(0,
+                           window,
+                           [this, window]()
+                           {
+                               const auto it = mWindowSizes.constFind(window);
+                               if (it != mWindowSizes.cend() && window->handle())
+                               {
+                                   resizeWindow(window, QRect(window->position(), it->size));
+                               }
+                           });
+        return;
+    }
+
+    // Resized to a new size (by the user or the application): it is the size to keep now
+    mWindowSizes.remove(window);
 }
 
 QString ScaleFactorManager::getUserScalingOverride()

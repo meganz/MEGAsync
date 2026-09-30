@@ -1,8 +1,11 @@
 #ifndef SCALE_FACTOR_MANAGER_H
 #define SCALE_FACTOR_MANAGER_H
 
+#include <QHash>
+#include <QList>
 #include <QMargins>
 #include <QObject>
+#include <QPointer>
 #include <QRect>
 #include <QSet>
 #include <QSize>
@@ -12,7 +15,9 @@
 #include <memory>
 
 class QAbstractNativeEventFilter;
+class QPlatformScreen;
 class QScreen;
+class QWindow;
 
 /**
  * @brief The ScaleFactorManager class
@@ -24,7 +29,8 @@ class QScreen;
  * Its only job is to make sure the biggest dialogs of the app fit on each screen: when the
  * native scale factor makes the screen's available height (Settings) or width (file manager
  * node selector) too small for them, the factor of that screen is reduced just enough for
- * them to fit.
+ * them to fit. On X11, which has one DPI for all the screens, the same factor is used for all
+ * of them: the smallest one needed.
  *
  * It works on the screens detected by the running QGuiApplication, so it must be started
  * after the application is created, and before the first window is shown. It follows screen
@@ -77,6 +83,8 @@ public:
     // screens (e.g. 1366x768 at 100%, which needs 0.89). Raise it to 1 if a platform turns out
     // not to render correctly below.
     static constexpr double MIN_DEVICE_PIXEL_RATIO = .5;
+    // Maximum size of a window (QWINDOWSIZE_MAX)
+    static constexpr int WINDOW_SIZE_MAX = (1 << 24) - 1;
     // Reduced scale factors are floored to a multiple of this step
     static constexpr double SCALE_FACTOR_STEP = 0.01;
 
@@ -103,27 +111,61 @@ public:
                                      const QSize& frameSize = QSize(WINDOW_FRAME_WIDTH,
                                                                     WINDOW_FRAME_HEIGHT));
 
-    // Returns the size, in platform pixels, available for windows on a screen. When the
-    // platform does not know the work area (available geometry == screen geometry on Wayland),
-    // room is reserved for panels.
+    // Returns the size, in platform pixels, available for windows on a screen. When
+    // reserveForPanels is set and the available geometry is the whole screen, the work area is
+    // considered unknown and room is reserved for panels (Linux: Wayland has no protocol for it,
+    // and on X11 the work area is one rectangle for all the screens, which does not exclude the
+    // panels of all of them, e.g. through XWayland).
     static QSize computeAvailableSize(const QRect& platformAvailableGeometry,
                                       const QRect& platformGeometry,
-                                      bool isWayland,
+                                      bool reserveForPanels,
                                       double nativeFactor);
 
     // Returns the geometry, in device independent pixels, to give to a window of geometry
     // with frameMargins decorations so that it fits, frame included, in availableGeometry:
-    // it is moved inside, and shrunk when needed but not below minimumSize.
+    // it is moved inside, and shrunk when needed but not below minimumSize. Its size is also
+    // kept within minimumSize and maximumSize.
     static QRect fitWindowGeometry(const QRect& geometry,
                                    const QMargins& frameMargins,
                                    const QSize& minimumSize,
-                                   const QRect& availableGeometry);
+                                   const QRect& availableGeometry,
+                                   const QSize& maximumSize = QSize(WINDOW_SIZE_MAX,
+                                                                    WINDOW_SIZE_MAX));
+
+protected:
+    // Application event filter (Wayland, see start()): tracks the top level windows
+    // when shown, and the compositor resizes undoing the size set by this class.
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    // Size of a window resized by this class on Wayland. The compositor may send it back one of
+    // its previous platform (surface) sizes, at any time (e.g. KWin after an output change, then
+    // again when the window is moved), which Qt reads with the current factor.
+    struct WindowSize
+    {
+        // Device independent size set by this class
+        QSize size;
+        // Platform size matching it
+        QSize platformSize;
+        // Platform sizes the window had before
+        QList<QSize> previousPlatformSizes;
+    };
+
+    // Returns the factor needed by a screen, and its available size (platform pixels)
+    static double computeScreenFactor(const QPlatformScreen* platformScreen,
+                                      QSize* platformAvailableSize);
+    // Returns whether the same factor is used for all the screens (X11)
+    static bool hasSingleFactor();
+
     void watchScreen(QScreen* screen);
     void adjustScreens();
     void adjustScreen(QScreen* screen);
     void setScreenFactor(QScreen* screen, double factor);
+    void watchWindow(QWindow* window);
+    void onWindowScreenChanged(QWindow* window, QScreen* screen);
+    void resizeWindow(QWindow* window, const QRect& geometry);
+    void watchCompositorResize(QWindow* window, const QSize& previousPlatformSize);
+    void restoreCompositorResize(QWindow* window);
 
     static QString getUserScalingOverride();
 
@@ -135,6 +177,9 @@ private:
     QTimer mAdjustScreensTimer;
     std::unique_ptr<QAbstractNativeEventFilter> mNativeEventFilter;
     bool mAdjusting = false;
+    QHash<QWindow*, WindowSize> mWindowSizes;
+    // Screen of each top level window, to know the screen it leaves (Wayland)
+    QHash<QWindow*, QPointer<QScreen>> mWindowScreens;
 };
 
 #endif

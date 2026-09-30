@@ -313,6 +313,26 @@ TEST_CASE("ScaleFactorManager::fitWindowGeometry()")
               QRect(1, 39, 705, 765));
     }
 
+    SECTION("Kept within its maximum size (fixed size window)")
+    {
+        // Fixed size: minimum = maximum, whatever the requested size
+        const QSize fixed(640, 472);
+        const auto fitted = ScaleFactorManager::fitWindowGeometry(QRect(100, 100, 910, 670),
+                                                                  frame,
+                                                                  fixed,
+                                                                  available,
+                                                                  fixed);
+        CHECK(fitted.size() == fixed);
+        CHECK(fitted.topLeft() == QPoint(100, 100));
+        // Maximum only
+        CHECK(ScaleFactorManager::fitWindowGeometry(QRect(0, 0, 900, 900),
+                                                    frame,
+                                                    minimum,
+                                                    available,
+                                                    QSize(800, 800))
+                  .size() == QSize(800, 800));
+    }
+
     SECTION("Invalid values: unchanged")
     {
         const QRect geometry(100, 100, 705, 765);
