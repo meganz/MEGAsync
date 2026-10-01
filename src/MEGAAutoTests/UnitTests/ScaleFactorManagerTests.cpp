@@ -5,12 +5,21 @@
 #include <QEvent>
 #include <QGuiApplication>
 #include <QScreen>
+#include <QtGui/private/qhighdpiscaling_p.h>
+#include <QtGui/qpa/qplatformscreen.h>
 #include <QtGui/qpa/qplatformwindow.h>
 #include <QtGui/qpa/qwindowsysteminterface.h>
 #include <QWindow>
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
+
+#ifdef Q_OS_WIN
+#include "platform/win/ScaleFactorMonitor.h"
+
+#include <vector>
+#endif
 
 // Narrow access to the window-transition state; the production API remains unchanged.
 class ScaleFactorManagerTestAccess
@@ -29,6 +38,17 @@ public:
                                                     platformSize,
                                                     previousPlatformSize,
                                                     QDeadlineTimer(timeout)};
+    }
+
+    static bool compensates(bool nativeDpiChanged,
+                            double previousFactor,
+                            double factor,
+                            bool managedMove = true)
+    {
+        return ScaleFactorManager::needsScreenChangeCompensation(nativeDpiChanged,
+                                                                 previousFactor,
+                                                                 factor,
+                                                                 managedMove);
     }
 
     static void watchWaylandWindow(ScaleFactorManager& manager, QWindow* window)
@@ -55,10 +75,103 @@ public:
     {
         manager.mWindows[window].setSize->deadline = QDeadlineTimer(0);
     }
+
+    static void watchWindowsWindow(ScaleFactorManager& manager, QWindow* window)
+    {
+        manager.mIsWayland = false;
+        manager.watchWindow(window);
+    }
+
+    static void setManagedFactor(ScaleFactorManager& manager, QScreen* screen, double factor)
+    {
+        manager.mManagedScreens.insert(screen->name());
+        QHighDpiScaling::setScreenFactor(screen, factor);
+    }
 };
 
 namespace
 {
+#ifdef Q_OS_WIN
+// Added only with the offscreen plugin: native QPA plugins require their own screen types.
+class ScaleFactorTestScreen: public QPlatformScreen
+{
+public:
+    ScaleFactorTestScreen(const QString& name, const QRect& geometry):
+        mName(name),
+        mGeometry(geometry)
+    {
+        QWindowSystemInterface::handleScreenAdded(this);
+    }
+
+    ~ScaleFactorTestScreen() override
+    {
+        for (auto* sibling: siblings)
+        {
+            if (sibling != this)
+            {
+                static_cast<ScaleFactorTestScreen*>(sibling)->siblings.removeAll(this);
+            }
+        }
+    }
+
+    QRect geometry() const override
+    {
+        return mGeometry;
+    }
+
+    int depth() const override
+    {
+        return 32;
+    }
+
+    QImage::Format format() const override
+    {
+        return QImage::Format_RGB32;
+    }
+
+    QString name() const override
+    {
+        return mName;
+    }
+
+    QDpi logicalDpi() const override
+    {
+        return {96., 96.};
+    }
+
+    QDpi logicalBaseDpi() const override
+    {
+        return {96., 96.};
+    }
+
+    QList<QPlatformScreen*> virtualSiblings() const override
+    {
+        return siblings.isEmpty() ?
+                   QList<QPlatformScreen*>{const_cast<ScaleFactorTestScreen*>(this)} :
+                   siblings;
+    }
+
+    QList<QPlatformScreen*> siblings;
+
+private:
+    QString mName;
+    QRect mGeometry;
+};
+
+struct ScaleFactorTestScreenDeleter
+{
+    void operator()(ScaleFactorTestScreen* screen) const
+    {
+        QHighDpiScaling::setScreenFactor(screen->screen(), 1.);
+        // Qt removes both the QScreen and its heap-allocated QPlatformScreen.
+        QWindowSystemInterface::handleScreenRemoved(screen);
+    }
+};
+
+using ScaleFactorTestScreenOwner =
+    std::unique_ptr<ScaleFactorTestScreen, ScaleFactorTestScreenDeleter>;
+#endif
+
 constexpr auto contentHeight = ScaleFactorManager::MAX_DIALOG_CONTENT_HEIGHT;
 constexpr auto contentWidth = ScaleFactorManager::MAX_DIALOG_CONTENT_WIDTH;
 // Windows 11 frame, set explicitly so that the expectations don't depend on the platform
@@ -408,6 +521,18 @@ TEST_CASE("ScaleFactorManager::fitWindowGeometry()")
     }
 }
 
+TEST_CASE("ScaleFactorManager screen change compensation")
+{
+    // Equal OS DPI: a small 100% monitor is reduced to 0.89, a larger one stays at 1.
+    CHECK(ScaleFactorManagerTestAccess::compensates(false, 0.89, 1.));
+    CHECK(ScaleFactorManagerTestAccess::compensates(false, 1., 0.89));
+    // A native DPI change is already compensated by the Windows message filter.
+    CHECK_FALSE(ScaleFactorManagerTestAccess::compensates(true, 0.89, 1.5));
+    CHECK_FALSE(ScaleFactorManagerTestAccess::compensates(true, 1.5, 0.89));
+    CHECK_FALSE(ScaleFactorManagerTestAccess::compensates(false, 1., 1.));
+    CHECK_FALSE(ScaleFactorManagerTestAccess::compensates(false, 0.89, 1., false));
+}
+
 TEST_CASE("ScaleFactorManager compositor correction state")
 {
     ScaleFactorManagerTestAccess::WindowState state;
@@ -458,6 +583,129 @@ TEST_CASE("ScaleFactorManager compositor correction state")
         CHECK(state.resizeGeneration != generation);
     }
 }
+
+#ifdef Q_OS_WIN
+TEST_CASE("ScaleFactorManager Windows destination monitor selection")
+{
+    const auto oldMonitor = reinterpret_cast<HMONITOR>(static_cast<UINT_PTR>(1));
+    const auto newMonitor = reinterpret_cast<HMONITOR>(static_cast<UINT_PTR>(2));
+    const auto thirdMonitor = reinterpret_cast<HMONITOR>(static_cast<UINT_PTR>(3));
+    UINT oldDpi = 144;
+    UINT newDpi = 168;
+    UINT thirdDpi = 192;
+    int cursorQueries = 0;
+    int monitorEnumerations = 0;
+    const auto dpiForMonitor = [&](HMONITOR monitor)
+    {
+        return monitor == oldMonitor   ? oldDpi :
+               monitor == newMonitor   ? newDpi :
+               monitor == thirdMonitor ? thirdDpi :
+                                         0u;
+    };
+    const auto monitors = [&]()
+    {
+        ++monitorEnumerations;
+        return std::vector<HMONITOR>{oldMonitor, newMonitor, thirdMonitor};
+    };
+    const auto resolve = [&](HMONITOR windowMonitor, HMONITOR cursorMonitor, UINT dpi)
+    {
+        return ScaleFactorMonitor::resolve(
+            windowMonitor,
+            dpi,
+            [&]()
+            {
+                ++cursorQueries;
+                return cursorMonitor;
+            },
+            dpiForMonitor,
+            monitors);
+    };
+
+    // Ordinary resize messages do not query the cursor or enumerate monitors.
+    CHECK(resolve(oldMonitor, newMonitor, 144) == oldMonitor);
+    CHECK(cursorQueries == 0);
+    CHECK(monitorEnumerations == 0);
+    // The window is still mostly on the old screen when Windows requests the new DPI.
+    CHECK(resolve(oldMonitor, newMonitor, 168) == newMonitor);
+    CHECK(resolve(newMonitor, oldMonitor, 144) == oldMonitor);
+    // A same-screen DPI change is resolved from Windows even while Qt retains the old DPI.
+    oldDpi = 168;
+    CHECK(resolve(oldMonitor, newMonitor, 168) == oldMonitor);
+    oldDpi = 144;
+    // The cursor can be elsewhere for a programmatic move: use a unique native DPI match.
+    CHECK(resolve(oldMonitor, thirdMonitor, 168) == newMonitor);
+    thirdDpi = 168;
+    CHECK(resolve(oldMonitor, nullptr, 168) == nullptr);
+    CHECK(resolve(oldMonitor, newMonitor, 168) == newMonitor);
+    CHECK(resolve(oldMonitor, nullptr, 216) == nullptr);
+    CHECK(resolve(oldMonitor, nullptr, 0) == nullptr);
+    // Failed native queries must not guess a destination from zero or a Qt scale factor.
+    thirdDpi = 0;
+    CHECK(resolve(oldMonitor, nullptr, 168) == nullptr);
+    newDpi = 0;
+    thirdDpi = 0;
+    CHECK(resolve(oldMonitor, newMonitor, 168) == nullptr);
+}
+
+TEST_CASE("ScaleFactorManager Windows equal-DPI monitor moves", "[offscreen]")
+{
+    if (QGuiApplication::platformName() != QLatin1String("offscreen"))
+    {
+        SKIP("Synthetic monitor transitions require QT_QPA_PLATFORM=offscreen");
+    }
+
+    ScaleFactorTestScreenOwner smallOwner(
+        new ScaleFactorTestScreen(QStringLiteral("ScaleFactorTestSmall"), QRect(0, 0, 1366, 768)));
+    ScaleFactorTestScreenOwner largeOwner(
+        new ScaleFactorTestScreen(QStringLiteral("ScaleFactorTestLarge"),
+                                  QRect(1600, 0, 1920, 1080)));
+    auto& small = *smallOwner;
+    auto& large = *largeOwner;
+    small.siblings = {&small, &large};
+    large.siblings = small.siblings;
+    ScaleFactorManager manager;
+    ScaleFactorManagerTestAccess::setManagedFactor(manager, small.screen(), 0.89);
+    ScaleFactorManagerTestAccess::setManagedFactor(manager, large.screen(), 1.);
+
+    QWindow window;
+    const QSize size(1000, 700);
+    window.setScreen(small.screen());
+    window.setGeometry(QRect(QPoint(100, 100), size));
+    window.show();
+    QCoreApplication::processEvents();
+    REQUIRE(window.screen() == small.screen());
+    REQUIRE(window.size() == size);
+    ScaleFactorManagerTestAccess::watchWindowsWindow(manager, &window);
+
+    // Deliver only the screen transition: equal native DPI means there is no WM_DPICHANGED.
+    // The position remains outside the destination, as during a drag across its edge.
+    QWindowSystemInterface::handleWindowScreenChanged<QWindowSystemInterface::SynchronousDelivery>(
+        &window,
+        large.screen());
+    // Qt remaps coordinates to the destination factor synchronously. The queued correction
+    // must preserve that position, rather than clamping it inside the destination.
+    const auto firstPosition = window.position();
+    QCoreApplication::processEvents();
+    CHECK(window.screen() == large.screen());
+    CHECK(window.position() == firstPosition);
+    CHECK(window.size() == size);
+    CHECK(window.handle()->geometry().size() == size);
+    CHECK_FALSE(ScaleFactorManagerTestAccess::hasPendingResize(manager, &window));
+
+    // Move near the bottom edge: fitting the size must not move the window upwards.
+    window.setPosition(QPoint(1600, 500));
+    QCoreApplication::processEvents();
+    QWindowSystemInterface::handleWindowScreenChanged<QWindowSystemInterface::SynchronousDelivery>(
+        &window,
+        small.screen());
+    const auto secondPosition = window.position();
+    QCoreApplication::processEvents();
+    CHECK(window.screen() == small.screen());
+    CHECK(window.position() == secondPosition);
+    CHECK(window.size() == size);
+    CHECK(window.handle()->geometry().size() == QSize(890, 623));
+}
+#endif
 
 TEST_CASE("ScaleFactorManager Wayland resize restoration", "[offscreen]")
 {

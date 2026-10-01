@@ -2,6 +2,7 @@
 
 #include "IconTokenizer.h"
 #include "Platform.h"
+#include "ScaleFactorMonitor.h"
 #include "ThemeManager.h"
 #include "TokenParserWidgetManager.h"
 #include <VersionHelpers.h>
@@ -91,24 +92,8 @@ void initDarkMode()
 // ---------------------------------------------------------------------------
 UINT cursorMonitorDpi()
 {
-    POINT pt;
-    GetCursorPos(&pt);
-    HMONITOR monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
-
-    using GetDpiForMonitorFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
-    static auto getDpiForMonitor = reinterpret_cast<GetDpiForMonitorFn>(
-        GetProcAddress(LoadLibraryW(L"shcore.dll"), "GetDpiForMonitor"));
-
-    if (getDpiForMonitor && monitor)
-    {
-        UINT dpiX = 0;
-        UINT dpiY = 0;
-        if (SUCCEEDED(getDpiForMonitor(monitor, 0 /*MDT_EFFECTIVE_DPI*/, &dpiX, &dpiY)) && dpiX)
-        {
-            return dpiX;
-        }
-    }
-    return 96;
+    const auto dpi = ScaleFactorMonitor::effectiveDpi(ScaleFactorMonitor::cursorMonitor());
+    return dpi ? dpi : 96;
 }
 
 int menuIconSidePx()

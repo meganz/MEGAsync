@@ -23,8 +23,9 @@ class QWindow;
  * @brief The ScaleFactorManager class
  *
  * Qt6 handles high-DPI scaling natively on every platform (per-monitor DPI on Windows,
- * Xft/screen DPI on X11, compositor scale on Wayland), so in the nominal case this class
- * does nothing.
+ * Xft/screen DPI on X11, compositor scale on Wayland). The native scale is retained when
+ * the dialogs fit. On Windows this class explicitly sets every screen's factor and tracks
+ * top level window transitions so that reduced factors also work across monitors.
  *
  * Its only job is to make sure the biggest dialogs of the app fit on each screen: when the
  * native scale factor makes the screen's available height (Settings) or width (file manager
@@ -140,7 +141,8 @@ public:
                                                                     WINDOW_SIZE_MAX));
 
 protected:
-    // Tracks shown top level windows and pending compositor resizes on Wayland.
+    // Tracks shown top level windows on Windows and Wayland, and pending compositor
+    // resizes on Wayland.
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
@@ -163,7 +165,7 @@ private:
         QDeadlineTimer deadline;
     };
 
-    // Top level window tracked on Wayland
+    // Top level window tracked on Windows or Wayland
     struct WatchedWindow
     {
         // Its screen, to know the screen it leaves
@@ -176,6 +178,11 @@ private:
         std::optional<QSize> takeCompositorResizeCorrection(const QSize& size,
                                                             const QSize& platformSize);
     };
+
+    static bool needsScreenChangeCompensation(bool nativeDpiChanged,
+                                              double previousFactor,
+                                              double factor,
+                                              bool managedMove);
 
     // Returns whether the same factor is used for all the screens (X11)
     bool hasSingleFactor() const;
