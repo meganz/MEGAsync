@@ -1,8 +1,8 @@
 #ifndef SCALE_FACTOR_MANAGER_H
 #define SCALE_FACTOR_MANAGER_H
 
+#include <QDeadlineTimer>
 #include <QHash>
-#include <QList>
 #include <QMargins>
 #include <QObject>
 #include <QPointer>
@@ -140,22 +140,27 @@ public:
                                                                     WINDOW_SIZE_MAX));
 
 protected:
-    // Application event filter (Wayland, see start()): tracks the top level windows
-    // when shown, and the compositor resizes undoing the size set by this class.
+    // Tracks shown top level windows and pending compositor resizes on Wayland.
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-    // Size given to a window by this class on Wayland. The compositor may send it back one of
-    // its previous platform (surface) sizes, at any time (e.g. KWin after an output change, then
-    // again when the window is moved), which Qt reads with the current factor.
+    friend class ScaleFactorManagerTestAccess;
+
+    // Only correct an immediate stale configure, not historical sizes indefinitely.
+    // Later repeated KWin configures are accepted: sizes alone cannot distinguish them from
+    // intentional resizes. Verify output changes followed by window moves on real KWin.
+    static constexpr int COMPOSITOR_RESIZE_TIMEOUT_MS = 1000;
+
+    // One expected stale platform size following a manager-initiated Wayland resize.
     struct SetSize
     {
         // Device independent size set by this class
         QSize size;
         // Platform size matching it
         QSize platformSize;
-        // Platform sizes the window had before
-        QList<QSize> previousPlatformSizes;
+        // Consumed (made invalid) when a correction is queued
+        QSize previousPlatformSize;
+        QDeadlineTimer deadline;
     };
 
     // Top level window tracked on Wayland
@@ -164,6 +169,12 @@ private:
         // Its screen, to know the screen it leaves
         QPointer<QScreen> screen;
         std::optional<SetSize> setSize;
+        // Invalidates deferred work after a newer adjustment, resize, hide or screen change
+        quint64 resizeGeneration = 0;
+
+        void invalidateResize();
+        std::optional<QSize> takeCompositorResizeCorrection(const QSize& size,
+                                                            const QSize& platformSize);
     };
 
     // Returns whether the same factor is used for all the screens (X11)

@@ -6,6 +6,7 @@
 #include <QDebug>
 #include <QEvent>
 #include <QGuiApplication>
+#include <QList>
 #include <QScopedValueRollback>
 #include <QScreen>
 #include <QtGui/private/qguiapplication_p.h>
@@ -562,6 +563,41 @@ void ScaleFactorManager::start()
 #endif
 }
 
+void ScaleFactorManager::WatchedWindow::invalidateResize()
+{
+    ++resizeGeneration;
+    setSize.reset();
+}
+
+std::optional<QSize>
+    ScaleFactorManager::WatchedWindow::takeCompositorResizeCorrection(const QSize& size,
+                                                                      const QSize& platformSize)
+{
+    if (!setSize)
+    {
+        return std::nullopt;
+    }
+    if (setSize->deadline.hasExpired())
+    {
+        invalidateResize();
+        return std::nullopt;
+    }
+    if (size == setSize->size || platformSize == setSize->platformSize)
+    {
+        // The expected size, including the acknowledgement of our own resize.
+        return std::nullopt;
+    }
+    if (setSize->previousPlatformSize.isValid() && platformSize == setSize->previousPlatformSize)
+    {
+        // Consume the expectation before queuing work: the same size cannot keep undoing
+        // deliberate resizes, and a second resize will invalidate the queued correction.
+        setSize->previousPlatformSize = QSize();
+        return setSize->size;
+    }
+    invalidateResize();
+    return std::nullopt;
+}
+
 double ScaleFactorManager::computeMinScaleFactor(double platformDevicePixelRatio)
 {
     if (platformDevicePixelRatio <= 0.)
@@ -809,6 +845,11 @@ void ScaleFactorManager::setScreenFactor(QScreen* screen, double factor)
         if (window->handle() && window->screen() == screen)
         {
             windows.append({window, window->geometry(), window->handle()->geometry().size()});
+            const auto it = mWindows.find(window);
+            if (it != mWindows.end())
+            {
+                it->invalidateResize();
+            }
         }
     }
 
@@ -825,7 +866,9 @@ void ScaleFactorManager::setScreenFactor(QScreen* screen, double factor)
 
         QWindowPrivate::get(window)->updateDevicePixelRatio();
 
-        if (isSizedByPlatform(window))
+        // updateDevicePixelRatio() sends an event synchronously; its handler may destroy the
+        // window or its platform handle.
+        if (!windowGeometry.window || !window->handle() || isSizedByPlatform(window))
         {
             continue;
         }
@@ -836,7 +879,7 @@ void ScaleFactorManager::setScreenFactor(QScreen* screen, double factor)
         // On Wayland, the compositor may configure the window afterwards with its size from
         // before the factor change (e.g. KWin after an output change), which Qt reads with the
         // new factor: watch for it to set the size again (see restoreCompositorResize())
-        if (mIsWayland)
+        if (mIsWayland && windowGeometry.window)
         {
             watchCompositorResize(window, windowGeometry.platformSize);
         }
@@ -847,7 +890,8 @@ bool ScaleFactorManager::eventFilter(QObject* watched, QEvent* event)
 {
     // Application event filter: called for all the events of the application
     const auto type = event->type();
-    if ((type == QEvent::Show || type == QEvent::Resize) && watched->isWindowType())
+    if ((type == QEvent::Show || type == QEvent::Resize || type == QEvent::Hide) &&
+        watched->isWindowType())
     {
         auto* window = static_cast<QWindow*>(watched);
         if (window->isTopLevel())
@@ -856,7 +900,15 @@ bool ScaleFactorManager::eventFilter(QObject* watched, QEvent* event)
             {
                 watchWindow(window);
             }
-            else
+            else if (type == QEvent::Hide)
+            {
+                const auto it = mWindows.find(window);
+                if (it != mWindows.end())
+                {
+                    it->invalidateResize();
+                }
+            }
+            else if (mIsWayland)
             {
                 restoreCompositorResize(window);
             }
@@ -897,11 +949,13 @@ void ScaleFactorManager::onWindowScreenChanged(QWindow* window, QScreen* screen)
         return;
     }
     const auto previousScreen = std::exchange(it->screen, QPointer<QScreen>(screen));
+    it->invalidateResize();
+    const auto generation = it->resizeGeneration;
 
     // The previous screen may be being removed
     if (!previousScreen || !screen || previousScreen == screen || !previousScreen->handle() ||
-        !QGuiApplication::screens().contains(previousScreen.data()) || !window->handle() ||
-        !isMovedByUser(window))
+        !screen->handle() || !QGuiApplication::screens().contains(previousScreen.data()) ||
+        !window->handle() || !isMovedByUser(window))
     {
         return;
     }
@@ -928,12 +982,33 @@ void ScaleFactorManager::onWindowScreenChanged(QWindow* window, QScreen* screen)
     // Once Qt is done with the screen change, which sets the geometry from the platform one
     QTimer::singleShot(0,
                        this,
-                       [this, window = QPointer<QWindow>(window), platformSize, newSize]()
+                       [this,
+                        window = QPointer<QWindow>(window),
+                        screen = QPointer<QScreen>(screen),
+                        generation,
+                        factor,
+                        platformSize,
+                        newSize]()
                        {
-                           if (window && window->handle())
+                           const auto it = mWindows.constFind(window.data());
+                           if (window && screen && window->handle() && it != mWindows.cend() &&
+                               it->resizeGeneration == generation && window->screen() == screen &&
+                               isMovedByUser(window) &&
+                               qFuzzyCompare(QHighDpiScaling::factor(screen.data()), factor) &&
+                               window->handle()->geometry().size() == platformSize)
                            {
-                               resizeWindow(window, QRect(window->position(), newSize));
-                               watchCompositorResize(window, platformSize);
+                               auto geometry =
+                                   fitToScreen(window, QRect(window->position(), newSize), screen);
+                               if (mIsWayland)
+                               {
+                                   // Wayland does not let the client position its windows.
+                                   geometry.moveTopLeft(window->position());
+                               }
+                               resizeWindow(window, geometry);
+                               if (mIsWayland && window)
+                               {
+                                   watchCompositorResize(window, platformSize);
+                               }
                            }
                        });
 }
@@ -972,61 +1047,85 @@ void ScaleFactorManager::watchCompositorResize(QWindow* window, const QSize& pre
 {
     // Only the watched windows (shown), whose entry is removed when they are destroyed
     const auto it = mWindows.find(window);
-    if (it == mWindows.end() || !window->handle())
+    if (!mIsWayland || it == mWindows.end() || !window->handle() || !window->isVisible())
     {
         return;
     }
 
-    if (!it->setSize)
+    it->invalidateResize();
+    const auto platformSize = window->handle()->geometry().size();
+    if (!previousPlatformSize.isValid() || previousPlatformSize == platformSize)
     {
-        it->setSize.emplace();
+        return;
     }
-    auto& setSize = *it->setSize;
-    setSize.size = window->size();
-    setSize.platformSize = window->handle()->geometry().size();
-    if (!setSize.previousPlatformSizes.contains(previousPlatformSize))
-    {
-        setSize.previousPlatformSizes.append(previousPlatformSize);
-    }
-    setSize.previousPlatformSizes.removeAll(setSize.platformSize);
+
+    it->setSize = SetSize{window->size(),
+                          platformSize,
+                          previousPlatformSize,
+                          QDeadlineTimer(COMPOSITOR_RESIZE_TIMEOUT_MS)};
+    const auto generation = it->resizeGeneration;
+    QTimer::singleShot(COMPOSITOR_RESIZE_TIMEOUT_MS,
+                       this,
+                       [this, window = QPointer<QWindow>(window), generation]()
+                       {
+                           const auto it = mWindows.find(window.data());
+                           if (window && it != mWindows.end() && it->resizeGeneration == generation)
+                           {
+                               it->invalidateResize();
+                           }
+                       });
 }
 
 void ScaleFactorManager::restoreCompositorResize(QWindow* window)
 {
     const auto it = mWindows.find(window);
-    if (it == mWindows.end() || !it->setSize || !window->handle() || isSizedByPlatform(window))
+    if (it == mWindows.end() || !it->setSize || !window->handle())
     {
         return;
     }
+    if (!window->isVisible() || isSizedByPlatform(window))
+    {
+        it->invalidateResize();
+        return;
+    }
 
-    const auto& setSize = *it->setSize;
     const auto platformSize = window->handle()->geometry().size();
-    if (window->size() == setSize.size || platformSize == setSize.platformSize)
+    const auto correction = it->takeCompositorResizeCorrection(window->size(), platformSize);
+    if (!correction)
     {
-        // As set, or only its factor changed (screen change, handled by onWindowScreenChanged())
         return;
     }
 
-    if (setSize.previousPlatformSizes.contains(platformSize))
-    {
-        // Sent back by the compositor. Only a hint for a floating window (xdg_toplevel.configure):
-        // set the size again once Qt is done with the configure event.
-        qInfo() << "Window" << window->title() << "- resized by the compositor to a size"
-                << "from before the scale factor change, restoring" << setSize.size;
-        QTimer::singleShot(
-            0,
-            this,
-            [this, window = QPointer<QWindow>(window)]()
-            {
-                const auto it = mWindows.constFind(window.data());
-                if (window && window->handle() && it != mWindows.cend() && it->setSize)
-                {
-                    resizeWindow(window, QRect(window->position(), it->setSize->size));
-                }
-            });
-        return;
-    }
-
-    // Resized to a new size (by the user or the application): it is the size to keep now
-    it->setSize.reset();
+    const auto generation = it->resizeGeneration;
+    const auto deadline = it->setSize->deadline;
+    // A stale configure is only a hint for a floating window. Correct it once Qt has
+    // finished processing it, unless a newer resize or screen change superseded it.
+    QTimer::singleShot(0,
+                       this,
+                       [this,
+                        window = QPointer<QWindow>(window),
+                        generation,
+                        deadline,
+                        platformSize,
+                        size = *correction]()
+                       {
+                           const auto it = mWindows.find(window.data());
+                           if (!window || !window->handle() || !window->isVisible() ||
+                               isSizedByPlatform(window) || it == mWindows.end() ||
+                               it->resizeGeneration != generation || deadline.hasExpired())
+                           {
+                               return;
+                           }
+                           // An explicit resize may already have updated the platform window
+                           // without delivering its Qt resize event yet.
+                           if (window->handle()->geometry().size() != platformSize)
+                           {
+                               it->invalidateResize();
+                               return;
+                           }
+                           it->invalidateResize();
+                           qInfo() << "Window" << window->title()
+                                   << "- correcting one stale compositor resize, restoring" << size;
+                           resizeWindow(window, QRect(window->position(), size));
+                       });
 }

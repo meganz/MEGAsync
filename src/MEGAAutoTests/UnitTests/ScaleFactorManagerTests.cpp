@@ -1,8 +1,61 @@
 #include "ScaleFactorManager.h"
 #include <catch.hpp>
 
+#include <QCoreApplication>
+#include <QEvent>
+#include <QGuiApplication>
+#include <QScreen>
+#include <QtGui/qpa/qplatformwindow.h>
+#include <QtGui/qpa/qwindowsysteminterface.h>
+#include <QWindow>
+
 #include <algorithm>
 #include <cmath>
+
+// Narrow access to the window-transition state; the production API remains unchanged.
+class ScaleFactorManagerTestAccess
+{
+public:
+    using WindowState = ScaleFactorManager::WatchedWindow;
+
+    static void expectResize(WindowState& state,
+                             const QSize& size,
+                             const QSize& platformSize,
+                             const QSize& previousPlatformSize,
+                             qint64 timeout = 1000)
+    {
+        state.invalidateResize();
+        state.setSize = ScaleFactorManager::SetSize{size,
+                                                    platformSize,
+                                                    previousPlatformSize,
+                                                    QDeadlineTimer(timeout)};
+    }
+
+    static void watchWaylandWindow(ScaleFactorManager& manager, QWindow* window)
+    {
+        manager.mIsWayland = true;
+        manager.watchWindow(window);
+        qGuiApp->installEventFilter(&manager);
+    }
+
+    static void expectResize(ScaleFactorManager& manager,
+                             QWindow* window,
+                             const QSize& previousPlatformSize)
+    {
+        manager.watchCompositorResize(window, previousPlatformSize);
+    }
+
+    static bool hasPendingResize(const ScaleFactorManager& manager, QWindow* window)
+    {
+        const auto it = manager.mWindows.constFind(window);
+        return it != manager.mWindows.cend() && it->setSize.has_value();
+    }
+
+    static void expireResize(ScaleFactorManager& manager, QWindow* window)
+    {
+        manager.mWindows[window].setSize->deadline = QDeadlineTimer(0);
+    }
+};
 
 namespace
 {
@@ -352,5 +405,133 @@ TEST_CASE("ScaleFactorManager::fitWindowGeometry()")
         const QRect geometry(100, 100, 705, 765);
         CHECK(ScaleFactorManager::fitWindowGeometry(geometry, frame, minimum, QRect()) == geometry);
         CHECK(ScaleFactorManager::fitWindowGeometry(QRect(), frame, minimum, available) == QRect());
+    }
+}
+
+TEST_CASE("ScaleFactorManager compositor correction state")
+{
+    ScaleFactorManagerTestAccess::WindowState state;
+    const QSize target(600, 400);
+    const QSize stale(800, 600);
+    ScaleFactorManagerTestAccess::expectResize(state, target, target, stale);
+    const auto generation = state.resizeGeneration;
+
+    SECTION("Acknowledging the requested size preserves the pending correction")
+    {
+        CHECK_FALSE(state.takeCompositorResizeCorrection(target, target));
+        CHECK(state.setSize.has_value());
+        CHECK(state.resizeGeneration == generation);
+    }
+    SECTION("A stale configure can be corrected only once")
+    {
+        CHECK(state.takeCompositorResizeCorrection(stale, stale) == target);
+        CHECK_FALSE(state.takeCompositorResizeCorrection(stale, stale));
+        CHECK_FALSE(state.setSize);
+        CHECK(state.resizeGeneration != generation);
+    }
+    SECTION("A newer resize cancels a queued correction")
+    {
+        REQUIRE(state.takeCompositorResizeCorrection(stale, stale) == target);
+        CHECK_FALSE(state.takeCompositorResizeCorrection(QSize(700, 500), QSize(700, 500)));
+        CHECK_FALSE(state.setSize);
+        CHECK(state.resizeGeneration != generation);
+    }
+    SECTION("A newer adjustment replaces the previous expected size")
+    {
+        ScaleFactorManagerTestAccess::expectResize(state, QSize(500, 300), QSize(500, 300), target);
+        CHECK(state.resizeGeneration != generation);
+        CHECK_FALSE(state.takeCompositorResizeCorrection(stale, stale));
+        CHECK_FALSE(state.setSize);
+    }
+    SECTION("Expired expectations accept the old size without correction")
+    {
+        state.setSize->deadline = QDeadlineTimer(0);
+        CHECK_FALSE(state.takeCompositorResizeCorrection(stale, stale));
+        CHECK_FALSE(state.setSize);
+        CHECK(state.resizeGeneration != generation);
+    }
+    SECTION("Hide or screen-change invalidation cancels queued work")
+    {
+        REQUIRE(state.takeCompositorResizeCorrection(stale, stale) == target);
+        state.invalidateResize();
+        CHECK_FALSE(state.setSize);
+        CHECK(state.resizeGeneration != generation);
+    }
+}
+
+TEST_CASE("ScaleFactorManager Wayland resize restoration", "[offscreen]")
+{
+    if (QGuiApplication::platformName() != QLatin1String("offscreen"))
+    {
+        SKIP("Synthetic compositor configures require QT_QPA_PLATFORM=offscreen");
+    }
+
+    ScaleFactorManager manager;
+    QWindow window;
+    const QSize target(600, 400);
+    const QSize stale(800, 600);
+    window.resize(target);
+    window.show();
+    QCoreApplication::processEvents();
+    ScaleFactorManagerTestAccess::watchWaylandWindow(manager, &window);
+    ScaleFactorManagerTestAccess::expectResize(manager, &window, stale);
+    REQUIRE(ScaleFactorManagerTestAccess::hasPendingResize(manager, &window));
+
+    const auto staleConfigure = [&window, stale]()
+    {
+        const QRect geometry(window.position(), stale);
+        window.handle()->setGeometry(geometry);
+        QWindowSystemInterface::handleGeometryChange<QWindowSystemInterface::SynchronousDelivery>(
+            &window,
+            geometry);
+    };
+
+    SECTION("Correct once, then allow an explicit resize to the previous size")
+    {
+        staleConfigure();
+        QCoreApplication::processEvents();
+        CHECK(window.size() == target);
+        CHECK_FALSE(ScaleFactorManagerTestAccess::hasPendingResize(manager, &window));
+        window.resize(stale);
+        QCoreApplication::processEvents();
+        CHECK(window.size() == stale);
+    }
+    SECTION("A resize before the queued correction wins")
+    {
+        staleConfigure();
+        window.resize(QSize(700, 500));
+        QCoreApplication::processEvents();
+        CHECK(window.size() == QSize(700, 500));
+        CHECK_FALSE(ScaleFactorManagerTestAccess::hasPendingResize(manager, &window));
+    }
+    SECTION("An expired correction does not restore a historical size")
+    {
+        ScaleFactorManagerTestAccess::expireResize(manager, &window);
+        staleConfigure();
+        QCoreApplication::processEvents();
+        CHECK(window.size() == stale);
+        CHECK_FALSE(ScaleFactorManagerTestAccess::hasPendingResize(manager, &window));
+    }
+    SECTION("A later repeated configure is accepted after the first correction")
+    {
+        staleConfigure();
+        QCoreApplication::processEvents();
+        REQUIRE(window.size() == target);
+        REQUIRE_FALSE(ScaleFactorManagerTestAccess::hasPendingResize(manager, &window));
+        // Models a repeated old size after a later move, not a real KWin integration test.
+        staleConfigure();
+        QCoreApplication::processEvents();
+        CHECK(window.size() == stale);
+        window.resize(QSize(700, 500));
+        QCoreApplication::processEvents();
+        CHECK(window.size() == QSize(700, 500));
+    }
+    SECTION("Hiding cancels a queued correction")
+    {
+        staleConfigure();
+        window.hide();
+        QCoreApplication::processEvents();
+        CHECK(window.size() == stale);
+        CHECK_FALSE(ScaleFactorManagerTestAccess::hasPendingResize(manager, &window));
     }
 }
