@@ -166,6 +166,26 @@ bool hasStaleGeometry(const QScreen* screen, const QPlatformScreen* platformScre
     return screen->geometry() != geometry || screen->availableGeometry() != availableGeometry;
 }
 
+// Factor set on a screen object, which Qt uses before the one set for its name (see
+// QHighDpiScaling::screenSubfactor()). QHighDpiScaling::setScreenFactor() sets it only for the
+// screens without a name: the screens of the same name (identical monitors: Qt names them
+// "<name> (<index>)" when it enumerates them, but keeps the name of a connected screen, so a
+// monitor connected again can get the name of another one) would share their factor.
+constexpr const char* SCREEN_FACTOR_PROPERTY = "_q_scaleFactor";
+
+// Returns whether a factor has been set on this screen object (not only on its name)
+bool hasScreenFactor(const QScreen* screen)
+{
+    return screen->property(SCREEN_FACTOR_PROPERTY).isValid();
+}
+
+void setScreenFactorFor(QScreen* screen, double factor)
+{
+    // Set first: QHighDpiScaling::setScreenFactor() recomputes the geometries of the screen
+    screen->setProperty(SCREEN_FACTOR_PROPERTY, factor);
+    QHighDpiScaling::setScreenFactor(screen, factor);
+}
+
 void applyScreenFactor(QScreen* screen, double factor)
 {
     // Qt ignores the factors set on screens until one that is not 1 has been set, and reports 1
@@ -174,9 +194,9 @@ void applyScreenFactor(QScreen* screen, double factor)
     // factor first.
     if (qFuzzyCompare(factor, 1.))
     {
-        QHighDpiScaling::setScreenFactor(screen, factor + ScaleFactorManager::SCALE_FACTOR_STEP);
+        setScreenFactorFor(screen, factor + ScaleFactorManager::SCALE_FACTOR_STEP);
     }
-    QHighDpiScaling::setScreenFactor(screen, factor);
+    setScreenFactorFor(screen, factor);
     if (!qFuzzyCompare(QHighDpiScaling::factor(screen), factor))
     {
         qWarning() << "Screen" << screen->name() << "- scale factor" << factor
@@ -300,13 +320,14 @@ QSize toNativeFrameSize(HWND hwnd, const QSize& size, const QScreen* screen, UIN
 // its device independent size only when the factors are the native ones: when one of them has
 // been reduced, or is not updated yet (DPI change of its own screen, updated afterwards by this
 // class), the window grows or shrinks.
-// Returns the native size, frame included, that keeps its device independent size with the
-// current factor of the screen of monitor, where it will be. Returns an empty size when it is
-// not known: the size of Windows or Qt is kept.
+// Returns the native size, frame included, that keeps its device independent size (size, or else
+// its current one) with the current factor of the screen of monitor, where it will be. Returns an
+// empty size when it is not known: the size of Windows or Qt is kept.
 QSize computeDpiChangeSize(HWND hwnd,
                            UINT dpi,
                            HMONITOR monitor,
-                           const QSet<QString>& managedScreens)
+                           const QSet<QString>& managedScreens,
+                           const std::optional<QSize>& size)
 {
     QWindow* window = findTopLevelWindow(hwnd);
     if (!window || isSizedByPlatform(window))
@@ -325,18 +346,20 @@ QSize computeDpiChangeSize(HWND hwnd,
         return {};
     }
 
-    return toNativeFrameSize(hwnd, window->geometry().size(), newScreen, dpi);
+    return toNativeFrameSize(hwnd, size.value_or(window->geometry().size()), newScreen, dpi);
 }
 
 // Qt gives Windows the minimum and maximum sizes of a window (WM_GETMINMAXINFO) scaled with the
-// factor of its screen, which it changes only once the window is mostly on its new screen. During
-// a screen change, Windows is thus given the sizes of the previous screen, and the new size
-// is clamped to them (e.g. the window keeps its size when moved to a
-// screen of lower DPI when it has its minimum size). Sets them with the factor of the screen
-// matching the monitor and DPI of the window, when it is not the screen Qt has for it yet.
-// This also covers equal-DPI screens with different reduced Qt factors. Returns false to
-// let Qt handle it.
-bool setDpiChangeMinMaxInfo(HWND hwnd, MINMAXINFO* minMaxInfo)
+// factor of its screen, which it changes only once the window is mostly on its new screen, plus
+// its frame margins, which it measures before resizing the window on a DPI change (margins of the
+// previous DPI). During a screen change, Windows is thus given wrong sizes, and the new size is
+// clamped to them (e.g. the window keeps its size when moved to a screen of lower DPI when it has
+// its minimum size, or grows by the difference of the frames). Sets them with the factor of the
+// screen matching the monitor and DPI of the window (or its screen, when it is not known), and the
+// frame at the DPI of the window. Also covers equal-DPI screens with different reduced Qt factors.
+// Returns false to let Qt handle it: frameless windows (Qt also sets their maximized geometry),
+// and other screens it cannot be computed for.
+bool setDpiChangeMinMaxInfo(HWND hwnd, MINMAXINFO* minMaxInfo, const QSet<QString>& managedScreens)
 {
     QWindow* window = findTopLevelWindow(hwnd);
     const UINT dpi = GetDpiForWindow(hwnd);
@@ -346,7 +369,19 @@ bool setDpiChangeMinMaxInfo(HWND hwnd, MINMAXINFO* minMaxInfo)
     }
 
     const QScreen* screen = findScreen(findDpiChangeMonitor(hwnd, dpi));
-    if (!screen || screen == window->screen())
+    if (window->flags() & Qt::FramelessWindowHint)
+    {
+        if (!screen || screen == window->screen())
+        {
+            return false;
+        }
+    }
+    else if (!screen)
+    {
+        screen = window->screen();
+    }
+    // Qt computes them right when no factor has been set (nominal case)
+    if (!isManagedMove(managedScreens, window->screen(), screen))
     {
         return false;
     }
@@ -380,6 +415,18 @@ bool setDpiChangeMinMaxInfo(HWND hwnd, MINMAXINFO* minMaxInfo)
     return true;
 }
 
+// Returns the horizontal position of the cursor in rect, from 0 (left edge) to 1 (right edge), to
+// resize a window dragged by its title bar around the cursor, which keeps it on the title bar.
+std::optional<double> cursorAnchor(const RECT& rect)
+{
+    POINT cursor{};
+    if (rect.right <= rect.left || !GetCursorPos(&cursor))
+    {
+        return std::nullopt;
+    }
+    return std::clamp(static_cast<double>(cursor.x - rect.left) / (rect.right - rect.left), 0., 1.);
+}
+
 // Calls onDisplayChange when Windows notifies a DPI, display or system setting change to a
 // window of the application: Qt refreshes its platform screens while handling these messages,
 // after the filters, so it must defer its work. Sets the new size of a window whose DPI changes
@@ -389,9 +436,17 @@ bool setDpiChangeMinMaxInfo(HWND hwnd, MINMAXINFO* minMaxInfo)
 class DisplayChangeFilter: public QAbstractNativeEventFilter
 {
 public:
-    // managedScreens: screens whose factor is set by the manager, which owns this filter
-    DisplayChangeFilter(std::function<void()> onDisplayChange, const QSet<QString>& managedScreens):
+    // managedScreens: screens whose factor is set by the manager, which owns this filter.
+    // onDpiChange: called with the device independent size of a window before Qt handles its DPI
+    // change, to make sure it has it afterwards (resized around the horizontal anchor, from 0 for
+    // its left edge to 1 for its right one, or else from its left edge).
+    using OnDpiChange = std::function<void(QWindow*, const QSize&, std::optional<double>)>;
+
+    DisplayChangeFilter(std::function<void()> onDisplayChange,
+                        OnDpiChange onDpiChange,
+                        const QSet<QString>& managedScreens):
         mOnDisplayChange(std::move(onDisplayChange)),
+        mOnDpiChange(std::move(onDpiChange)),
         mManagedScreens(managedScreens)
     {}
 
@@ -405,6 +460,55 @@ public:
         const auto* msg = static_cast<const MSG*>(message);
         switch (msg->message)
         {
+            // Moves by the user (window dragged by its title bar): a move does not change the
+            // device independent size of the window, but a slow move across the edge of two
+            // screens makes its DPI change back and forth, each time from the size the previous
+            // change left (Qt's screen not changed yet, size clamped to the minimum of the other
+            // screen...), which drifts. The size from before the move is kept instead. The
+            // pressed button tells a move from a resize (WM_SIZING and WM_MOVING don't reach the
+            // filters): posted, it comes through the event dispatcher.
+            case WM_NCLBUTTONDOWN:
+            {
+                if (msg->wParam == HTCAPTION)
+                {
+                    mCaptionPressedWindow = msg->hwnd;
+                }
+                else
+                {
+                    mCaptionPressedWindow = nullptr;
+                }
+                break;
+            }
+            case WM_ENTERSIZEMOVE:
+            {
+                if (std::exchange(mCaptionPressedWindow, nullptr) == msg->hwnd)
+                {
+                    if (QWindow* window = findTopLevelWindow(msg->hwnd);
+                        window && !isSizedByPlatform(window))
+                    {
+                        mMoveSizes.insert(msg->hwnd, window->size());
+                    }
+                }
+                break;
+            }
+            case WM_EXITSIZEMOVE:
+            {
+                const auto size = mMoveSizes.take(msg->hwnd);
+                RECT rect{};
+                if (QWindow* window = findTopLevelWindow(msg->hwnd);
+                    window && size.isValid() && GetWindowRect(msg->hwnd, &rect))
+                {
+                    // Corrects a size Windows clamped during the move, around the cursor
+                    mOnDpiChange(window, size, cursorAnchor(rect));
+                }
+                break;
+            }
+            case WM_DESTROY:
+            {
+                mMoveSizes.remove(msg->hwnd);
+                mDpiScaledSizeWindows.remove(msg->hwnd);
+                break;
+            }
             case WM_GETDPISCALEDSIZE:
             {
                 mDpiScaledSizeWindows.insert(msg->hwnd);
@@ -412,7 +516,8 @@ public:
                     msg->hwnd,
                     static_cast<UINT>(msg->wParam),
                     findDpiChangeMonitor(msg->hwnd, static_cast<UINT>(msg->wParam)),
-                    mManagedScreens);
+                    mManagedScreens,
+                    moveSize(msg->hwnd));
                 if (!size.isEmpty())
                 {
                     auto* scaledSize = reinterpret_cast<SIZE*>(msg->lParam);
@@ -425,6 +530,24 @@ public:
             }
             case WM_DPICHANGED:
             {
+                // Qt has not changed the screen nor the size of the window yet. Qt keeps it right
+                // when no factor has been set (nominal case). While the user moves the window,
+                // resizing it again would make it flicker and leave the cursor off its title
+                // bar: it is checked once the move ends instead.
+                if (QWindow* window = findTopLevelWindow(msg->hwnd);
+                    window && window->screen() && !isSizedByPlatform(window) &&
+                    !mMoveSizes.contains(msg->hwnd))
+                {
+                    const QScreen* screen =
+                        findScreen(MonitorFromRect(reinterpret_cast<const RECT*>(msg->lParam),
+                                                   MONITOR_DEFAULTTONEAREST));
+                    if (isManagedMove(mManagedScreens,
+                                      window->screen(),
+                                      screen ? screen : window->screen()))
+                    {
+                        mOnDpiChange(window, window->geometry().size(), std::nullopt);
+                    }
+                }
                 // With WM_GETDPISCALEDSIZE, the suggested rectangle has the size it answered
                 if (!mDpiScaledSizeWindows.remove(msg->hwnd))
                 {
@@ -433,9 +556,17 @@ public:
                         msg->hwnd,
                         HIWORD(msg->wParam),
                         MonitorFromRect(suggestedRect, MONITOR_DEFAULTTONEAREST),
-                        mManagedScreens);
+                        mManagedScreens,
+                        moveSize(msg->hwnd));
                     if (!size.isEmpty())
                     {
+                        // Moved by the user: around the cursor, which stays on the title bar
+                        const auto anchor = mMoveSizes.contains(msg->hwnd) ?
+                                                cursorAnchor(*suggestedRect) :
+                                                std::nullopt;
+                        const auto width = suggestedRect->right - suggestedRect->left;
+                        suggestedRect->left += static_cast<LONG>(
+                            std::lround((width - size.width()) * anchor.value_or(0.)));
                         suggestedRect->right = suggestedRect->left + size.width();
                         suggestedRect->bottom = suggestedRect->top + size.height();
                     }
@@ -445,7 +576,9 @@ public:
             }
             case WM_GETMINMAXINFO:
             {
-                if (setDpiChangeMinMaxInfo(msg->hwnd, reinterpret_cast<MINMAXINFO*>(msg->lParam)))
+                if (setDpiChangeMinMaxInfo(msg->hwnd,
+                                           reinterpret_cast<MINMAXINFO*>(msg->lParam),
+                                           mManagedScreens))
                 {
                     *result = 0;
                     return true;
@@ -465,9 +598,20 @@ public:
     }
 
 private:
+    // Size of the window when its move by the user started, while it is moved
+    std::optional<QSize> moveSize(HWND hwnd) const
+    {
+        const auto it = mMoveSizes.constFind(hwnd);
+        return it != mMoveSizes.cend() ? std::optional<QSize>(*it) : std::nullopt;
+    }
+
     std::function<void()> mOnDisplayChange;
+    OnDpiChange mOnDpiChange;
     const QSet<QString>& mManagedScreens;
     QSet<HWND> mDpiScaledSizeWindows;
+    // Window whose title bar was pressed last, which starts its move loop
+    HWND mCaptionPressedWindow = nullptr;
+    QHash<HWND, QSize> mMoveSizes;
 };
 #endif
 }
@@ -537,6 +681,10 @@ void ScaleFactorManager::start()
         [this]()
         {
             mAdjustScreensTimer.start();
+        },
+        [this](QWindow* window, const QSize& size, std::optional<double> anchor)
+        {
+            keepSizeOnDpiChange(window, size, anchor);
         },
         mManagedScreens);
     qGuiApp->installNativeEventFilter(mNativeEventFilter.get());
@@ -777,16 +925,19 @@ void ScaleFactorManager::adjustScreen(QScreen* screen, std::optional<double> sin
 
     const auto name = screen->name();
     const bool reduced = !qFuzzyCompare(targetFactor, nativeFactor);
+    // Its factor has been set on it, or on its name (e.g. monitor connected again), which Qt keeps
+    // using
+    const bool managed = hasScreenFactor(screen) || mManagedScreens.contains(name);
 #ifdef Q_OS_WIN
-    // On Windows, the factor of every screen is set, even the native one: the factor Qt
-    // computes follows the platform DPI as soon as it changes, while the windows keep their
-    // native size until they get WM_DPICHANGED, so their device independent size could not be
-    // known when the factor is then reduced. The DPI changes are handled by this class instead.
+    // On Windows, the factor of every screen is set, even the native one, and the DPI changes are
+    // handled by this class: Qt does not keep the size of the windows moved between screens of
+    // different DPIs reliably (e.g. clamped to minimum sizes computed with the frame of the
+    // previous DPI), even with the native factors.
     constexpr bool manageAllScreens = true;
 #else
     constexpr bool manageAllScreens = false;
 #endif
-    if (!reduced && !manageAllScreens && !mManagedScreens.contains(name))
+    if (!reduced && !manageAllScreens && !managed)
     {
         // Nominal case: let Qt handle it
         return;
@@ -795,14 +946,16 @@ void ScaleFactorManager::adjustScreen(QScreen* screen, std::optional<double> sin
     // The factor Qt uses for a screen that is not managed yet follows its platform DPI: it must
     // be set even when it matches
     const auto currentFactor = QHighDpiScaling::factor(screen);
-    if (mManagedScreens.contains(name) && qFuzzyCompare(targetFactor, currentFactor))
+    // Only when set on this screen: the factor set on its name may be the one of another screen
+    // of the same name, which changes with it
+    if (hasScreenFactor(screen) && qFuzzyCompare(targetFactor, currentFactor))
     {
         if (hasStaleGeometry(screen, platformScreen))
         {
             // Setting the factor again recomputes the geometries
             qInfo() << "Screen" << name << "- geometry" << screen->geometry()
                     << "does not match scale factor" << currentFactor << ", updating it";
-            setScreenFactor(screen, targetFactor);
+            setScreenFactor(screen, targetFactor, true);
         }
         return;
     }
@@ -826,10 +979,10 @@ void ScaleFactorManager::adjustScreen(QScreen* screen, std::optional<double> sin
                           << "(was" << QString::number(currentFactor) + QStringLiteral(")");
     }
 
-    setScreenFactor(screen, targetFactor);
+    setScreenFactor(screen, targetFactor, managed);
 }
 
-void ScaleFactorManager::setScreenFactor(QScreen* screen, double factor)
+void ScaleFactorManager::setScreenFactor(QScreen* screen, double factor, bool managed)
 {
     // Unlike a platform DPI change, a factor set on a screen does not update the windows
     // already created on it: their native size is kept, so their device independent size
@@ -848,7 +1001,16 @@ void ScaleFactorManager::setScreenFactor(QScreen* screen, double factor)
     {
         if (window->handle() && window->screen() == screen)
         {
-            windows.append({window, window->geometry(), window->handle()->geometry().size()});
+            auto geometry = window->geometry();
+            if (!managed)
+            {
+                // The factor Qt uses for a screen that is not managed follows its platform DPI as
+                // soon as it changes, while the windows keep their native size until the platform
+                // resizes them (WM_DPICHANGED on Windows): the size computed from it is wrong then.
+                // The size last reported to the window is the device independent size it has.
+                geometry.setSize(QWindowPrivate::get(window)->geometry.size());
+            }
+            windows.append({window, geometry, window->handle()->geometry().size()});
             const auto it = mWindows.find(window);
             if (it != mWindows.end())
             {
@@ -928,7 +1090,9 @@ void ScaleFactorManager::watchWindow(QWindow* window)
         return;
     }
 
-    mWindows.insert(window, {window->screen(), std::nullopt});
+    WatchedWindow watchedWindow;
+    watchedWindow.screen = window->screen();
+    mWindows.insert(window, watchedWindow);
     connect(window,
             &QWindow::screenChanged,
             this,
@@ -1024,6 +1188,61 @@ void ScaleFactorManager::onWindowScreenChanged(QWindow* window, QScreen* screen)
                            }
                        });
 }
+
+#ifdef Q_OS_WIN
+void ScaleFactorManager::keepSizeOnDpiChange(QWindow* window,
+                                             const QSize& size,
+                                             std::optional<double> anchor)
+{
+    // The size Windows gives a window on a DPI change can still be clamped to minimum and maximum
+    // sizes computed before the change (e.g. while the window flips between two screens across
+    // their edge, or from sizes Windows cached for its move loop): set it again once Qt handled the
+    // change, unless a newer one happens first.
+    const auto it = mWindows.find(window);
+    if (it == mWindows.end() || !size.isValid())
+    {
+        return;
+    }
+
+    // Successive DPI changes before the check (window across the edge of the screens): the size
+    // to keep is still the one from before the first of them
+    if (!it->dpiChangeSize)
+    {
+        it->dpiChangeSize = size;
+    }
+    it->dpiChangeAnchor = anchor;
+    const auto serial = ++it->dpiChangeSerial;
+    QTimer::singleShot(
+        0,
+        this,
+        [this, window = QPointer<QWindow>(window), serial]()
+        {
+            const auto it = mWindows.find(window.data());
+            if (!window || it == mWindows.end() || it->dpiChangeSerial != serial)
+            {
+                return;
+            }
+            const auto size = *std::exchange(it->dpiChangeSize, std::nullopt);
+            const auto anchor = std::exchange(it->dpiChangeAnchor, std::nullopt).value_or(0.);
+            if (!window->handle() || !window->screen() || isSizedByPlatform(window) ||
+                window->size() == size)
+            {
+                return;
+            }
+
+            const auto newSize =
+                fitToScreen(window, QRect(window->position(), size), window->screen()).size();
+            // Around the anchor (the cursor, at the end of a move by the user)
+            const auto position =
+                window->position() +
+                QPoint(static_cast<int>(std::lround((window->width() - newSize.width()) * anchor)),
+                       0);
+            qInfo() << "Window" << window->title() << "- resized to" << window->size()
+                    << "by a DPI change, restoring" << newSize;
+            resizeWindow(window, QRect(position, newSize));
+        });
+}
+#endif
 
 void ScaleFactorManager::resizeWindow(QWindow* window, const QRect& geometry)
 {

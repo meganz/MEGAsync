@@ -87,6 +87,14 @@ public:
         manager.mManagedScreens.insert(screen->name());
         QHighDpiScaling::setScreenFactor(screen, factor);
     }
+
+    // The way the manager sets a factor (on the screen object and its name, windows rescaled)
+    static void setScreenFactor(ScaleFactorManager& manager, QScreen* screen, double factor)
+    {
+        const bool managed = manager.mManagedScreens.contains(screen->name());
+        manager.mManagedScreens.insert(screen->name());
+        manager.setScreenFactor(screen, factor, managed);
+    }
 };
 
 namespace
@@ -704,6 +712,107 @@ TEST_CASE("ScaleFactorManager Windows equal-DPI monitor moves", "[offscreen]")
     CHECK(window.position() == secondPosition);
     CHECK(window.size() == size);
     CHECK(window.handle()->geometry().size() == QSize(890, 623));
+}
+#endif
+
+#ifdef Q_OS_WIN
+TEST_CASE("ScaleFactorManager Windows moves across up to six screens", "[offscreen]")
+{
+    if (QGuiApplication::platformName() != QLatin1String("offscreen"))
+    {
+        SKIP("Synthetic monitor transitions require QT_QPA_PLATFORM=offscreen");
+    }
+
+    // Side by side, with the same native DPI (no WM_DPICHANGED: moves between them are handled
+    // through the screen change) and different factors, including below 1. Names repeat, as for
+    // identical monitors.
+    struct ScreenSpec
+    {
+        const char* name;
+        QSize size;
+        double factor;
+    };
+
+    const ScreenSpec specs[] = {{"ScaleFactorTestA", QSize(1366, 768), 0.89},
+                                {"ScaleFactorTestB", QSize(1920, 1080), 1.},
+                                {"ScaleFactorTestA", QSize(2560, 1440), 1.25},
+                                {"ScaleFactorTestC", QSize(1280, 720), 0.83},
+                                {"ScaleFactorTestA", QSize(3840, 2160), 1.5},
+                                {"ScaleFactorTestB", QSize(1600, 900), 0.67}};
+
+    for (int count = 2; count <= 6; ++count)
+    {
+        DYNAMIC_SECTION(count << " screens")
+        {
+            std::vector<std::unique_ptr<ScaleFactorTestScreenOwner>> owners;
+            QList<QPlatformScreen*> siblings;
+            int x = 0;
+            for (int i = 0; i < count; ++i)
+            {
+                owners.push_back(std::make_unique<ScaleFactorTestScreenOwner>(
+                    new ScaleFactorTestScreen(QString::fromLatin1(specs[i].name),
+                                              QRect(QPoint(x, 0), specs[i].size))));
+                siblings.append(owners.back()->get());
+                x += specs[i].size.width();
+            }
+            for (auto& owner: owners)
+            {
+                (*owner)->siblings = siblings;
+            }
+
+            ScaleFactorManager manager;
+            for (int i = 0; i < count; ++i)
+            {
+                ScaleFactorManagerTestAccess::setScreenFactor(manager,
+                                                              (*owners[i])->screen(),
+                                                              specs[i].factor);
+            }
+            // Each screen keeps its own factor, whatever the other screens of the same name have
+            for (int i = 0; i < count; ++i)
+            {
+                INFO("Screen " << i);
+                CHECK(QHighDpiScaling::factor((*owners[i])->screen()) ==
+                      Catch::Approx(specs[i].factor));
+            }
+
+            QWindow window;
+            const QSize size(600, 400);
+            window.setScreen((*owners[0])->screen());
+            window.setGeometry(QRect(QPoint(50, 50), size));
+            window.show();
+            QCoreApplication::processEvents();
+            REQUIRE(window.screen() == (*owners[0])->screen());
+            REQUIRE(window.size() == size);
+            ScaleFactorManagerTestAccess::watchWindowsWindow(manager, &window);
+
+            // Every ordered pair of screens: the device independent size is kept
+            const auto moveTo = [&window, &size](int index, QScreen* screen)
+            {
+                QWindowSystemInterface::handleWindowScreenChanged<
+                    QWindowSystemInterface::SynchronousDelivery>(&window, screen);
+                QCoreApplication::processEvents();
+                INFO("Moved to screen " << index);
+                CHECK(window.screen() == screen);
+                CHECK(window.size() == size);
+                CHECK(window.handle()->geometry().size() ==
+                      QHighDpi::toNative(size, QHighDpiScaling::factor(screen)));
+            };
+            for (int from = 0; from < count; ++from)
+            {
+                for (int to = 0; to < count; ++to)
+                {
+                    if (from != to)
+                    {
+                        if (window.screen() != (*owners[from])->screen())
+                        {
+                            moveTo(from, (*owners[from])->screen());
+                        }
+                        moveTo(to, (*owners[to])->screen());
+                    }
+                }
+            }
+        }
+    }
 }
 #endif
 

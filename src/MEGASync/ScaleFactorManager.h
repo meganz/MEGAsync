@@ -23,9 +23,11 @@ class QWindow;
  * @brief The ScaleFactorManager class
  *
  * Qt6 handles high-DPI scaling natively on every platform (per-monitor DPI on Windows,
- * Xft/screen DPI on X11, compositor scale on Wayland). The native scale is retained when
- * the dialogs fit. On Windows this class explicitly sets every screen's factor and tracks
- * top level window transitions so that reduced factors also work across monitors.
+ * Xft/screen DPI on X11, compositor scale on Wayland). The native scale is kept when the dialogs
+ * fit. On Linux, no factor is set in that nominal case. On Windows this class sets the factor of
+ * every screen (the native one when the dialogs fit), and handles the DPI change messages to keep
+ * the size of the windows moved between screens, which Qt does not reliably do itself.
+ * Once set, the factor of a screen stays managed by this class (Qt cannot unset it).
  *
  * Its only job is to make sure the biggest dialogs of the app fit on each screen: when the
  * native scale factor makes the screen's available height (Settings) or width (file manager
@@ -173,6 +175,12 @@ private:
         std::optional<SetSize> setSize;
         // Invalidates deferred work after a newer adjustment, resize, hide or screen change
         quint64 resizeGeneration = 0;
+        // Windows: device independent size to keep across DPI changes, until checked once Qt
+        // handled them, and the last of these changes
+        std::optional<QSize> dpiChangeSize;
+        // Horizontal position to resize it around, from 0 (left edge) to 1 (right edge)
+        std::optional<double> dpiChangeAnchor;
+        quint64 dpiChangeSerial = 0;
 
         void invalidateResize();
         std::optional<QSize> takeCompositorResizeCorrection(const QSize& size,
@@ -193,16 +201,21 @@ private:
     void adjustScreens();
     // singleFactor: the factor of all the screens, when they have a single factor
     void adjustScreen(QScreen* screen, std::optional<double> singleFactor = std::nullopt);
-    void setScreenFactor(QScreen* screen, double factor);
+    // managed: whether the factor of the screen was already set by this class
+    void setScreenFactor(QScreen* screen, double factor, bool managed);
     void watchWindow(QWindow* window);
     void onWindowScreenChanged(QWindow* window, QScreen* screen);
     void resizeWindow(QWindow* window, const QRect& geometry);
+#ifdef Q_OS_WIN
+    void keepSizeOnDpiChange(QWindow* window, const QSize& size, std::optional<double> anchor);
+#endif
     void watchCompositorResize(QWindow* window, const QSize& previousPlatformSize);
     void restoreCompositorResize(QWindow* window);
 
     // Screens (by name) whose factor has been set by this class. Qt keeps using the factor set
     // on a screen (there is no way to unset it), so they stay managed by this class for the
-    // lifetime of the application, even once their native factor is restored.
+    // lifetime of the application, even once their native factor is restored. The factor is also
+    // set on the screen object itself, for screens of the same name.
     QSet<QString> mManagedScreens;
     // Coalesces the re-evaluations requested by the platform notifications
     QTimer mAdjustScreensTimer;
