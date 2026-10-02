@@ -122,7 +122,9 @@ $MegaSrcPrefix  = "qt-everywhere-src-$MegaQtVer"
 $MegaSrcArchive = "qt-everywhere-opensource-src-$MegaQtVer.zip"
 # SHA256 of the source archive (update whenever the version above changes)
 $MegaSrcSha     = 'f56ea93356ece3bca727815233b86d9e1242d28d418074389fadce683227c87c'
-$MegaQtSrcUrl   = "$MegaQtBaseUrl/official_releases/qt/$MegaQtMajVer.$MegaQtMinVer/$MegaQtVer/single/$MegaSrcArchive"
+# Qt moves older releases from official_releases to archive; try both
+$MegaQtSrcPath  = "qt/$MegaQtMajVer.$MegaQtMinVer/$MegaQtVer/single/$MegaSrcArchive"
+$MegaQtSrcUrls  = @("$MegaQtBaseUrl/official_releases/$MegaQtSrcPath", "$MegaQtBaseUrl/archive/$MegaQtSrcPath")
 
 # SHA256 of each patch file, keyed by its upstream filename (i.e. the local
 # "<order>.<os>." prefix stripped). Captured from
@@ -308,8 +310,19 @@ Set-WorkingDir $MegaWorkDir
 # Get sources (the archive itself is immutable per version, so only fetch it
 # if not already on disk)
 if (-not (Test-Path -LiteralPath $MegaSrcArchive)) {
-    Write-Host "Downloading $MegaQtSrcUrl"
-    Invoke-WebRequest -Uri $MegaQtSrcUrl -OutFile $MegaSrcArchive
+    foreach ($url in $MegaQtSrcUrls) {
+        Write-Host "Downloading $url"
+        try {
+            Invoke-WebRequest -Uri $url -OutFile $MegaSrcArchive
+            break
+        } catch {
+            Write-Host "Download failed: $($_.Exception.Message)"
+            Remove-Item -LiteralPath $MegaSrcArchive -Force -ErrorAction SilentlyContinue
+        }
+    }
+    if (-not (Test-Path -LiteralPath $MegaSrcArchive)) {
+        throw "Could not download $MegaSrcArchive from: $($MegaQtSrcUrls -join ', ')"
+    }
 }
 
 # Verify the SHA256 of the downloaded source archive before extracting
@@ -334,7 +347,7 @@ Move-Item -LiteralPath $MegaSrcPrefix -Destination $MegaQtSrcDir
 #
 # TODO: CVE-2026-9499 (qt5compat, QTextCodec::codecForName() OOB read) has no
 # patch here. The consolidated diff Qt publishes at
-# https://download.qt.io/official_releases/qt/6.8/CVE-2026-9499-qt5compat-6.8.diff
+# https://download.qt.io/archive/qt/6.8/CVE-2026-9499-qt5compat-6.8.diff
 # is truncated (last hunk header claims 7/7 lines, only 6/6 present -> "corrupt
 # patch" from git apply), despite Qt's mailing-list "Update on ..." announcement
 # (developement@qt-project.org, 2026-07-31) describing it as fixed. The

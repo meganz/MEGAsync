@@ -40,7 +40,10 @@ MEGA_QT_VER=$MEGA_QT_MAJ_VER.$MEGA_QT_MIN_VER.$MEGA_QT_DOT_VER
 
 MEGA_SRC_PREFIX="qt-everywhere-opensource-src-${MEGA_QT_VER}"
 MEGA_SRC_ARCHIVE="${MEGA_SRC_PREFIX}.tar.xz"
-MEGA_QT_SRCURL="https://download.qt.io/official_releases/qt/${MEGA_QT_MAJ_VER}.${MEGA_QT_MIN_VER}/${MEGA_QT_VER}/single/${MEGA_SRC_ARCHIVE}"
+MEGA_QT_SRCPATH="${MEGA_QT_MAJ_VER}.${MEGA_QT_MIN_VER}/${MEGA_QT_VER}/single/${MEGA_SRC_ARCHIVE}"
+# Qt moves older releases from official_releases to archive; try both
+MEGA_QT_SRCURL="https://download.qt.io/official_releases/qt/${MEGA_QT_SRCPATH}"
+MEGA_QT_SRCURL_ARCHIVE="https://download.qt.io/archive/qt/${MEGA_QT_SRCPATH}"
 # From md5sums.txt published next to the archive
 MEGA_SRC_ARCHIVE_MD5="b943d042e97dfd69ac03002d07cc71a8"
 
@@ -56,7 +59,8 @@ mkdir -p $MEGA_QT_VER
 # Get sources (the archive itself is immutable per version, so only fetch it
 # if not already on disk)
 if [ ! -f "${MEGA_SRC_ARCHIVE}" ]; then
-    curl -fL --retry 3 -o "${MEGA_SRC_ARCHIVE}" "${MEGA_QT_SRCURL}"
+    curl -fL --retry 3 -o "${MEGA_SRC_ARCHIVE}" "${MEGA_QT_SRCURL}" \
+        || curl -fL --retry 3 -o "${MEGA_SRC_ARCHIVE}" "${MEGA_QT_SRCURL_ARCHIVE}"
 fi
 if [ "$(md5 -q ${MEGA_SRC_ARCHIVE})" != "${MEGA_SRC_ARCHIVE_MD5}" ]; then
     echo "Bad MD5 for ${MEGA_SRC_ARCHIVE}" >&2

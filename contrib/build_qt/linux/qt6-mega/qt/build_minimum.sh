@@ -63,8 +63,10 @@ ver=6.8.4
 mainver=`echo $ver | awk -F"." '{print $1"."$2}'`
 SRC_ARCHIVE="qt-everywhere-opensource-src-$ver.tar.xz"
 
-# Download Qt package
-download "https://download.qt.io/official_releases/qt/$mainver/$ver/single/$SRC_ARCHIVE" "$SRC_ARCHIVE"
+# Download Qt package (from official_releases, or from archive once Qt has
+# moved this version there)
+download "https://download.qt.io/official_releases/qt/$mainver/$ver/single/$SRC_ARCHIVE" "$SRC_ARCHIVE" \
+  || download "https://download.qt.io/archive/qt/$mainver/$ver/single/$SRC_ARCHIVE" "$SRC_ARCHIVE"
 
 # Verify checksum
 [ $download_only -eq 1 ] && exit 0
