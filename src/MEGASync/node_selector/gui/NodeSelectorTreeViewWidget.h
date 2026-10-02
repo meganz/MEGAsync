@@ -281,6 +281,7 @@ private:
 
     virtual bool isAllowedToEnterInIndex(const QModelIndex& idx);
     virtual bool isDownloadAllowed() const;
+    void updateSearchChipsTitles();
     void setRootIndex(const QModelIndex& proxy_idx);
     void setCurrentViewWidget();
     void executeCheckViewOnModelChange();

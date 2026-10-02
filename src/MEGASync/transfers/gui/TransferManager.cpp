@@ -1158,6 +1158,7 @@ bool TransferManager::event(QEvent* event)
     if (event->type() == QEvent::LanguageChange)
     {
         mUi->retranslateUi(this);
+        updateSearchChipsTitles();
         updateCurrentCategoryTitle();
         onUpdatePauseState(mUi->wTransfers->getProxyModel()->getPausedTransfers());
         setStalledIssuesBannerText();
@@ -1276,11 +1277,16 @@ void TransferManager::onRequestTaskbarPinningTimeout()
     Platform::getInstance()->pinOnTaskbar();
 }
 
-void TransferManager::createSearchChips()
+void TransferManager::updateSearchChipsTitles()
 {
     mUi->wAllResults->setTitle(tr("All"));
     mUi->wDlResults->setTitle(tr("Downloads"));
     mUi->wUlResults->setTitle(tr("Uploads"));
+}
+
+void TransferManager::createSearchChips()
+{
+    updateSearchChipsTitles();
 
     mUi->wAllResults->hideIcon();
     mUi->wDlResults->hideIcon();

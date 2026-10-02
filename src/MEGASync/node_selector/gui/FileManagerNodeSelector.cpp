@@ -251,7 +251,11 @@ void FileManagerNodeSelector::configureFooter()
     ui->footerDivider->setVisible(false);
 }
 
-void FileManagerNodeSelector::onLanguageChangeEvent() {}
+void FileManagerNodeSelector::onLanguageChangeEvent()
+{
+    // The count label is not a translatable .ui string, so retranslateUi does not refresh it.
+    refreshSearchResultCount();
+}
 
 void FileManagerNodeSelector::applyNewFolderSelection(NodeSelectorTreeViewWidget* sourceWidget,
                                                       mega::MegaNode* newNode)
