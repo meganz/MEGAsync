@@ -61,11 +61,7 @@ NodeSelectorTreeViewWidget::NodeSelectorTreeViewWidget(SelectTypeSPtr mode,
     auto iconTokensSetter = std::make_shared<TokenPropertySetter>(iconTokens);
     TabSelector::applyTokens(ui->searchButtonsWidget, iconTokensSetter);
 
-    // Set search tabs titles
-    ui->cloudDriveSearch->setProperty("title", MegaNodeNames::getCloudDriveName());
-    ui->backupsSearch->setProperty("title", MegaNodeNames::getBackupsName());
-    ui->incomingSharesSearch->setProperty("title", MegaNodeNames::getIncomingSharesName());
-    ui->rubbishSearch->setProperty("title", MegaNodeNames::getRubbishName());
+    updateSearchChipsTitles();
 
     mResizeEventsTimer.setSingleShot(true);
     mResizeEventsTimer.setInterval(10);
@@ -474,11 +470,27 @@ void NodeSelectorTreeViewWidget::setEmptyStateButtonsVisibility(
     ui->emptyPageButtonsWidget->setVisible(showUpload || showNewFolder || showAddBackup);
 }
 
+void NodeSelectorTreeViewWidget::updateSearchChipsTitles()
+{
+    // The chips have no translatable text in the .ui, so retranslateUi does not refresh them.
+    auto updateChipTitle = [](TabSelector* chip, const QString& title)
+    {
+        chip->setTitle(title);
+        chip->setAccessibleName(title);
+    };
+
+    updateChipTitle(ui->cloudDriveSearch, MegaNodeNames::getCloudDriveName());
+    updateChipTitle(ui->backupsSearch, MegaNodeNames::getBackupsName());
+    updateChipTitle(ui->incomingSharesSearch, MegaNodeNames::getIncomingSharesName());
+    updateChipTitle(ui->rubbishSearch, MegaNodeNames::getRubbishName());
+}
+
 bool NodeSelectorTreeViewWidget::event(QEvent* event)
 {
     if (event->type() == QEvent::LanguageChange)
     {
         ui->retranslateUi(this);
+        updateSearchChipsTitles();
 
         if (mCurrentViewType == ViewType::FOLDER_EMPTY)
         {

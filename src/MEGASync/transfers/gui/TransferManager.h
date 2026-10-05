@@ -116,6 +116,7 @@ private:
     void filterByTab(TransfersWidget::TM_TAB tab);
     void startRequestTaskbarPinningTimer();
     void createSearchChips();
+    void updateSearchChipsTitles();
     QString getIssuesBannerButtonText();
     QString getIssuesBannerText();
 
