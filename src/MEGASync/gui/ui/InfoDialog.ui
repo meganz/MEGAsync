@@ -215,24 +215,11 @@ font-size: 18px;
 line-height: 28px;
 font-weight: 600;
 }
-QWidget.warning
-{
-background-color: #FFFEF4C6;/*colorToken.notification-warning*/
-border-radius: 8px;
-}
-QLabel.warning
-{
-color: #FFB55407; /*colorToken.text-warning*/
-}
 /***************************************************/
 #wContaine
-#bAvatar, #bState, #bMEGAheader, #bClockDown, #bClockUp, #bBusinessQuota, #bBusinessStorage, #bAddSync, #bAddBackup, #bSettings, #bCloudDrive, #bAllSyncsDisabled, #bBackupsDisabled, #bSyncsDisabled, #lUploadToMega, #bOQIcon, #lWarningOverDiskQuotaIcon
+#bAvatar, #bState, #bMEGAheader, #bClockDown, #bClockUp, #bBusinessQuota, #bBusinessStorage, #bAddSync, #bAddBackup, #bSettings, #bCloudDrive, #bAllSyncsDisabled, #bBackupsDisabled, #bSyncsDisabled, #lUploadToMega, #bOQIcon
 {
 	border: none;
-}
-#lWarningOverDiskQuotaIcon
-{
-background-color: transparent;
 }
 #wHeaderframe
 {
@@ -1960,24 +1947,24 @@ background-color: transparent;
                                </property>
                               </widget>
                              </item>
-                             <item>
-                              <spacer name="verticalSpacer_8">
-                               <property name="orientation">
-                                <enum>Qt::Vertical</enum>
-                               </property>
-                               <property name="sizeType">
-                                <enum>QSizePolicy::Fixed</enum>
-                               </property>
-                               <property name="sizeHint" stdset="0">
-                                <size>
-                                 <width>20</width>
-                                 <height>32</height>
-                                </size>
-                               </property>
-                              </spacer>
-                             </item>
                             </layout>
                            </widget>
+                          </item>
+                          <item>
+                           <spacer name="verticalSpacer_8">
+                            <property name="orientation">
+                             <enum>Qt::Vertical</enum>
+                            </property>
+                            <property name="sizeType">
+                             <enum>QSizePolicy::Preferred</enum>
+                            </property>
+                            <property name="sizeHint" stdset="0">
+                             <size>
+                              <width>20</width>
+                              <height>32</height>
+                             </size>
+                            </property>
+                           </spacer>
                           </item>
                           <item>
                            <widget class="QWidget" name="wWarningOverDiskQuota" native="true">
@@ -2004,92 +1991,7 @@ background-color: transparent;
                               <number>0</number>
                              </property>
                              <item>
-                              <widget class="QWidget" name="wWarningMessage" native="true">
-                               <property name="sizePolicy">
-                                <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-                                 <horstretch>0</horstretch>
-                                 <verstretch>0</verstretch>
-                                </sizepolicy>
-                               </property>
-                               <property name="class" stdset="0">
-                                <string notr="true">warning</string>
-                               </property>
-                               <property name="type" stdset="0">
-                                <string notr="true">primary</string>
-                               </property>
-                               <property name="dimension" stdset="0">
-                                <string notr="true">medium</string>
-                               </property>
-                               <layout class="QHBoxLayout" name="horizontalLayout_20">
-                                <property name="spacing">
-                                 <number>8</number>
-                                </property>
-                                <property name="leftMargin">
-                                 <number>12</number>
-                                </property>
-                                <property name="topMargin">
-                                 <number>12</number>
-                                </property>
-                                <property name="rightMargin">
-                                 <number>12</number>
-                                </property>
-                                <property name="bottomMargin">
-                                 <number>12</number>
-                                </property>
-                                <item>
-                                 <widget class="QPushButton" name="lWarningOverDiskQuotaIcon">
-                                  <property name="minimumSize">
-                                   <size>
-                                    <width>36</width>
-                                    <height>36</height>
-                                   </size>
-                                  </property>
-                                  <property name="maximumSize">
-                                   <size>
-                                    <width>36</width>
-                                    <height>36</height>
-                                   </size>
-                                  </property>
-                                  <property name="text">
-                                   <string/>
-                                  </property>
-                                  <property name="icon">
-                                   <iconset>
-                                    <normalon>:/alert-triangle.svg</normalon>
-                                   </iconset>
-                                  </property>
-                                  <property name="iconSize">
-                                   <size>
-                                    <width>16</width>
-                                    <height>16</height>
-                                   </size>
-                                  </property>
-                                  <property name="flat">
-                                   <bool>false</bool>
-                                  </property>
-                                 </widget>
-                                </item>
-                                <item>
-                                 <widget class="QLabel" name="lWarningOverDiskQuota">
-                                  <property name="sizePolicy">
-                                   <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-                                    <horstretch>0</horstretch>
-                                    <verstretch>0</verstretch>
-                                   </sizepolicy>
-                                  </property>
-                                  <property name="text">
-                                   <string/>
-                                  </property>
-                                  <property name="wordWrap">
-                                   <bool>true</bool>
-                                  </property>
-                                  <property name="class" stdset="0">
-                                   <string notr="true">warning</string>
-                                  </property>
-                                 </widget>
-                                </item>
-                               </layout>
-                              </widget>
+                              <widget class="BannerWidget" name="bOverDiskQuotaWarning" native="true"/>
                              </item>
                             </layout>
                            </widget>
@@ -2100,7 +2002,7 @@ background-color: transparent;
                              <enum>Qt::Vertical</enum>
                             </property>
                             <property name="sizeType">
-                             <enum>QSizePolicy::Fixed</enum>
+                             <enum>QSizePolicy::Preferred</enum>
                             </property>
                             <property name="sizeHint" stdset="0">
                              <size>

@@ -78,10 +78,13 @@ ColumnLayout {
         color: ColorTheme.textPrimary
     }
 
-    RowLayout {
+    // A Flow (instead of a RowLayout) so the buttons wrap onto a new line when their
+    // texts are too long to fit in a single row (e.g. in longer languages).
+    Flow {
         id: buttonList
 
         spacing: root.buttonActionSpacing
+        Layout.fillWidth: true
         Layout.bottomMargin: root.errorLabelMargin - buttonFocusBorder
         Layout.rightMargin: root.errorLabelMargin
         Layout.leftMargin: Layout.bottomMargin
