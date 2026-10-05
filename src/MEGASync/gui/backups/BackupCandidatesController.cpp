@@ -684,6 +684,14 @@ void BackupCandidatesController::change(const QString& oldFolder, const QString&
                 BackupCandidates::NAME_ROLE);
         setData(candidate, newFolder, BackupCandidates::FOLDER_ROLE);
 
+        // The size was calculated for the old folder. Use a new requester instead of re-pathing
+        // the old one, which would keep its in-flight request and its update throttle.
+        mBackupCandidatesSizeRequester->removeFolder(oldFolder);
+        mBackupCandidatesSizeRequester->addFolder(newFolder);
+        candidate->mFolderSize = FileFolderAttributes::NOT_READY;
+        updateModel({BackupCandidates::SIZE_ROLE, BackupCandidates::SIZE_READY_ROLE}, candidate);
+        mBackupCandidatesSizeRequester->calculateFolderSize(newFolder);
+
         if (candidate->mError == BackupCandidates::BackupErrorCode::SDK_CREATION)
         {
             setData(candidate,
