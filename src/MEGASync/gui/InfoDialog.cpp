@@ -321,6 +321,8 @@ InfoDialog::InfoDialog(MegaApplication* app, QWidget* parent, InfoDialog* olddia
             &BannerWidget::linkActivated,
             this,
             &InfoDialog::showStalledIssuesDialog);
+
+    ui->bOverDiskQuotaWarning->setType(BannerWidget::Type::BANNER_WARNING);
 }
 
 InfoDialog::~InfoDialog()
@@ -921,7 +923,7 @@ void InfoDialog::updateDialogState()
                                              "your data is subject to deletion.",
                                              "",
                                              static_cast<int>(remainDaysOut));
-                ui->lWarningOverDiskQuota->setText(descriptionDays);
+                ui->bOverDiskQuotaWarning->setTitle(descriptionDays);
             }
             else if (remainDaysOut == 0 && remainHoursOut > 0)
             {
@@ -929,11 +931,11 @@ void InfoDialog::updateDialogState()
                                               "that, your data is subject to deletion.",
                                               "",
                                               static_cast<int>(remainHoursOut));
-                ui->lWarningOverDiskQuota->setText(descriptionHours);
+                ui->bOverDiskQuotaWarning->setTitle(descriptionHours);
             }
             else
             {
-                ui->lWarningOverDiskQuota->setText(
+                ui->bOverDiskQuotaWarning->setTitle(
                     tr("You must act immediately to save your data"));
             }
 
