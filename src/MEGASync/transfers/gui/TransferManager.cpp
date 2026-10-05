@@ -1159,6 +1159,8 @@ bool TransferManager::event(QEvent* event)
     {
         mUi->retranslateUi(this);
         updateSearchChipsTitles();
+        // retranslateUi clears lNbResults, so restore the search results text.
+        refreshSearchStats();
         updateCurrentCategoryTitle();
         onUpdatePauseState(mUi->wTransfers->getProxyModel()->getPausedTransfers());
         setStalledIssuesBannerText();
