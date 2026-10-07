@@ -55,6 +55,11 @@ DownloadNodeSelector::DownloadNodeSelector(QWidget* parent):
     setWindowTitle(tr("Download"));
 }
 
+void DownloadNodeSelector::configureTypeSpecificColumns(NodeSelectorTreeViewWidget* widget)
+{
+    setDateColumnsVisibility(widget);
+}
+
 void DownloadNodeSelector::onOkButtonClicked()
 {
     QList<mega::MegaHandle> nodes = getMultiSelectionNodeHandle();
