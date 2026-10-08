@@ -58,6 +58,10 @@ elseif (APPLE)
     set_target_properties(MEGAsync PROPERTIES
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info_MEGA.plist
+        # Apple requires three components for the user-visible version; the full
+        # four-component product version (including the RC) goes in CFBundleVersion.
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         RESOURCE "${RESOURCE_FILES}"
     )
 endif()

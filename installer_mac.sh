@@ -174,9 +174,6 @@ if [ ${build_cmake} -eq 1 ]; then
     cd ${MSYNC_PREFIX}MEGAsync.app
     find . -type l -exec bash -c 'echo $(readlink "$0") ; echo "$0";' {} \; >> ./Contents/Resources/mega.links
     popd
- 
-    MEGASYNC_VERSION=`grep -o -E '#define VER_PRODUCTVERSION_STR\s+(.*)' ../src/MEGASync/control/Version.h | grep -oE '\d+\.\d+\.\d+'`
-    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $MEGASYNC_VERSION" "${MSYNC_PREFIX}$APP_NAME.app/Contents/Info.plist"
 
     for i in `otool -L ${MSYNC_PREFIX}MEGAsync.app/Contents/MacOS/mega-desktop-app-gfxworker | sed '1,2d' | awk '/libav|libsw/ {print $1}'`; do
         install_name_tool -change $i @executable_path/../Frameworks/`basename $i` ${MSYNC_PREFIX}MEGAsync.app/Contents/MacOS/mega-desktop-app-gfxworker; 
