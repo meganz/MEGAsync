@@ -462,6 +462,14 @@ QString DownloadType::okButtonText() const
     return QCoreApplication::translate("NodeSelectorTreeViewWidget", "Download");
 }
 
+QSet<int> DownloadType::nonInteractiveColumns() const
+{
+    auto columns(FilePickerType::nonInteractiveColumns());
+    columns.remove(NodeSelectorModel::Column::ADDED_DATE);
+    columns.remove(NodeSelectorModel::Column::LAST_MODIFIED_DATE);
+    return columns;
+}
+
 ///////////////////////DOWNLOAD TYPE//////////////////////////////
 
 ///////////////////////MOVE BACKUP TYPE//////////////////////////////

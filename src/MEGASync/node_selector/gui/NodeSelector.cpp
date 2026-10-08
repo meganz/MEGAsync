@@ -1331,6 +1331,29 @@ void NodeSelector::setIncomingShareColumnsVisibility(NodeSelectorTreeViewWidget*
     widget->setColumnHidden(NodeSelectorModel::Column::ACCESS, !visible);
 }
 
+void NodeSelector::setDateColumnsVisibility(NodeSelectorTreeViewWidget* widget)
+{
+    if (!widget)
+    {
+        return;
+    }
+
+    // Hide the date columns on the Incoming Shares top-level list (the share roots), where
+    // USER/ACCESS are shown instead. They remain visible everywhere else.
+    const bool incomingSharesTopRoot =
+        widget->getTabType() == NodeSelectorTreeViewWidget::TabItem::SHARES &&
+        !widget->getCurrentRootIndex().isValid();
+
+    // The search view mirrors the Incoming Shares tab columns while its chip is active.
+    const bool searchingIncomingShares =
+        widget == mSearchWidget && mActiveSearchTabType == TabType::INCOMING_SHARE;
+
+    widget->setColumnHidden(NodeSelectorModel::Column::ADDED_DATE,
+                            incomingSharesTopRoot || searchingIncomingShares);
+    widget->setColumnHidden(NodeSelectorModel::Column::LAST_MODIFIED_DATE,
+                            incomingSharesTopRoot || searchingIncomingShares);
+}
+
 void NodeSelector::configureSearchWidget(TabType type)
 {
     if (!mSearchWidget)
