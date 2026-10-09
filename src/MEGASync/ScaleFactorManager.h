@@ -3,6 +3,7 @@
 
 #include <QDeadlineTimer>
 #include <QHash>
+#include <QList>
 #include <QMargins>
 #include <QObject>
 #include <QPointer>
@@ -16,6 +17,7 @@
 #include <optional>
 
 class QAbstractNativeEventFilter;
+class QWindowSystemEventHandler;
 class QScreen;
 class QWindow;
 
@@ -154,6 +156,8 @@ private:
     // Later repeated KWin configures are accepted: sizes alone cannot distinguish them from
     // intentional resizes. Verify output changes followed by window moves on real KWin.
     static constexpr int COMPOSITOR_RESIZE_TIMEOUT_MS = 1000;
+    // Platform sizes recorded for each window (see WatchedWindow::platformSizes)
+    static constexpr int MAX_RECORDED_PLATFORM_SIZES = 8;
 
     // One expected stale platform size following a manager-initiated Wayland resize.
     struct SetSize
@@ -165,6 +169,12 @@ private:
         // Consumed (made invalid) when a correction is queued
         QSize previousPlatformSize;
         QDeadlineTimer deadline;
+        // Fixed size window: the user cannot resize it, so the previous platform size is stale
+        // until it changes screen again (e.g. KWin configures it with it when it is activated).
+        // Neither expires nor is consumed, and follows the resizes of the application.
+        bool fixedSize = false;
+        // Fixed size: a correction is queued, the resizes until then are ignored
+        bool correctionPending = false;
     };
 
     // Top level window tracked on Windows or Wayland
@@ -172,6 +182,9 @@ private:
     {
         // Its screen, to know the screen it leaves
         QPointer<QScreen> screen;
+        // Wayland: its device independent size on that screen, from its last resize there. Qt may
+        // recompute it with the factor of the new screen before notifying the screen change.
+        QSize size;
         std::optional<SetSize> setSize;
         // Invalidates deferred work after a newer adjustment, resize, hide or screen change
         quint64 resizeGeneration = 0;
@@ -182,9 +195,25 @@ private:
         std::optional<double> dpiChangeAnchor;
         quint64 dpiChangeSerial = 0;
 
+        // Wayland: platform sizes it had on its screens with their factor, the last one first.
+        // The compositor may configure it with any of them later (KWin: the last size it
+        // configured itself, e.g. when it was shown, when it activates it).
+        struct PlatformSize
+        {
+            QSize size;
+            double factor;
+        };
+
+        QList<PlatformSize> platformSizes;
+
         void invalidateResize();
+        // staleSize: platformSize is one it had on a screen of another factor
         std::optional<QSize> takeCompositorResizeCorrection(const QSize& size,
-                                                            const QSize& platformSize);
+                                                            const QSize& platformSize,
+                                                            bool staleSize = false);
+        void recordPlatformSize(const QSize& platformSize, double factor);
+        // Returns whether it had platformSize on a screen of another factor than factor
+        bool hadOnOtherFactor(const QSize& platformSize, double factor) const;
     };
 
     static bool needsScreenChangeCompensation(bool nativeDpiChanged,
@@ -204,12 +233,21 @@ private:
     // managed: whether the factor of the screen was already set by this class
     void setScreenFactor(QScreen* screen, double factor, bool managed);
     void watchWindow(QWindow* window);
+    // Returns whether the device independent size of the window is kept when it changes screen
+    bool keepsSizeOnScreenChange(const QWindow* window) const;
     void onWindowScreenChanged(QWindow* window, QScreen* screen);
     void resizeWindow(QWindow* window, const QRect& geometry);
 #ifdef Q_OS_WIN
     void keepSizeOnDpiChange(QWindow* window, const QSize& size, std::optional<double> anchor);
 #endif
-    void watchCompositorResize(QWindow* window, const QSize& previousPlatformSize);
+    // size: the device independent size just set (not reported by the window yet)
+    void watchCompositorResize(QWindow* window,
+                               const QSize& size,
+                               const QSize& previousPlatformSize);
+    // Wayland: sets back the platform size of a fixed size window that the compositor resized to a
+    // stale size (see WatchedWindow::platformSizes), before Qt applies it. Returns whether the
+    // geometry change must be dropped.
+    bool dropStaleCompositorResize(QWindow* window);
     void restoreCompositorResize(QWindow* window);
 
     // Screens (by name) whose factor has been set by this class. Qt keeps using the factor set
@@ -220,6 +258,7 @@ private:
     // Coalesces the re-evaluations requested by the platform notifications
     QTimer mAdjustScreensTimer;
     std::unique_ptr<QAbstractNativeEventFilter> mNativeEventFilter;
+    std::unique_ptr<QWindowSystemEventHandler> mGeometryChangeFilter;
     bool mIsWayland = false;
     bool mAdjusting = false;
     QHash<QWindow*, WatchedWindow> mWindows;

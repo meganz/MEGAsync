@@ -31,13 +31,15 @@ public:
                              const QSize& size,
                              const QSize& platformSize,
                              const QSize& previousPlatformSize,
-                             qint64 timeout = 1000)
+                             qint64 timeout = 1000,
+                             bool fixedSize = false)
     {
         state.invalidateResize();
         state.setSize = ScaleFactorManager::SetSize{size,
                                                     platformSize,
                                                     previousPlatformSize,
-                                                    QDeadlineTimer(timeout)};
+                                                    QDeadlineTimer(timeout),
+                                                    fixedSize};
     }
 
     static bool compensates(bool nativeDpiChanged,
@@ -62,7 +64,12 @@ public:
                              QWindow* window,
                              const QSize& previousPlatformSize)
     {
-        manager.watchCompositorResize(window, previousPlatformSize);
+        manager.watchCompositorResize(window, window->size(), previousPlatformSize);
+    }
+
+    static int maxRecordedPlatformSizes()
+    {
+        return ScaleFactorManager::MAX_RECORDED_PLATFORM_SIZES;
     }
 
     static bool hasPendingResize(const ScaleFactorManager& manager, QWindow* window)
@@ -590,6 +597,68 @@ TEST_CASE("ScaleFactorManager compositor correction state")
         CHECK_FALSE(state.setSize);
         CHECK(state.resizeGeneration != generation);
     }
+}
+
+TEST_CASE("ScaleFactorManager compositor correction state of a fixed size window")
+{
+    ScaleFactorManagerTestAccess::WindowState state;
+    const QSize target(640, 384);
+    const QSize platformTarget(326, 196);
+    const QSize stale(640, 384);
+    ScaleFactorManagerTestAccess::expectResize(state, target, platformTarget, stale, 0, true);
+    const auto generation = state.resizeGeneration;
+
+    SECTION("Stale configures are corrected each time, without expiring")
+    {
+        CHECK(state.takeCompositorResizeCorrection(QSize(1255, 753), stale) == target);
+        // Resized again from the stale size before the correction (e.g. QML bindings)
+        CHECK_FALSE(state.takeCompositorResizeCorrection(QSize(1255, 402), QSize(640, 205)));
+        state.setSize->correctionPending = false;
+        CHECK_FALSE(state.takeCompositorResizeCorrection(target, platformTarget));
+        CHECK(state.takeCompositorResizeCorrection(QSize(1255, 753), stale) == target);
+        CHECK(state.setSize.has_value());
+        CHECK(state.resizeGeneration == generation);
+    }
+    SECTION("Resizes by the application become the size to keep")
+    {
+        const QSize resized(640, 420);
+        CHECK_FALSE(state.takeCompositorResizeCorrection(resized, QSize(326, 214)));
+        CHECK(state.takeCompositorResizeCorrection(QSize(1255, 753), stale) == resized);
+    }
+    SECTION("Sizes it had on a screen of another factor are stale")
+    {
+        const QSize shown(640, 401);
+        state.recordPlatformSize(shown, 1.);
+        state.recordPlatformSize(platformTarget, 0.51);
+        CHECK(state.hadOnOtherFactor(shown, 0.51));
+        CHECK_FALSE(state.hadOnOtherFactor(shown, 1.));
+        CHECK_FALSE(state.hadOnOtherFactor(platformTarget, 0.51));
+        CHECK(state.takeCompositorResizeCorrection(QSize(1255, 786), shown, true) == target);
+    }
+    SECTION("The expected size is never corrected, even when it was stale on another screen")
+    {
+        CHECK_FALSE(state.takeCompositorResizeCorrection(QSize(639, 402), platformTarget, true));
+        CHECK_FALSE(state.setSize->correctionPending);
+    }
+    SECTION("Hide or screen-change invalidation cancels it")
+    {
+        state.invalidateResize();
+        CHECK_FALSE(state.setSize);
+    }
+}
+
+TEST_CASE("ScaleFactorManager recorded platform sizes")
+{
+    ScaleFactorManagerTestAccess::WindowState state;
+    for (int i = 0; i < 20; ++i)
+    {
+        state.recordPlatformSize(QSize(100 + i, 100), 1.);
+    }
+    state.recordPlatformSize(QSize(119, 100), 1.);
+    CHECK(state.platformSizes.size() == ScaleFactorManagerTestAccess::maxRecordedPlatformSizes());
+    CHECK(state.platformSizes.first().size == QSize(119, 100));
+    CHECK(state.hadOnOtherFactor(QSize(119, 100), 0.5));
+    CHECK_FALSE(state.hadOnOtherFactor(QSize(100, 100), 0.5));
 }
 
 #ifdef Q_OS_WIN
