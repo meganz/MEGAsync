@@ -1328,15 +1328,6 @@ bool InfoDialog::eventFilter(QObject *obj, QEvent *e)
 #ifdef __APPLE__
     if (obj == this)
     {
-        if (QOperatingSystemVersion::current() <=
-            QOperatingSystemVersion::OSXMavericks) // manage spontaneus mouse press events
-        {
-            if (e->type() == QEvent::MouseButtonPress && e->spontaneous())
-            {
-                return true;
-            }
-        }
-
         if (e->type() == QEvent::WindowDeactivate)
         {
             hide();

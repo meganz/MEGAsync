@@ -38,20 +38,10 @@
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler
 {
 
-    // Show notificatoin even when foreground.
-    // On macOS 12+ prefer Banner/List; fall back to Alert on older systems.
-    UNNotificationPresentationOptions opts = 0;
-    if (@available(macOS 12.0, *)) {
-        opts = UNNotificationPresentationOptionBanner |
-               UNNotificationPresentationOptionList   |
-               UNNotificationPresentationOptionSound;
-    } else {
-        // Older macOS that still uses "Alert"
-        opts = UNNotificationPresentationOptionAlert |
-               UNNotificationPresentationOptionSound;
-    }
-
-    completionHandler(opts);
+    // Show the notification even when the app is in the foreground.
+    completionHandler(UNNotificationPresentationOptionBanner |
+                      UNNotificationPresentationOptionList   |
+                      UNNotificationPresentationOptionSound);
 }
 
 
