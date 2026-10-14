@@ -94,8 +94,9 @@ public:
 
     void setDefaultIgnorePath(const QString& defaultPath);
 
-    // Overrides how restoreDefaults() reapplies the Hidden attribute; defaults to
-    // Platform::getInstance()->setHidden(). Exists so tests can force that step to fail
+    // Overrides how restoreDefaults(), and applyChanges() when it creates the file, apply the
+    // Hidden attribute; defaults to Platform::getInstance()->setHidden(). Exists so tests can
+    // force that step to fail
     // deterministically, the same way setDefaultIgnorePath()/setOutputIgnorePath() exist
     // so tests can point at a temp-dir fixture instead of a real profile directory.
     // Passing an empty function (including nullptr) resets it back to that default.

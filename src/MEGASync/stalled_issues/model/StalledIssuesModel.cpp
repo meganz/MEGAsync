@@ -1497,7 +1497,10 @@ void StalledIssuesModel::ignoreItems(const QModelIndexList& list)
                         auto& manager = (*managersBySync)[syncId];
                         if (!manager)
                         {
-                            manager = std::make_shared<MegaIgnoreManager>(folderPath, false);
+                            // A missing .megaignore starts from the default rules: the SDK
+                            // only writes them when the sync has no .megaignore, so a file
+                            // holding just this rule would keep them out for good.
+                            manager = std::make_shared<MegaIgnoreManager>(folderPath, true);
                         }
 
                         auto& addedPaths = (*addedPathsBySync)[syncId];
@@ -1660,7 +1663,8 @@ void StalledIssuesModel::ignoreSymLinks()
             auto folderPath(QDir::toNativeSeparators(QString::fromUtf8(syncs->get(i)->getLocalFolder())));
             if(MegaIgnoreManager::isValid(folderPath))
             {
-                MegaIgnoreManager manager(folderPath, false);
+                // Starts a missing .megaignore from the default rules, as in ignoreItems()
+                MegaIgnoreManager manager(folderPath, true);
                 manager.addIgnoreSymLinksRule();
                 manager.applyChanges();
             }
