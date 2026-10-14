@@ -9,6 +9,10 @@
 #include <QTemporaryDir>
 #include <QTextStream>
 
+#ifndef Q_OS_WINDOWS
+#include <unistd.h>
+#endif
+
 namespace
 {
 constexpr char DEFAULT_RULES[] = "-:*.tmp\n-:*.log\n";
@@ -34,6 +38,29 @@ protected:
     QString outputFilePath() const
     {
         return mSyncDir.filePath(QString::fromUtf8(MegaIgnoreManager::MEGA_IGNORE_FILE_NAME));
+    }
+
+    QString syncDirPath() const
+    {
+        return mSyncDir.path();
+    }
+
+    bool syncDirIsEmpty() const
+    {
+        return QDir(mSyncDir.path())
+            .entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot)
+            .isEmpty();
+    }
+
+    // Permission bits do not stop root, so the read-only cases cannot be checked when the
+    // tests run as root (e.g. in a container)
+    static bool permissionsAreEnforced()
+    {
+#ifdef Q_OS_WINDOWS
+        return true;
+#else
+        return geteuid() != 0;
+#endif
     }
 
     void writeFile(const QString& filePath, const QString& contents) const
@@ -223,5 +250,141 @@ TEST_CASE_METHOD(MegaIgnoreManagerTests,
 
     CHECK(result == MegaIgnoreManager::RestoreDefaultsResult::Failed);
     CHECK(rulesAfterRestore == originalRules);
+}
+#endif
+
+// isValid() is what Stalled Issues asks before writing an ignore rule. A sync folder can be
+// left without .megaignore (the SDK only writes one when the sync is enabled, so deleting it
+// while the sync runs leaves none until then), and it must be accepted as long as the folder
+// itself can take a new file
+TEST_CASE_METHOD(MegaIgnoreManagerTests, "isValid() accepts a sync folder without .megaignore")
+{
+    REQUIRE_FALSE(QFileInfo::exists(outputFilePath()));
+    REQUIRE(syncDirIsEmpty());
+
+    REQUIRE(MegaIgnoreManager::isValid(syncDirPath()));
+
+    // Validation must remove its probe and must not create .megaignore.
+    CHECK(syncDirIsEmpty());
+    CHECK_FALSE(QFileInfo::exists(outputFilePath()));
+}
+
+TEST_CASE_METHOD(MegaIgnoreManagerTests, "isValid() rejects a read-only .megaignore")
+{
+    if (!permissionsAreEnforced())
+    {
+        SKIP("Root bypasses filesystem permissions; read-only behavior cannot be checked.");
+    }
+
+    writeFile(outputFilePath(), QString::fromUtf8("-:my_own_rule\n"));
+    QFile outputFile(outputFilePath());
+    REQUIRE(outputFile.setPermissions(QFileDevice::ReadOwner));
+
+    const bool valid(MegaIgnoreManager::isValid(syncDirPath()));
+    outputFile.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+
+    CHECK_FALSE(valid);
+}
+
+#ifndef Q_OS_WINDOWS
+// A folder's write bit is what blocks new files on POSIX; on Windows the same situation
+// needs an ACL, which the test would have to set up with icacls
+TEST_CASE_METHOD(MegaIgnoreManagerTests, "isValid() rejects a read-only sync folder")
+{
+    if (!permissionsAreEnforced())
+    {
+        SKIP("Root bypasses filesystem permissions; read-only behavior cannot be checked.");
+    }
+
+    REQUIRE_FALSE(QFileInfo::exists(outputFilePath()));
+    REQUIRE(QFile::setPermissions(syncDirPath(), QFile::ReadOwner | QFile::ExeOwner));
+
+    const bool valid(MegaIgnoreManager::isValid(syncDirPath()));
+    // Restored before checking so QTemporaryDir can still clean the folder up
+    REQUIRE(QFile::setPermissions(syncDirPath(),
+                                  QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+
+    CHECK_FALSE(valid);
+}
+#endif
+
+// The symlink rule is used to make a change because it does not depend on the case
+// sensitivity that only setInputDirPath() works out
+TEST_CASE_METHOD(MegaIgnoreManagerTests, "applyChanges() hides a .megaignore it creates")
+{
+    REQUIRE_FALSE(QFileInfo::exists(outputFilePath()));
+
+    auto manager(makeManager());
+    QStringList hiddenPaths;
+    manager.setHiddenApplier(
+        [&hiddenPaths](const QString& path)
+        {
+            hiddenPaths.append(path);
+            return true;
+        });
+    manager.addIgnoreSymLinksRule();
+
+    CHECK(manager.applyChanges() == MegaIgnoreManager::ApplyChangesError::OK);
+    REQUIRE(QFileInfo::exists(outputFilePath()));
+    CHECK(hiddenPaths == QStringList{outputFilePath()});
+}
+
+TEST_CASE_METHOD(MegaIgnoreManagerTests,
+                 "applyChanges() leaves the attributes of an existing .megaignore alone")
+{
+    writeFile(outputFilePath(), QString::fromUtf8("-:my_own_rule\n"));
+
+    auto manager(makeManager());
+    QStringList hiddenPaths;
+    manager.setHiddenApplier(
+        [&hiddenPaths](const QString& path)
+        {
+            hiddenPaths.append(path);
+            return true;
+        });
+    manager.addIgnoreSymLinksRule();
+
+    CHECK(manager.applyChanges() == MegaIgnoreManager::ApplyChangesError::OK);
+    CHECK(hiddenPaths.isEmpty());
+}
+
+TEST_CASE_METHOD(MegaIgnoreManagerTests,
+                 "applyChanges() still reports success when hiding the new file fails")
+{
+    auto manager(makeManager());
+    manager.setHiddenApplier(
+        [](const QString&)
+        {
+            return false;
+        });
+    manager.addIgnoreSymLinksRule();
+
+    // The rules are what the caller asked for, and they are on disk
+    CHECK(manager.applyChanges() == MegaIgnoreManager::ApplyChangesError::OK);
+    REQUIRE(QFileInfo::exists(outputFilePath()));
+    CHECK_FALSE(readFile(outputFilePath()).isEmpty());
+}
+
+#ifdef Q_OS_WINDOWS
+TEST_CASE_METHOD(MegaIgnoreManagerTests, "applyChanges() creates the file hidden")
+{
+    auto manager(makeManager());
+    manager.addIgnoreSymLinksRule();
+
+    REQUIRE(manager.applyChanges() == MegaIgnoreManager::ApplyChangesError::OK);
+    CHECK(QFileInfo(outputFilePath()).isHidden());
+}
+
+TEST_CASE_METHOD(MegaIgnoreManagerTests, "applyChanges() keeps an already hidden file hidden")
+{
+    writeFile(outputFilePath(), QString::fromUtf8("-:my_own_rule\n"));
+    REQUIRE(Platform::getInstance()->setHidden(outputFilePath()));
+
+    auto manager(makeManager());
+    manager.addIgnoreSymLinksRule();
+
+    // Rewritten in place, so no applier call is needed to keep the attribute
+    REQUIRE(manager.applyChanges() == MegaIgnoreManager::ApplyChangesError::OK);
+    CHECK(QFileInfo(outputFilePath()).isHidden());
 }
 #endif

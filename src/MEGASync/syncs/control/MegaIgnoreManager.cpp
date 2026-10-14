@@ -12,7 +12,6 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QSaveFile>
-#include <QTemporaryFile>
 #include <QTextStream>
 
 #include <utility>
@@ -36,14 +35,9 @@ bool MegaIgnoreManager::isValid(const QString& syncLocalFolder)
         }
         return canBeReadWrite;
     }
-    else
-    {
-        QDir megaIgnorePath(ignorePath);
-        QTemporaryFile test(megaIgnorePath.absolutePath() + QDir::separator());
-        return test.open();
-    }
 
-    return true;
+    // No .megaignore yet: the sync folder itself has to accept the new file.
+    return Utilities::isLocalFolderWritable(syncLocalFolder);
 }
 
 void MegaIgnoreManager::parseIgnoresFile()
@@ -369,6 +363,9 @@ MegaIgnoreManager::ApplyChangesError MegaIgnoreManager::applyChanges(bool update
     }
     if (result == ApplyChangesError::OK)
     {
+        // Rewriting an existing file keeps its attributes, but one created here has to be
+        // hidden like the ones the SDK writes.
+        const bool createsFile(!QFile::exists(mOutputMegaIgnoreFile));
         QFile ignore(mOutputMegaIgnoreFile);
 
         if (ignore.open(QIODevice::WriteOnly))
@@ -383,6 +380,16 @@ MegaIgnoreManager::ApplyChangesError MegaIgnoreManager::applyChanges(bool update
             out << rules.join(QLatin1String("\n"));
 
             ignore.close();
+
+            // The rules are already written, so a failure here is not an error for the caller
+            if (createsFile && !mHiddenApplier(mOutputMegaIgnoreFile))
+            {
+                mega::MegaApi::log(mega::MegaApi::LOG_LEVEL_WARNING,
+                                   QString::fromUtf8("Created %1 but it could not be hidden")
+                                       .arg(mOutputMegaIgnoreFile)
+                                       .toUtf8()
+                                       .constData());
+            }
         }
         else
         {
