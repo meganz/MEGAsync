@@ -305,8 +305,10 @@ QScreen* findScreen(HMONITOR monitor)
 }
 
 // Returns the native size of a window of size (device independent) with its frame, on screen at
-// dpi, or an empty size when it cannot be computed.
-QSize toNativeFrameSize(HWND hwnd, const QSize& size, const QScreen* screen, UINT dpi)
+// dpi, or nothing when it cannot be computed. A dimension can be 0 (frameless window without a
+// minimum in that dimension).
+std::optional<QSize>
+    toNativeFrameSize(HWND hwnd, const QSize& size, const QScreen* screen, UINT dpi)
 {
     const auto nativeSize = QHighDpi::toNative(size, QHighDpiScaling::factor(screen));
     RECT rect{0, 0, nativeSize.width(), nativeSize.height()};
@@ -317,7 +319,7 @@ QSize toNativeFrameSize(HWND hwnd, const QSize& size, const QScreen* screen, UIN
                                   static_cast<DWORD>(GetWindowLongPtr(hwnd, GWL_EXSTYLE)),
                                   dpi))
     {
-        return {};
+        return std::nullopt;
     }
     return QSize(rect.right - rect.left, rect.bottom - rect.top);
 }
@@ -353,7 +355,8 @@ QSize computeDpiChangeSize(HWND hwnd,
         return {};
     }
 
-    return toNativeFrameSize(hwnd, size.value_or(window->geometry().size()), newScreen, dpi);
+    return toNativeFrameSize(hwnd, size.value_or(window->geometry().size()), newScreen, dpi)
+        .value_or(QSize());
 }
 
 // Qt gives Windows the minimum and maximum sizes of a window (WM_GETMINMAXINFO) scaled with the
@@ -946,10 +949,10 @@ QSize ScaleFactorManager::computeAvailableSize(const QRect& platformAvailableGeo
 std::optional<ScaleFactorManager::TrackSizes> ScaleFactorManager::computeTrackSizes(
     const QSize& minimumSize,
     const QSize& maximumSize,
-    const std::function<QSize(const QSize&)>& toNativeFrameSize)
+    const std::function<std::optional<QSize>(const QSize&)>& toNativeFrameSize)
 {
     const auto nativeMinimumSize = toNativeFrameSize(minimumSize);
-    if (nativeMinimumSize.isEmpty())
+    if (!nativeMinimumSize)
     {
         return std::nullopt;
     }
@@ -957,11 +960,11 @@ std::optional<ScaleFactorManager::TrackSizes> ScaleFactorManager::computeTrackSi
     TrackSizes sizes;
     if (minimumSize.width() > 0)
     {
-        sizes.minimumWidth = nativeMinimumSize.width();
+        sizes.minimumWidth = nativeMinimumSize->width();
     }
     if (minimumSize.height() > 0)
     {
-        sizes.minimumHeight = nativeMinimumSize.height();
+        sizes.minimumHeight = nativeMinimumSize->height();
     }
 
     const auto boundedMaximumSize = maximumSize.expandedTo(minimumSize);
@@ -969,17 +972,17 @@ std::optional<ScaleFactorManager::TrackSizes> ScaleFactorManager::computeTrackSi
         boundedMaximumSize.height() < WINDOW_SIZE_MAX)
     {
         const auto nativeMaximumSize = toNativeFrameSize(boundedMaximumSize);
-        if (nativeMaximumSize.isEmpty())
+        if (!nativeMaximumSize)
         {
             return std::nullopt;
         }
         if (boundedMaximumSize.width() < WINDOW_SIZE_MAX)
         {
-            sizes.maximumWidth = nativeMaximumSize.width();
+            sizes.maximumWidth = nativeMaximumSize->width();
         }
         if (boundedMaximumSize.height() < WINDOW_SIZE_MAX)
         {
-            sizes.maximumHeight = nativeMaximumSize.height();
+            sizes.maximumHeight = nativeMaximumSize->height();
         }
     }
     return sizes;
@@ -994,17 +997,25 @@ QString ScaleFactorManager::userScalingOverride()
         return QString::fromLatin1(USE_QT_SCALING_ENV_VAR);
     }
 
-    // Parsed as Qt does: the values it ignores (e.g. "0", a factor of 1, not a number) are not
-    // overrides
+    // Parsed as Qt does (QHighDpiScaling::initHighDpiScaling()): the values it ignores (not a
+    // number, a global factor of 1) are not overrides. Qt applies any other global factor, even
+    // 0 or a negative one.
     bool ok = false;
     const auto scaleFactor = qEnvironmentVariable("QT_SCALE_FACTOR").toDouble(&ok);
     if (ok && !qFuzzyCompare(scaleFactor, 1.))
     {
         return QStringLiteral("QT_SCALE_FACTOR");
     }
-    if (!qEnvironmentVariableIsEmpty("QT_SCREEN_SCALE_FACTORS"))
+    // Semicolon-separated "factor" or "name=factor" entries: Qt keeps the ones whose factor is a
+    // positive number (QHighDpiScaling::parseScreenScaleFactorsSpec())
+    const auto screenFactors = qEnvironmentVariable("QT_SCREEN_SCALE_FACTORS").split(u';');
+    for (const auto& spec: screenFactors)
     {
-        return QStringLiteral("QT_SCREEN_SCALE_FACTORS");
+        const auto factor = spec.mid(spec.lastIndexOf(u'=') + 1).toDouble(&ok);
+        if (ok && factor > 0.)
+        {
+            return QStringLiteral("QT_SCREEN_SCALE_FACTORS");
+        }
     }
     for (const auto* variable: {"QT_USE_PHYSICAL_DPI", "QT_FONT_DPI"})
     {

@@ -149,8 +149,9 @@ public:
     // window of minimumSize and maximumSize, as Qt computes them: a dimension of the minimum is
     // only set when the window has one (the platform default keeps the caption buttons
     // reachable otherwise), and the maximum is never below the minimum. toNativeFrameSize
-    // returns the native size, frame included, of a size, or an empty size when it cannot be
-    // computed: nothing is returned then.
+    // returns the native size, frame included, of a size (a dimension can be 0, e.g. frameless
+    // window without a minimum in that dimension), or nothing when it cannot be computed: nothing
+    // is returned then.
     struct TrackSizes
     {
         std::optional<int> minimumWidth;
@@ -159,10 +160,10 @@ public:
         std::optional<int> maximumHeight;
     };
 
-    static std::optional<TrackSizes>
-        computeTrackSizes(const QSize& minimumSize,
-                          const QSize& maximumSize,
-                          const std::function<QSize(const QSize&)>& toNativeFrameSize);
+    static std::optional<TrackSizes> computeTrackSizes(
+        const QSize& minimumSize,
+        const QSize& maximumSize,
+        const std::function<std::optional<QSize>(const QSize&)>& toNativeFrameSize);
 
     // Returns the environment variable through which the user configured Qt scaling (this class
     // does nothing then), parsed as Qt does, or an empty string.

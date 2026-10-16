@@ -540,13 +540,18 @@ TEST_CASE("ScaleFactorManager::computeTrackSizes()")
 {
     // Windows 11 at 100%: 1px borders and a 31px title bar, 1px bottom border
     const QSize frame(2, 32);
-    const auto toNativeFrameSize = [frame](const QSize& size)
+    const auto toNativeFrameSize = [frame](const QSize& size) -> std::optional<QSize>
     {
         return size + frame;
     };
-    const auto noNativeFrameSize = [](const QSize&)
+    const auto noNativeFrameSize = [](const QSize&) -> std::optional<QSize>
     {
-        return QSize();
+        return std::nullopt;
+    };
+    // Frameless window: no frame added
+    const auto toNativeFramelessSize = [](const QSize& size) -> std::optional<QSize>
+    {
+        return size;
     };
     const QSize unbounded(ScaleFactorManager::WINDOW_SIZE_MAX, ScaleFactorManager::WINDOW_SIZE_MAX);
 
@@ -611,6 +616,30 @@ TEST_CASE("ScaleFactorManager::computeTrackSizes()")
         REQUIRE(sizes);
         CHECK(sizes->minimumWidth == sizes->maximumWidth);
         CHECK(sizes->minimumHeight == sizes->maximumHeight);
+    }
+
+    SECTION("Frameless window without a minimum: the maximum is still set")
+    {
+        const auto sizes = ScaleFactorManager::computeTrackSizes(QSize(0, 0),
+                                                                 QSize(800, 600),
+                                                                 toNativeFramelessSize);
+        REQUIRE(sizes);
+        CHECK_FALSE(sizes->minimumWidth);
+        CHECK_FALSE(sizes->minimumHeight);
+        CHECK(sizes->maximumWidth == 800);
+        CHECK(sizes->maximumHeight == 600);
+    }
+
+    SECTION("Frameless window with a minimum in one dimension only")
+    {
+        const auto sizes = ScaleFactorManager::computeTrackSizes(QSize(0, 400),
+                                                                 QSize(800, 600),
+                                                                 toNativeFramelessSize);
+        REQUIRE(sizes);
+        CHECK_FALSE(sizes->minimumWidth);
+        CHECK(sizes->minimumHeight == 400);
+        CHECK(sizes->maximumWidth == 800);
+        CHECK(sizes->maximumHeight == 600);
     }
 
     SECTION("Native size not computable: nothing is returned")
@@ -706,19 +735,28 @@ TEST_CASE("ScaleFactorManager::userScalingOverride()")
     {
         CHECK(overrideWith("QT_SCALE_FACTOR", "1.5") == QStringLiteral("QT_SCALE_FACTOR"));
         CHECK(overrideWith("QT_SCALE_FACTOR", "0.5") == QStringLiteral("QT_SCALE_FACTOR"));
+        // Applied by Qt, not ignored
+        CHECK(overrideWith("QT_SCALE_FACTOR", "0") == QStringLiteral("QT_SCALE_FACTOR"));
         CHECK(overrideWith("QT_SCALE_FACTOR", "1").isEmpty());
         CHECK(overrideWith("QT_SCALE_FACTOR", "1.0").isEmpty());
         CHECK(overrideWith("QT_SCALE_FACTOR", "abc").isEmpty());
         CHECK(overrideWith("QT_SCALE_FACTOR", "").isEmpty());
     }
 
-    SECTION("QT_SCREEN_SCALE_FACTORS: any value")
+    SECTION("QT_SCREEN_SCALE_FACTORS: at least one positive factor, as Qt")
     {
         CHECK(overrideWith("QT_SCREEN_SCALE_FACTORS", "1.5;1") ==
               QStringLiteral("QT_SCREEN_SCALE_FACTORS"));
         CHECK(overrideWith("QT_SCREEN_SCALE_FACTORS", "eDP-1=2") ==
               QStringLiteral("QT_SCREEN_SCALE_FACTORS"));
+        CHECK(overrideWith("QT_SCREEN_SCALE_FACTORS", "abc;eDP-1=2") ==
+              QStringLiteral("QT_SCREEN_SCALE_FACTORS"));
         CHECK(overrideWith("QT_SCREEN_SCALE_FACTORS", "").isEmpty());
+        // Ignored by Qt: not a number, or not a positive factor
+        CHECK(overrideWith("QT_SCREEN_SCALE_FACTORS", "abc").isEmpty());
+        CHECK(overrideWith("QT_SCREEN_SCALE_FACTORS", "eDP-1=abc;0").isEmpty());
+        CHECK(overrideWith("QT_SCREEN_SCALE_FACTORS", "eDP-1=-1").isEmpty());
+        CHECK(overrideWith("QT_SCREEN_SCALE_FACTORS", ";").isEmpty());
     }
 
     SECTION("QT_USE_PHYSICAL_DPI and QT_FONT_DPI: a positive integer, as Qt")
