@@ -3610,7 +3610,10 @@ void MegaApplication::cleanLocalCaches(bool all)
                         QDateTime creationTime(cacheFolder.birthTime());
                         if (all || (creationTime.isValid() && creationTime.daysTo(QDateTime::currentDateTime()) > timeLimitDays) )
                         {
-                            Utilities::removeRecursively(cacheFolder.canonicalFilePath());
+                            // Do not resolve symlinks/junctions before deleting:
+                            // canonicalFilePath() would follow a link to its target outside the
+                            // cache directory.
+                            Utilities::removeRecursively(cacheFolder.absoluteFilePath());
                         }
                     }
                 }

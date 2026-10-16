@@ -1459,7 +1459,12 @@ cleanup_retry:
     IntOp $0 $0 + 1
     IntCmp $0 10 cleanup_done cleanup_wait cleanup_wait
 cleanup_done:
-    RMDir /r "$INSTDIR"
+    ; Reparse-safe delete: $INSTDIR's parent can be user-writable, so an entry under it
+    ; is not guaranteed to be a plain directory. Never follow it with raw RMDir /r.
+    Push $R0
+    StrCpy $R0 "$INSTDIR"
+    Call un.RemoveTreeNoFollow
+    Pop $R0
     Quit
   ${EndIf}
   !insertmacro MULTIUSER_UNINIT
@@ -1753,8 +1758,12 @@ continueRemoving:
     FindClose $R3
   un_obsolete_sweep_done:
 
-  ; Try to remove what is possible from the main uninstaller process
-  RMDir /r "$INSTDIR"
+  ; Try to remove what is possible from the main uninstaller process. Reparse-safe: never
+  ; follow a junction under $INSTDIR's (possibly user-writable) parent.
+  Push $R0
+  StrCpy $R0 "$INSTDIR"
+  Call un.RemoveTreeNoFollow
+  Pop $R0
 
   ; Run a temporary copy only for the final cleanup once this process exits
   InitPluginsDir
