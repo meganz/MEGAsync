@@ -1,6 +1,7 @@
 #ifndef AVATARWIDGET_H
 #define AVATARWIDGET_H
 
+#include <QImage>
 #include <QWidget>
 
 #include <memory>
@@ -38,6 +39,11 @@ private:
 class AvatarPixmap
 {
 public:
+    // Decodes pathToFile, crops it to a centred square and masks it with a smooth circle, at
+    // the file's own resolution. Returns a null image if the file is missing or can't be decoded.
+    static QImage maskedImageFromPath(const QString& pathToFile);
+    // Scales a masked image to size x size logical pixels, rendered for devicePixelRatio.
+    static QPixmap toDevicePixmap(const QImage& maskedImage, int size, qreal devicePixelRatio);
     // The returned pixmap is size x size logical pixels, rendered for devicePixelRatio.
     static QPixmap maskFromImagePath(const QString& pathToFile, int size, qreal devicePixelRatio);
     static QPixmap createFromLetter(const QString& letter,

@@ -68,18 +68,17 @@ void AvatarWidget::mousePressEvent(QMouseEvent *event)
     }
 }
 
-QPixmap AvatarPixmap::maskFromImagePath(const QString& pathToFile, int size, qreal devicePixelRatio)
+QImage AvatarPixmap::maskedImageFromPath(const QString& pathToFile)
 {
-    // Return a QPixmap from image loaded from pathToFile masked with a smooth circle.
-    // The returned image will have a size of size × size pixels.
+    // Return the image loaded from pathToFile masked with a smooth circle.
     // Load image and convert to 32-bit ARGB (adds an alpha channel):
     // Snipped based on Stefan scherfke code
     if (!QFileInfo::exists(pathToFile))
     {
-        return QPixmap();
+        return QImage();
     }
 
-    QPixmap pm;
+    QImage out_img;
     QImage image(pathToFile, "jpg");
 
     if (!image.isNull())
@@ -96,7 +95,7 @@ QPixmap AvatarPixmap::maskFromImagePath(const QString& pathToFile, int size, qre
 
         // Create the output image with the same dimensions and an alpha channel
         // and make it completely transparent:
-        QImage out_img = QImage(imgsize, imgsize, QImage::Format_ARGB32);
+        out_img = QImage(imgsize, imgsize, QImage::Format_ARGB32);
         out_img.fill(Qt::transparent);
 
         // Create a texture brush and paint a circle with the original image onto
@@ -110,18 +109,31 @@ QPixmap AvatarPixmap::maskFromImagePath(const QString& pathToFile, int size, qre
         painter.drawEllipse(0, 0, imgsize, imgsize);        // Actually draw the circle
 
         painter.end();                                      // We are done (segfault if you forget this)
-
-        // Convert the image to a pixmap and rescale it to the target device pixels,
-        // so it is drawn 1:1 (sharp) on a display with the given pixel ratio:
-        const int deviceSize = qMax(1, qRound(devicePixelRatio * size));
-        pm = QPixmap::fromImage(out_img).scaled(deviceSize,
-                                                deviceSize,
-                                                Qt::KeepAspectRatio,
-                                                Qt::SmoothTransformation);
-        pm.setDevicePixelRatio(devicePixelRatio);
     }
 
+    return out_img;
+}
+
+QPixmap AvatarPixmap::toDevicePixmap(const QImage& maskedImage, int size, qreal devicePixelRatio)
+{
+    if (maskedImage.isNull())
+    {
+        return QPixmap();
+    }
+
+    // Convert the image to a pixmap and rescale it to the target device pixels,
+    // so it is drawn 1:1 (sharp) on a display with the given pixel ratio:
+    const int deviceSize = qMax(1, qRound(devicePixelRatio * size));
+    QPixmap pm = QPixmap::fromImage(maskedImage)
+                     .scaled(deviceSize, deviceSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    pm.setDevicePixelRatio(devicePixelRatio);
+
     return pm;
+}
+
+QPixmap AvatarPixmap::maskFromImagePath(const QString& pathToFile, int size, qreal devicePixelRatio)
+{
+    return toDevicePixmap(maskedImageFromPath(pathToFile), size, devicePixelRatio);
 }
 
 QPixmap AvatarPixmap::createFromLetter(const QString& letter,

@@ -5,6 +5,7 @@
 
 #include <QColor>
 #include <QIcon>
+#include <QImage>
 #include <QPixmap>
 
 namespace UserAttributes
@@ -62,9 +63,18 @@ private:
     void getLetterColor();
 
     bool isFileValid(const QString& filePath);
+    // Returns mIconPath decoded and masked, or a null image if it can't be decoded.
+    const QImage& getMaskedImage() const;
+    // Drops the decoded image and the rendered pixmaps, so they are rebuilt on next use.
+    void clearRenderedImages();
 
     // Rendered pixmaps, by logical size and device pixel ratio.
     mutable QMap<QPair<int, qreal>, QPixmap> mIcon;
+    // mIconPath decoded once and masked, at the file's own resolution.
+    mutable QImage mMaskedImage;
+    mutable bool mMaskedImageLoaded = false;
+    // An undecodable file was already requested again; reset once a file decodes.
+    mutable bool mInvalidImageRequested = false;
     QString mIconPath;
     LetterInfo mLetterAvatarInfo;
     std::shared_ptr<const FullName> mFullName;

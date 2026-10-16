@@ -79,7 +79,7 @@ void Avatar::onRequestFinish(mega::MegaApi*, mega::MegaRequest* incoming_request
             if (QFile::exists(mIconPath))
             {
                 mUseImgFile = true;
-                mIcon.clear();
+                clearRenderedImages();
 
                 QString new_hash = Utilities::getFileHash(mIconPath);
 
@@ -101,7 +101,7 @@ void Avatar::onRequestFinish(mega::MegaApi*, mega::MegaRequest* incoming_request
                 QFile::remove(mIconPath);
                 mIconPath.clear();
             }
-            mIcon.clear();
+            clearRenderedImages();
             if (!mFullName)
             {
                 mFullName = FullName::requestFullName(getEmail().toUtf8().constData());
@@ -152,7 +152,7 @@ void Avatar::requestAttribute()
         // Get local avatar
         mIconPath = avatarPath;
         mUseImgFile = true;
-        mIcon.clear();
+        clearRenderedImages();
 
         if (mFullName)
         {
@@ -174,7 +174,7 @@ void Avatar::onFullNameAttributeReady()
     fillLetterInfo();
     if (!mUseImgFile && oldSymbol != mLetterAvatarInfo.symbol)
     {
-        mIcon.clear();
+        clearRenderedImages();
         emit attributeReady();
     }
 }
@@ -249,19 +249,46 @@ const QPixmap& Avatar::getPixmap(int size, qreal devicePixelRatio) const
         }
         else
         {
-            icon = AvatarPixmap::maskFromImagePath(mIconPath, size, devicePixelRatio);
-
-            // Check that the loaded image is valid. If not, force request the avatar
-            if (icon.isNull())
-            {
-                forceRequestAttribute();
-                icon = AvatarPixmap::maskFromImagePath(QString::fromUtf8(DEFAULT_AVATAR),
+            const QImage& maskedImage = getMaskedImage();
+            icon = maskedImage.isNull() ?
+                       AvatarPixmap::maskFromImagePath(QString::fromUtf8(DEFAULT_AVATAR),
                                                        size,
-                                                       devicePixelRatio);
-            }
+                                                       devicePixelRatio) :
+                       AvatarPixmap::toDevicePixmap(maskedImage, size, devicePixelRatio);
         }
     }
     return icon;
+}
+
+const QImage& Avatar::getMaskedImage() const
+{
+    // Decode the file once, for every size and pixel ratio rendered from it
+    if (!mMaskedImageLoaded)
+    {
+        mMaskedImage = AvatarPixmap::maskedImageFromPath(mIconPath);
+        mMaskedImageLoaded = true;
+
+        // Check that the loaded image is valid. If not, force request the avatar, but only
+        // once: a downloaded copy that is invalid too would otherwise be requested again on
+        // every repaint.
+        if (!mMaskedImage.isNull())
+        {
+            mInvalidImageRequested = false;
+        }
+        else if (!mInvalidImageRequested)
+        {
+            mInvalidImageRequested = true;
+            forceRequestAttribute();
+        }
+    }
+    return mMaskedImage;
+}
+
+void Avatar::clearRenderedImages()
+{
+    mIcon.clear();
+    mMaskedImage = QImage();
+    mMaskedImageLoaded = false;
 }
 
 QIcon Avatar::getIcon(int size) const
