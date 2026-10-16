@@ -224,51 +224,22 @@ void setScreenFactorFor(QScreen* screen, double factor)
 
 void applyScreenFactor(QScreen* screen, double factor)
 {
-    // Qt ignores the factors set on screens until one that is not 1 has been set, and reports 1
-    // for all the screens while its scaling is inactive (e.g. all of them at 100%): a factor of 1
-    // would not be kept when the platform DPI changes afterwards. Go through a neighbouring
-    // factor first.
-    if (qFuzzyCompare(factor, 1.))
+    // Qt ignores the factors set on screens until one that is not 1 has been set (once, for the
+    // lifetime of the application), and reports 1 for all the screens while its scaling is
+    // inactive (e.g. all of them at 100%): a factor of 1 would not be kept when the platform DPI
+    // changes afterwards. Go through a neighbouring factor the first time.
+    static bool screenFactorsEnabled = false;
+    if (!screenFactorsEnabled && qFuzzyCompare(factor, 1.))
     {
         setScreenFactorFor(screen, factor + ScaleFactorManager::SCALE_FACTOR_STEP);
     }
     setScreenFactorFor(screen, factor);
+    screenFactorsEnabled = true;
     if (!qFuzzyCompare(QHighDpiScaling::factor(screen), factor))
     {
         qWarning() << "Screen" << screen->name() << "- scale factor" << factor
                    << "not applied, current factor:" << QHighDpiScaling::factor(screen);
     }
-}
-
-QString getUserScalingOverride()
-{
-    // Qt scaling only, without this class (e.g. to compare with it, or if it causes issues)
-    const auto useQtScaling = qEnvironmentVariable(ScaleFactorManager::USE_QT_SCALING_ENV_VAR);
-    if (!useQtScaling.isEmpty() && useQtScaling != QLatin1String("0"))
-    {
-        return QString::fromLatin1(ScaleFactorManager::USE_QT_SCALING_ENV_VAR);
-    }
-
-    static const char* const userVariables[] = {"QT_SCALE_FACTOR",
-                                                "QT_SCREEN_SCALE_FACTORS",
-                                                "QT_USE_PHYSICAL_DPI",
-                                                "QT_FONT_DPI"};
-    for (const auto* variable: userVariables)
-    {
-        if (!qEnvironmentVariableIsEmpty(variable))
-        {
-            return QString::fromLatin1(variable);
-        }
-    }
-
-    // High-DPI scaling explicitly disabled
-    bool ok = false;
-    if (qEnvironmentVariableIntValue("QT_ENABLE_HIGHDPI_SCALING", &ok) < 1 && ok)
-    {
-        return QStringLiteral("QT_ENABLE_HIGHDPI_SCALING");
-    }
-
-    return {};
 }
 
 #ifdef Q_OS_WIN
@@ -422,31 +393,32 @@ bool setDpiChangeMinMaxInfo(HWND hwnd, MINMAXINFO* minMaxInfo, const QSet<QStrin
         return false;
     }
 
-    const auto minimumSize = toNativeFrameSize(hwnd, window->minimumSize(), screen, dpi);
-    if (minimumSize.isEmpty())
+    const auto trackSizes =
+        ScaleFactorManager::computeTrackSizes(window->minimumSize(),
+                                              window->maximumSize(),
+                                              [hwnd, screen, dpi](const QSize& size)
+                                              {
+                                                  return toNativeFrameSize(hwnd, size, screen, dpi);
+                                              });
+    if (!trackSizes)
     {
         return false;
     }
-    minMaxInfo->ptMinTrackSize.x = minimumSize.width();
-    minMaxInfo->ptMinTrackSize.y = minimumSize.height();
-
-    constexpr int sizeMax = ScaleFactorManager::WINDOW_SIZE_MAX;
-    const auto maximumSize = window->maximumSize();
-    if (maximumSize.width() < sizeMax || maximumSize.height() < sizeMax)
+    if (trackSizes->minimumWidth)
     {
-        const auto nativeMaximumSize = toNativeFrameSize(hwnd, maximumSize, screen, dpi);
-        if (nativeMaximumSize.isEmpty())
-        {
-            return false;
-        }
-        if (maximumSize.width() < sizeMax)
-        {
-            minMaxInfo->ptMaxTrackSize.x = nativeMaximumSize.width();
-        }
-        if (maximumSize.height() < sizeMax)
-        {
-            minMaxInfo->ptMaxTrackSize.y = nativeMaximumSize.height();
-        }
+        minMaxInfo->ptMinTrackSize.x = *trackSizes->minimumWidth;
+    }
+    if (trackSizes->minimumHeight)
+    {
+        minMaxInfo->ptMinTrackSize.y = *trackSizes->minimumHeight;
+    }
+    if (trackSizes->maximumWidth)
+    {
+        minMaxInfo->ptMaxTrackSize.x = *trackSizes->maximumWidth;
+    }
+    if (trackSizes->maximumHeight)
+    {
+        minMaxInfo->ptMaxTrackSize.y = *trackSizes->maximumHeight;
     }
     return true;
 }
@@ -700,7 +672,7 @@ ScaleFactorManager::~ScaleFactorManager() = default;
 
 void ScaleFactorManager::start()
 {
-    const auto userOverride = getUserScalingOverride();
+    const auto userOverride = userScalingOverride();
     if (!userOverride.isEmpty())
     {
         qInfo() << "Scale factor not adjusted because" << userOverride << "is set";
@@ -969,6 +941,86 @@ QSize ScaleFactorManager::computeAvailableSize(const QRect& platformAvailableGeo
                       static_cast<int>(std::lround(UNKNOWN_WORK_AREA_PANEL_HEIGHT * nativeFactor)));
     }
     return size;
+}
+
+std::optional<ScaleFactorManager::TrackSizes> ScaleFactorManager::computeTrackSizes(
+    const QSize& minimumSize,
+    const QSize& maximumSize,
+    const std::function<QSize(const QSize&)>& toNativeFrameSize)
+{
+    const auto nativeMinimumSize = toNativeFrameSize(minimumSize);
+    if (nativeMinimumSize.isEmpty())
+    {
+        return std::nullopt;
+    }
+
+    TrackSizes sizes;
+    if (minimumSize.width() > 0)
+    {
+        sizes.minimumWidth = nativeMinimumSize.width();
+    }
+    if (minimumSize.height() > 0)
+    {
+        sizes.minimumHeight = nativeMinimumSize.height();
+    }
+
+    const auto boundedMaximumSize = maximumSize.expandedTo(minimumSize);
+    if (boundedMaximumSize.width() < WINDOW_SIZE_MAX ||
+        boundedMaximumSize.height() < WINDOW_SIZE_MAX)
+    {
+        const auto nativeMaximumSize = toNativeFrameSize(boundedMaximumSize);
+        if (nativeMaximumSize.isEmpty())
+        {
+            return std::nullopt;
+        }
+        if (boundedMaximumSize.width() < WINDOW_SIZE_MAX)
+        {
+            sizes.maximumWidth = nativeMaximumSize.width();
+        }
+        if (boundedMaximumSize.height() < WINDOW_SIZE_MAX)
+        {
+            sizes.maximumHeight = nativeMaximumSize.height();
+        }
+    }
+    return sizes;
+}
+
+QString ScaleFactorManager::userScalingOverride()
+{
+    // Qt scaling only, without this class (e.g. to compare with it, or if it causes issues)
+    const auto useQtScaling = qEnvironmentVariable(USE_QT_SCALING_ENV_VAR);
+    if (!useQtScaling.isEmpty() && useQtScaling != QLatin1String("0"))
+    {
+        return QString::fromLatin1(USE_QT_SCALING_ENV_VAR);
+    }
+
+    // Parsed as Qt does: the values it ignores (e.g. "0", a factor of 1, not a number) are not
+    // overrides
+    bool ok = false;
+    const auto scaleFactor = qEnvironmentVariable("QT_SCALE_FACTOR").toDouble(&ok);
+    if (ok && !qFuzzyCompare(scaleFactor, 1.))
+    {
+        return QStringLiteral("QT_SCALE_FACTOR");
+    }
+    if (!qEnvironmentVariableIsEmpty("QT_SCREEN_SCALE_FACTORS"))
+    {
+        return QStringLiteral("QT_SCREEN_SCALE_FACTORS");
+    }
+    for (const auto* variable: {"QT_USE_PHYSICAL_DPI", "QT_FONT_DPI"})
+    {
+        if (qEnvironmentVariableIntValue(variable, &ok) > 0 && ok)
+        {
+            return QString::fromLatin1(variable);
+        }
+    }
+
+    // High-DPI scaling explicitly disabled
+    if (qEnvironmentVariableIntValue("QT_ENABLE_HIGHDPI_SCALING", &ok) < 1 && ok)
+    {
+        return QStringLiteral("QT_ENABLE_HIGHDPI_SCALING");
+    }
+
+    return {};
 }
 
 bool ScaleFactorManager::hasSingleFactor() const

@@ -536,6 +536,214 @@ TEST_CASE("ScaleFactorManager::fitWindowGeometry()")
     }
 }
 
+TEST_CASE("ScaleFactorManager::computeTrackSizes()")
+{
+    // Windows 11 at 100%: 1px borders and a 31px title bar, 1px bottom border
+    const QSize frame(2, 32);
+    const auto toNativeFrameSize = [frame](const QSize& size)
+    {
+        return size + frame;
+    };
+    const auto noNativeFrameSize = [](const QSize&)
+    {
+        return QSize();
+    };
+    const QSize unbounded(ScaleFactorManager::WINDOW_SIZE_MAX, ScaleFactorManager::WINDOW_SIZE_MAX);
+
+    SECTION("Minimum and maximum sizes: both set, frame included")
+    {
+        const auto sizes = ScaleFactorManager::computeTrackSizes(QSize(705, 765),
+                                                                 QSize(900, 900),
+                                                                 toNativeFrameSize);
+        REQUIRE(sizes);
+        CHECK(sizes->minimumWidth == 707);
+        CHECK(sizes->minimumHeight == 797);
+        CHECK(sizes->maximumWidth == 902);
+        CHECK(sizes->maximumHeight == 932);
+    }
+
+    SECTION("No minimum size: the platform default is kept")
+    {
+        const auto sizes =
+            ScaleFactorManager::computeTrackSizes(QSize(0, 0), unbounded, toNativeFrameSize);
+        REQUIRE(sizes);
+        CHECK_FALSE(sizes->minimumWidth);
+        CHECK_FALSE(sizes->minimumHeight);
+        CHECK_FALSE(sizes->maximumWidth);
+        CHECK_FALSE(sizes->maximumHeight);
+    }
+
+    SECTION("Minimum size in one dimension only")
+    {
+        const auto sizes =
+            ScaleFactorManager::computeTrackSizes(QSize(600, 0), unbounded, toNativeFrameSize);
+        REQUIRE(sizes);
+        CHECK(sizes->minimumWidth == 602);
+        CHECK_FALSE(sizes->minimumHeight);
+    }
+
+    SECTION("Maximum size in one dimension only")
+    {
+        const auto sizes =
+            ScaleFactorManager::computeTrackSizes(QSize(0, 0),
+                                                  QSize(ScaleFactorManager::WINDOW_SIZE_MAX, 800),
+                                                  toNativeFrameSize);
+        REQUIRE(sizes);
+        CHECK_FALSE(sizes->maximumWidth);
+        CHECK(sizes->maximumHeight == 832);
+    }
+
+    SECTION("Maximum size below the minimum: raised to it")
+    {
+        const auto sizes = ScaleFactorManager::computeTrackSizes(QSize(600, 400),
+                                                                 QSize(500, 300),
+                                                                 toNativeFrameSize);
+        REQUIRE(sizes);
+        CHECK(sizes->maximumWidth == 602);
+        CHECK(sizes->maximumHeight == 432);
+    }
+
+    SECTION("Fixed size window")
+    {
+        const auto sizes = ScaleFactorManager::computeTrackSizes(QSize(640, 472),
+                                                                 QSize(640, 472),
+                                                                 toNativeFrameSize);
+        REQUIRE(sizes);
+        CHECK(sizes->minimumWidth == sizes->maximumWidth);
+        CHECK(sizes->minimumHeight == sizes->maximumHeight);
+    }
+
+    SECTION("Native size not computable: nothing is returned")
+    {
+        CHECK_FALSE(
+            ScaleFactorManager::computeTrackSizes(QSize(0, 0), unbounded, noNativeFrameSize));
+        CHECK_FALSE(ScaleFactorManager::computeTrackSizes(QSize(600, 400),
+                                                          QSize(800, 800),
+                                                          noNativeFrameSize));
+    }
+}
+
+namespace
+{
+// Restores an environment variable when destroyed
+class ScopedEnvironmentVariable
+{
+public:
+    explicit ScopedEnvironmentVariable(const char* name):
+        mName(name),
+        mWasSet(qEnvironmentVariableIsSet(name)),
+        mValue(qgetenv(name))
+    {}
+
+    ~ScopedEnvironmentVariable()
+    {
+        if (mWasSet)
+        {
+            qputenv(mName, mValue);
+        }
+        else
+        {
+            qunsetenv(mName);
+        }
+    }
+
+    ScopedEnvironmentVariable(const ScopedEnvironmentVariable&) = delete;
+    ScopedEnvironmentVariable& operator=(const ScopedEnvironmentVariable&) = delete;
+
+private:
+    const char* mName;
+    bool mWasSet;
+    QByteArray mValue;
+};
+
+// Returns the override reported with variable set to value (not set when null)
+QString overrideWith(const char* variable, const char* value)
+{
+    const ScopedEnvironmentVariable saved(variable);
+    if (value)
+    {
+        qputenv(variable, value);
+    }
+    else
+    {
+        qunsetenv(variable);
+    }
+    return ScaleFactorManager::userScalingOverride();
+}
+}
+
+TEST_CASE("ScaleFactorManager::userScalingOverride()")
+{
+    constexpr const char* variables[] = {ScaleFactorManager::USE_QT_SCALING_ENV_VAR,
+                                         "QT_SCALE_FACTOR",
+                                         "QT_SCREEN_SCALE_FACTORS",
+                                         "QT_USE_PHYSICAL_DPI",
+                                         "QT_FONT_DPI",
+                                         "QT_ENABLE_HIGHDPI_SCALING"};
+    // None of them set while the sections run
+    const ScopedEnvironmentVariable saved0(variables[0]);
+    const ScopedEnvironmentVariable saved1(variables[1]);
+    const ScopedEnvironmentVariable saved2(variables[2]);
+    const ScopedEnvironmentVariable saved3(variables[3]);
+    const ScopedEnvironmentVariable saved4(variables[4]);
+    const ScopedEnvironmentVariable saved5(variables[5]);
+    for (const auto* variable: variables)
+    {
+        qunsetenv(variable);
+    }
+    REQUIRE(ScaleFactorManager::userScalingOverride().isEmpty());
+
+    SECTION("MEGA_USE_QT_SCALING: any value other than 0")
+    {
+        const auto* variable = ScaleFactorManager::USE_QT_SCALING_ENV_VAR;
+        CHECK(overrideWith(variable, "1") == QString::fromLatin1(variable));
+        CHECK(overrideWith(variable, "true") == QString::fromLatin1(variable));
+        CHECK(overrideWith(variable, "0").isEmpty());
+        CHECK(overrideWith(variable, "").isEmpty());
+    }
+
+    SECTION("QT_SCALE_FACTOR: a number other than 1, as Qt")
+    {
+        CHECK(overrideWith("QT_SCALE_FACTOR", "1.5") == QStringLiteral("QT_SCALE_FACTOR"));
+        CHECK(overrideWith("QT_SCALE_FACTOR", "0.5") == QStringLiteral("QT_SCALE_FACTOR"));
+        CHECK(overrideWith("QT_SCALE_FACTOR", "1").isEmpty());
+        CHECK(overrideWith("QT_SCALE_FACTOR", "1.0").isEmpty());
+        CHECK(overrideWith("QT_SCALE_FACTOR", "abc").isEmpty());
+        CHECK(overrideWith("QT_SCALE_FACTOR", "").isEmpty());
+    }
+
+    SECTION("QT_SCREEN_SCALE_FACTORS: any value")
+    {
+        CHECK(overrideWith("QT_SCREEN_SCALE_FACTORS", "1.5;1") ==
+              QStringLiteral("QT_SCREEN_SCALE_FACTORS"));
+        CHECK(overrideWith("QT_SCREEN_SCALE_FACTORS", "eDP-1=2") ==
+              QStringLiteral("QT_SCREEN_SCALE_FACTORS"));
+        CHECK(overrideWith("QT_SCREEN_SCALE_FACTORS", "").isEmpty());
+    }
+
+    SECTION("QT_USE_PHYSICAL_DPI and QT_FONT_DPI: a positive integer, as Qt")
+    {
+        for (const auto* variable: {"QT_USE_PHYSICAL_DPI", "QT_FONT_DPI"})
+        {
+            INFO(variable);
+            CHECK(overrideWith(variable, "1") == QString::fromLatin1(variable));
+            CHECK(overrideWith(variable, "120") == QString::fromLatin1(variable));
+            CHECK(overrideWith(variable, "0").isEmpty());
+            CHECK(overrideWith(variable, "-1").isEmpty());
+            CHECK(overrideWith(variable, "abc").isEmpty());
+            CHECK(overrideWith(variable, "").isEmpty());
+        }
+    }
+
+    SECTION("QT_ENABLE_HIGHDPI_SCALING: 0 disables Qt scaling")
+    {
+        CHECK(overrideWith("QT_ENABLE_HIGHDPI_SCALING", "0") ==
+              QStringLiteral("QT_ENABLE_HIGHDPI_SCALING"));
+        CHECK(overrideWith("QT_ENABLE_HIGHDPI_SCALING", "1").isEmpty());
+        CHECK(overrideWith("QT_ENABLE_HIGHDPI_SCALING", "abc").isEmpty());
+    }
+}
+
 TEST_CASE("ScaleFactorManager screen change compensation")
 {
     // Equal OS DPI: a small 100% monitor is reduced to 0.89, a larger one stays at 1.
