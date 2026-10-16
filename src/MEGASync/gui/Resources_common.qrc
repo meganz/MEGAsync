@@ -6,9 +6,6 @@
         <file alias="animations/full-transfer.gif">animations/full-transfer.gif</file>
         <file alias="animations/full-transfer@2x.gif">animations/full-transfer@2x.gif</file>
         <file alias="animations/full-transfer@3x.gif">animations/full-transfer@3x.gif</file>
-        <file alias="animations/scanning.gif">animations/scanning.gif</file>
-        <file alias="animations/scanning@2x.gif">animations/scanning@2x.gif</file>
-        <file alias="animations/scanning@3x.gif">animations/scanning@3x.gif</file>
         <file alias="animations/synching.gif">animations/synching.gif</file>
         <file alias="animations/synching@2x.gif">animations/synching@2x.gif</file>
         <file alias="animations/synching@3x.gif">animations/synching@3x.gif</file>
