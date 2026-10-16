@@ -8,6 +8,8 @@
 #include <QImage>
 #include <QPixmap>
 
+#include <optional>
+
 namespace UserAttributes
 {
 
@@ -70,11 +72,12 @@ private:
 
     // Rendered pixmaps, by logical size and device pixel ratio.
     mutable QMap<QPair<int, qreal>, QPixmap> mIcon;
-    // mIconPath decoded once and masked, at the file's own resolution.
+    // mIconPath decoded once and masked (see AvatarPixmap::maskedImageFromPath()).
     mutable QImage mMaskedImage;
     mutable bool mMaskedImageLoaded = false;
-    // An undecodable file was already requested again; reset once a file decodes.
-    mutable bool mInvalidImageRequested = false;
+    // Hash of the last undecodable file that was requested again, so each file (by content)
+    // is retried only once: a re-download with the same content is not retried, a new one is.
+    mutable std::optional<QString> mRetriedInvalidImageHash;
     QString mIconPath;
     LetterInfo mLetterAvatarInfo;
     std::shared_ptr<const FullName> mFullName;

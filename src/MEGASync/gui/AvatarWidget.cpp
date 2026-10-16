@@ -8,6 +8,8 @@
 #include <QPainter>
 
 static const int AVATAR_DIAMETER (60);
+// Highest pixel ratio a decoded avatar image keeps detail for (400% scaling).
+static const int MAX_AVATAR_DEVICE_PIXEL_RATIO(4);
 static const int AVATAR_LETTER_SIZE_PT_FULL (60);
 static const int LETTER_PIXMAP_SIZE (150);
 static const int LATO_FONT_ADJUST(-4);
@@ -71,7 +73,8 @@ void AvatarWidget::mousePressEvent(QMouseEvent *event)
 QImage AvatarPixmap::maskedImageFromPath(const QString& pathToFile)
 {
     // Return the image loaded from pathToFile masked with a smooth circle.
-    // Load image and convert to 32-bit ARGB (adds an alpha channel):
+    // Load image and convert to 32-bit premultiplied ARGB (adds an alpha channel, in the
+    // format QPixmap uses, so converting it to a pixmap for each size needs no conversion):
     // Snipped based on Stefan scherfke code
     if (!QFileInfo::exists(pathToFile))
     {
@@ -83,7 +86,7 @@ QImage AvatarPixmap::maskedImageFromPath(const QString& pathToFile)
 
     if (!image.isNull())
     {
-        image = image.convertToFormat(QImage::Format_ARGB32);
+        image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
 
         // Crop image to a square:
         int imgsize = qMin(image.width(), image.height());
@@ -93,9 +96,19 @@ QImage AvatarPixmap::maskedImageFromPath(const QString& pathToFile)
                            imgsize);
         image = image.copy(rect);
 
+        // The result is kept for the avatar's lifetime: keep no more detail than the largest
+        // avatar can show (AVATAR_DIAMETER at MAX_AVATAR_DEVICE_PIXEL_RATIO).
+        const int maxImgSize = AVATAR_DIAMETER * MAX_AVATAR_DEVICE_PIXEL_RATIO;
+        if (imgsize > maxImgSize)
+        {
+            image =
+                image.scaled(maxImgSize, maxImgSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            imgsize = maxImgSize;
+        }
+
         // Create the output image with the same dimensions and an alpha channel
         // and make it completely transparent:
-        out_img = QImage(imgsize, imgsize, QImage::Format_ARGB32);
+        out_img = QImage(imgsize, imgsize, QImage::Format_ARGB32_Premultiplied);
         out_img.fill(Qt::transparent);
 
         // Create a texture brush and paint a circle with the original image onto

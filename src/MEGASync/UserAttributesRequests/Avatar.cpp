@@ -269,16 +269,21 @@ const QImage& Avatar::getMaskedImage() const
         mMaskedImageLoaded = true;
 
         // Check that the loaded image is valid. If not, force request the avatar, but only
-        // once: a downloaded copy that is invalid too would otherwise be requested again on
-        // every repaint.
+        // once per file content: a downloaded copy that is invalid too would otherwise be
+        // requested again on every repaint. A different file (e.g. a new avatar set by the
+        // user) gets its own retry.
         if (!mMaskedImage.isNull())
         {
-            mInvalidImageRequested = false;
+            mRetriedInvalidImageHash.reset();
         }
-        else if (!mInvalidImageRequested)
+        else
         {
-            mInvalidImageRequested = true;
-            forceRequestAttribute();
+            const QString hash = Utilities::getFileHash(mIconPath);
+            if (mRetriedInvalidImageHash != hash)
+            {
+                mRetriedInvalidImageHash = hash;
+                forceRequestAttribute();
+            }
         }
     }
     return mMaskedImage;
