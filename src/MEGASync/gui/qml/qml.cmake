@@ -203,5 +203,10 @@ qt_add_resources(${ExecutableTarget} mega_qml_themes
         "${CMAKE_CURRENT_LIST_DIR}/common/themes/dark/Colors.qml"
 )
 
-# Retain the static QML module registrations in the executable.
-qt_import_qml_plugins(${ExecutableTarget})
+# Only a static Qt needs its QML plugins imported explicitly. Our own static
+# module plugins already bring their registration through the *plugin_init
+# object libraries linked above. With a shared Qt the scan has nothing to link,
+# and on distro Qt packages it warns about every missing Qt plugin target.
+if(NOT QT6_IS_SHARED_LIBS_BUILD)
+    qt_import_qml_plugins(${ExecutableTarget})
+endif()
