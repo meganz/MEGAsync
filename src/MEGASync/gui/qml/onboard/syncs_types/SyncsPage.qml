@@ -47,7 +47,7 @@ SyncsFlow {
             }
 
             onMoveBack: {
-                root.syncsFlowMoveToBack(false);
+                root.syncsFlowMoveToBack();
             }
 
             onSyncSetupSucceed: (isFullSync) => {

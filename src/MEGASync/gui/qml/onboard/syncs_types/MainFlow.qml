@@ -236,7 +236,7 @@ Rectangle {
                     root.state = root.resume;
                 }
 
-                onSyncsFlowMoveToBack: (fromSelectType) => {
+                onSyncsFlowMoveToBack: {
                     if(root.navInfo.comesFromResumePage) {
                         root.navInfo.typeSelected = root.navInfo.previousTypeSelected;
                         root.state = root.resume;
