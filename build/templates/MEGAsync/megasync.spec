@@ -26,7 +26,7 @@ Suggests: nautilus-megasync, dolphin-megasync, nemo-megasync, thunar-megasync
 # plus it speeds up building process
 #!BuildIgnore: post-build-checks
     BuildRequires: update-desktop-files
-    BuildRequires: qt6-base-devel, qt6-declarative-devel, qt6-svg-devel, qt6-linguist-devel, qt6-statemachine-devel
+    BuildRequires: qt6-base-devel, qt6-base-private-devel, qt6-declarative-devel, qt6-svg-devel, qt6-linguist-devel, qt6-statemachine-devel
     Requires: qt6-imageformats
     BuildRequires: kernel-devel
 %else
@@ -60,7 +60,7 @@ BuildRequires: python313
         %define __brp_check_rpaths QA_RPATHS=0x0002 /usr/lib/rpm/check-rpaths
     %endif
 
-    BuildRequires: qt6-qtbase-devel, qt6-qtdeclarative-devel, qt6-qtsvg-devel, qt6-qttools-devel, qt6-qtscxml-devel
+    BuildRequires: qt6-qtbase-devel, qt6-qtbase-private-devel, qt6-qtdeclarative-devel, qt6-qtsvg-devel, qt6-qttools-devel, qt6-qtscxml-devel
     Requires: qt6-qtbase, qt6-qtdeclarative, qt6-qtimageformats, qt6-qtsvg, qt6-qtscxml
 
 %endif
@@ -78,7 +78,7 @@ BuildRequires: python313
         # (Qt in /opt/mega) and deploy the Qt libraries with the application.
         BuildRequires: qt6-mega
     %else
-        BuildRequires: qt6-qtbase-devel, qt6-qtdeclarative-devel, qt6-qtsvg-devel, qt6-qttools-devel, qt6-qtscxml-devel
+        BuildRequires: qt6-qtbase-devel, qt6-qtbase-private-devel, qt6-qtdeclarative-devel, qt6-qtsvg-devel, qt6-qttools-devel, qt6-qtscxml-devel
         Requires: qt6-qtbase, qt6-qtdeclarative, qt6-qtimageformats, qt6-qtsvg, qt6-qtscxml
     %endif
 %endif

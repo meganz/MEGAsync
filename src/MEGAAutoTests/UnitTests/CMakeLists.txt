@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.18)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickWidgets Svg StateMachine)
+# Private module targets (Qt6::GuiPrivate) have their own packages since Qt 6.9,
+# and Qt 6.10 no longer defines them through the public ones.
+if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
+    find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+endif()
 
 find_package(Catch2 REQUIRED)
 find_package(TrompeLoeil REQUIRED)
