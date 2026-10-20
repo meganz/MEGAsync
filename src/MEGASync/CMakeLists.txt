@@ -11,7 +11,14 @@ endif()
 
 # Enable modern Qt CMake policies (modern QML modules, /qt/qml resource prefix, etc.)
 # and AUTOMOC/AUTOUIC. Must come before the targets so they pick these up on creation.
+# On Linux it also appends $ORIGIN entries to CMAKE_INSTALL_RPATH, after the absolute
+# /opt/megasync/lib set in desktopapp_configuration.cmake. They are redundant (the
+# libraries are only ever installed there) and rpm's check-rpaths rejects $ORIGIN
+# after other entries (QA_RPATHS 0x0008), so keep the project's own RPATH.
+set(_mega_install_rpath "${CMAKE_INSTALL_RPATH}")
 qt_standard_project_setup(REQUIRES 6.8)
+set(CMAKE_INSTALL_RPATH "${_mega_install_rpath}")
+unset(_mega_install_rpath)
 
 if (WIN32)
     qt_add_executable(MEGAsync WIN32)
