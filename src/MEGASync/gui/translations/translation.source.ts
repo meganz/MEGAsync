@@ -5761,11 +5761,6 @@ Enter a different name.</translation>
         <translation>Logging in…</translation>
     </message>
     <message>
-        <source>Move your files from Google Drive straight into MEGA, fully encrypted. Start in a few clicks.</source>
-        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-6703</translatorcomment>
-        <translation>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</translation>
-    </message>
-    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>Names longer than 32 characters are not supported</translation>
@@ -5984,6 +5979,11 @@ Enter a different name.</translation>
         <source>[B]Select all[/B]</source>
         <translatorcomment>Backups table checkbox text to select all lines in the table CON-466</translatorcomment>
         <translation>[B]Select all[/B]</translation>
+    </message>
+    <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</translation>
     </message>
 </context>
 <context>
