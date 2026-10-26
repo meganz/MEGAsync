@@ -128,18 +128,59 @@ $MegaQtSrcUrls  = @("$MegaQtBaseUrl/official_releases/$MegaQtSrcPath", "$MegaQtB
 
 # SHA256 of each patch file, keyed by its upstream filename (i.e. the local
 # "<order>.<os>." prefix stripped). Captured from
-# https://download.qt.io/official_releases/qt/6.8/<name>.sha256 on 2026-09-01.
+# https://download.qt.io/archive/qt/6.8/<name>.sha256 on 2026-09-01, and on
+# 2026-10-23 for the CVE-2026-8168 zip members, CVE-2026-101201,
+# CVE-2026-105923, CVE-2026-16762, CVE-2026-96432, CVE-2026-78253,
+# CVE-2026-82292 and CVE-2026-79616.
+# CVE-2026-105924, CVE-2026-105946, CVE-2026-107157, CVE-2026-107472 and
+# CVE-2026-107590 had no .sha256 published when fetched on 2026-10-26; Qt
+# published them on 2026-10-27 and they match the hashes below (except
+# CVE-2026-107590, trimmed locally -- see its exception).
 # A patch not listed here (e.g. a locally-authored one) is applied unverified.
 # Re-capture and update this table whenever patches/ changes.
 #
-# Exception: CVE-2026-8168-qtsvg-6.8-0002.diff's hash below is NOT Qt's
-# published one. That file as published is truncated the same way as the
-# CVE-2026-9499 diff noted above (its qsvgtinydocument.cpp hunk's header
-# claims 7 old-side/12 new-side lines while only 6/11 are present, and its
-# "before" text assumes `= default;` where real 6.8.4 has `{}`) -- confirmed
-# by hand on 2026-09-01 against a real, freshly-extracted, checksum-verified
-# 6.8.4 tree. Corrected the hunk locally to match; hash below is of our fixed
-# file, not Qt's.
+# CVE-2026-8168 (qtsvg): Qt first published five diffs (-0000..-0004), then
+# re-published the fix as CVE-2026-8168-qtsvg-6.8.zip (sha256
+# 3435b23c614f367f22e4d1697363aaa7dcf5581e8edf0035adc625636902ebef) with ten
+# diffs (-0001..-0010): the original five, renumbered, plus the destructor and
+# detectCycles() follow-ups, the iterative style apply/revert, the pattern/
+# mask QSvgExtraStates propagation and two test-only patches. patches/ holds
+# the zip's set and numbering; the members are not published individually,
+# so their hashes below are of the extracted files.
+#
+# Exception: CVE-2026-8168-qtsvg-6.8-0002.diff's hash below is NOT the zip
+# member's (that's 73c57e4ff97f96689925d0eea122a8c7c9ac51acad4f853186f8c29e074f0da5).
+# Its qsvgtinydocument.cpp hunk assumes `~QSvgTinyDocument() = default;` where
+# real 6.8.4 has `{` / `}` on two lines; the first publication was also
+# truncated (hunk header 7/12 with only 6/11 lines present). Confirmed by hand
+# on 2026-09-01 and again on 2026-10-23 (the zip member still fails that hunk)
+# against a real, freshly-extracted, checksum-verified 6.8.4 tree. Corrected
+# the hunk locally to match; hash below is of our fixed file, not Qt's.
+#
+# Exception: CVE-2026-96432-qtbase-6.8.diff's hash below is NOT Qt's
+# published one (that's c90b493a7983be3ebfabaeb337496a693268843c7e52ec4727bfbadddca2d4ba).
+# Confirmed by hand on 2026-10-23 against a real, freshly-extracted,
+# checksum-verified 6.8.4 tree: the qhttp2connection.cpp hunk applies, but
+# the tst_qhttp2connection.cpp slot-declaration hunk does not (6.8.4's test
+# class lacks the neighbouring slots it expects) and isn't needed anyway
+# (-nomake tests). Dropped that trailing "diff --git a/tests/" section
+# locally, as for CVE-2026-19248 below; hash below is of that trimmed file.
+#
+# Exception: CVE-2026-79616-qtdeclarative-6.8.diff's hash below is NOT Qt's
+# published one (that's df8dac60584ccf9a6de47b05af50c4714ffda833858baa58e65c565ba58fdad7).
+# Confirmed by hand on 2026-10-23 against a real, freshly-extracted,
+# checksum-verified 6.8.4 tree: both src/quick/util/qquicksvgparser hunks
+# apply, but the tests/auto/quick/qquickcanvasitem/data/tst_svgpath.qml hunk
+# does not (that test file differs in 6.8.4) and tests aren't built. Dropped
+# the two trailing "diff --git a/tests/" sections locally; hash below is of
+# that trimmed file.
+#
+# Exception: CVE-2026-107590-qt5compat-6.8.diff's hash below is NOT Qt's
+# published one (that's 9b0796ea1348a797c6965edb4c281b5f044bfb331fabfb79ec1490bfd37e7959).
+# It is stored without its tests/auto/core5/codecs/qtextcodec/tst_qtextcodec.cpp
+# section: its first test hunk does not apply to 6.8.4 (confirmed 2026-10-26
+# on a real, freshly-extracted, checksum-verified tree; the qiconvcodec.cpp
+# hunk applies) and tests aren't built. Hash below is of that trimmed file.
 #
 # Exception: CVE-2026-19248-qtbase-6.8.diff's hash below is also NOT Qt's
 # published one (that's 86c063884e0a274075f29d1aa452001cef7d7dfcee21b21eb9a7165679b4052a).
@@ -160,13 +201,34 @@ $MegaPatchSha256 = @{
     'CVE-2025-10728-qtsvg-6.8.diff'            = 'cfb2399cdf094b378c40cfa3faebd2e2b69de1b910b63286986e081cda474a99'
     'CVE-2025-10729-qtsvg-6.8.diff'            = '7fe9c1a9e20e8919bca677f4cdd791cc0179a31669e8b5f5793dabddb094c727'
     'CVE-2026-6210-qtsvg-6.8.diff'             = 'a1edf7b97643432042446538bf8438ae3d5c1d7cf54d28528c9a8503c3cb9d08'
-    'CVE-2026-8168-qtsvg-6.8-0000.diff'        = '51e249f61dd5f3da75d2f8efae700375ddfa5e7e90d0c384b3dc6afde034d2c1'
-    'CVE-2026-8168-qtsvg-6.8-0001.diff'        = '68f9390029492c1eefe5e0a2c63687b6536c21267c5b55ad590061cac444c42b'
+    'CVE-2026-8168-qtsvg-6.8-0001.diff'        = '51e249f61dd5f3da75d2f8efae700375ddfa5e7e90d0c384b3dc6afde034d2c1'
     'CVE-2026-8168-qtsvg-6.8-0002.diff'        = 'cececa56f77d42838c95dec76549d6a8791cdfed481ce73a8bad2bf0e19a1166'
-    'CVE-2026-8168-qtsvg-6.8-0003.diff'        = 'e08ad649fbbc58029ed1922617f9750f5f22a2210188f0c5b3308e0bcbcc18d8'
-    'CVE-2026-8168-qtsvg-6.8-0004.diff'        = '83f5a4fa886284c3871dfbb369d38e51136dcfb539f60ff499e8a15c3f589aa3'
+    'CVE-2026-8168-qtsvg-6.8-0003.diff'        = '68f9390029492c1eefe5e0a2c63687b6536c21267c5b55ad590061cac444c42b'
+    'CVE-2026-8168-qtsvg-6.8-0004.diff'        = 'b9ae1a5d015d664dc9230e6a59019eec9f3cc913ebeab642ef46186f5f845e5b'
+    'CVE-2026-8168-qtsvg-6.8-0005.diff'        = 'd544c57cdd5c1cecfbfe53d35229cbe225e02d47a13b4ac92ece7afe1c0cb9d8'
+    'CVE-2026-8168-qtsvg-6.8-0006.diff'        = 'e08ad649fbbc58029ed1922617f9750f5f22a2210188f0c5b3308e0bcbcc18d8'
+    'CVE-2026-8168-qtsvg-6.8-0007.diff'        = '83f5a4fa886284c3871dfbb369d38e51136dcfb539f60ff499e8a15c3f589aa3'
+    'CVE-2026-8168-qtsvg-6.8-0008.diff'        = 'd08c8e1cc0fa6cdb6f3113c6ca01731a8fa82bac9d8cb3779a128e6759fc8d7e'
+    'CVE-2026-8168-qtsvg-6.8-0009.diff'        = '5cabfbd593040cdad271cc95f023f62a4a8cf2e1171417ab81cdb5f4195ef389'
+    'CVE-2026-8168-qtsvg-6.8-0010.diff'        = 'd4dd29f17a709efaf2f75825d9cf82e6749c0a9fcfad3da58cd9fa800e10f78c'
     'CVE-2026-76151-qtbase-6.8.diff'           = '19683125f596b5278ff38461951ab778b1cc24a59065cc0721ff1a52e625f0c8'
     'CVE-2026-19248-qtbase-6.8.diff'           = '924b8e3759b4762d6e50d6247e8cd58243989219f6429df468416a65ed9ec4f3'
+    'CVE-2026-105923-qtbase-6.8-0001.diff'     = '1d1c427f0405d9c658daad11b23ac9570fdb3407d0ed02b54f58129f7433781a'
+    'CVE-2026-96432-qtbase-6.8.diff'           = '124363b647bc41e721f404b465dc8d020bf4d8a8ed9945db84b2dd58af2b1b25'
+    'CVE-2026-16762-qtbase-6.8-0001.diff'      = '0ba2394f6933d8f0558c069b6fb2d9ed72d6d172875e0c2f04ae0060bd7f6b59'
+    'CVE-2026-16762-qtbase-6.8-0002.diff'      = '5c4b3e31cfc14026ad01ef76fa9fa8a266ccd7aa8426d306b53b1f91771211af'
+    'CVE-2026-78253-qtbase-6.8.diff'           = '8a4f44fa40d4b46d0d2582652d84598f2ac55fcd4a53ecebc23ae5e381a3252a'
+    'CVE-2026-82292-qtbase-6.8.diff'           = '45dfe852abebfee03f417c3c905bf90a3ecbe7a1c135e243ff85b693bc7e5cbf'
+    'CVE-2026-105924-qtbase-6.8.diff'          = '11cc8db5992974c79a0cec0b86c7181921869924d7896ef4005ace46f4e09bb0'
+    'CVE-2026-105946-qtbase-6.8-0001.diff'     = 'c87d428ff0f64f7ddbe8de06afccae0b6c71e506b2e1699b08ac890d6c51561c'
+    'CVE-2026-105946-qtbase-6.8-0002.diff'     = '24385d704582d54adcf433bde23bf87e69f18b55cd9f9114a53af8fac3a0761d'
+    'CVE-2026-105946-qtbase-6.8-0003.diff'     = 'fc3c3d21b1f0234d6488e3d95f482e2ce464372fc7dfc15fde80b20632ccacfb'
+    'CVE-2026-107157-qtbase-6.8.diff'          = '7a971211f39e4e14e82b4b3f1c96401bd44c28326c3c5b5ea5d8f379d38ec869'
+    'CVE-2026-79616-qtdeclarative-6.8.diff'    = '46eb0db005405c7e91c9561fb1d4dd411a9f31608ebb8bbb88e90a65b32d62e1'
+    'CVE-2026-101201-qtqt5compat-6.8-0001.diff' = 'b3d4e318fc8f4a903b1347921e690e2b79843473d81e107bca8e3f75bed1c263'
+    'CVE-2026-101201-qtqt5compat-6.8-0002.diff' = '776e98aa60140d4720f1c2d8102112ae823265d6cb4bcc50bb3205bcef153aea'
+    'CVE-2026-107472-qt5compat-6.8.diff'       = '76b9bdcd8aa4e0b104bcb10546f263adf9e233d3d783387bd85b0a2ffc917b2a'
+    'CVE-2026-107590-qt5compat-6.8.diff'       = 'b3dfbcf56107ab03775ecfd4fcba4233e11144083159850454a3fe684822b6da'
 }
 
 # ---- Helpers --------------------------------------------------------------
@@ -354,7 +416,9 @@ Move-Item -LiteralPath $MegaSrcPrefix -Destination $MegaQtSrcDir
 # per-commit alternative (Gerrit qt/tqtc-qt5compat changes 725002 then 725112)
 # was not reachable either. qt5compat isn't built here anyway (-skip'd), so this
 # is low-priority, but recheck download.qt.io/Gerrit access next time patches
-# are refreshed.
+# are refreshed. (CVE-2026-101201, also qt5compat, IS in patches/: its two
+# diffs apply cleanly to the extracted qt5compat sources, so they are there
+# for any build that re-enables the module.)
 #
 # NOTE: CVE-2026-11573 (qtbase, QDomDocument::toByteArray() stack overflow via
 # recursive serialization) is NOT patched here, unlike the other 2026 CVEs.
@@ -387,6 +451,17 @@ Move-Item -LiteralPath $MegaSrcPrefix -Destination $MegaQtSrcDir
 # here either, for the same reason as CVE-2025-23050 above: qtconnectivity
 # isn't built (-skip'd), so the vulnerable code never ships. Not investigated
 # further; revisit if this module ever gets built.
+#
+# NOTE: CVE-2026-107457 (qtmqtt, topic alias bounds) is NOT patched: qtmqtt
+# isn't built (-skip'd). Revisit if this module ever gets built.
+#
+# NOTE: CVE-2025-3512, CVE-2025-14575 and CVE-2025-4211 (qtbase) are listed
+# for 6.8 on download.qt.io but are already in 6.8.4's sources (verified
+# 2026-10-26: their diffs fail as already applied, and the fixed code and
+# test fixtures are present). Nothing to apply. Same for the three 6.8.3-era
+# qtbase .patch files CVE-2025-5455 (qdataurl.cpp), CVE-2025-5992
+# (qcolortransfergeneric_p.h) and CVE-2025-6338 (schannel TLS): verified
+# 2026-10-27, each reverse-applies cleanly to a pristine 6.8.4 tree.
 Set-WorkingDir $MegaQtSrcDir
 $versionPatchDir = Join-Path $MegaPatchesDir $MegaQtVer
 if (Test-Path -LiteralPath $versionPatchDir) {
