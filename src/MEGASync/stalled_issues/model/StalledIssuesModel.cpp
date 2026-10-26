@@ -486,11 +486,16 @@ void StalledIssuesModel::appendCachedIssuesToModel(
                         &StalledIssuesModel::onAsyncIssueSolvingFinished,
                         Qt::UniqueConnection);
 
-                connect(issue.getData().get(),
-                        &StalledIssue::dataUpdated,
-                        this,
-                        &StalledIssuesModel::onStalledIssueUpdated,
-                        Qt::UniqueConnection);
+                // Queued on purpose: dataUpdated is emitted from inside the delegate's
+                // sizeHint()/paint() path (UiItemUpdate -> resetUIUpdated) and the view answers
+                // dataChanged() synchronously with another sizeHint(), re-entering the widget
+                // cache while a header still has the old issue data under a new case.
+                connect(
+                    issue.getData().get(),
+                    &StalledIssue::dataUpdated,
+                    this,
+                    &StalledIssuesModel::onStalledIssueUpdated,
+                    static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::UniqueConnection));
             }
             else
             {
