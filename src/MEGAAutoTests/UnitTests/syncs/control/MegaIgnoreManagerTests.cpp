@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QStringConverter>
 #include <QTemporaryDir>
 #include <QTextStream>
 
@@ -68,12 +69,7 @@ protected:
         QFile file(filePath);
         REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
         QTextStream out(&file);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        // TODO QT6
         out.setEncoding(QStringConverter::Utf8);
-#else
-        out.setCodec("UTF-8");
-#endif
         out << contents;
         file.close();
     }
@@ -83,12 +79,7 @@ protected:
         QFile file(filePath);
         REQUIRE(file.open(QIODevice::ReadOnly));
         QTextStream in(&file);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        // TODO QT6
         in.setEncoding(QStringConverter::Utf8);
-#else
-        in.setCodec("UTF-8");
-#endif
         return in.readAll();
     }
 
