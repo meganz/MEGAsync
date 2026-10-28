@@ -1238,25 +1238,25 @@ modeselected:
   AccessControl::SetFileOwner "$INSTDIR\qml.rcc" "$USERNAME"
   AccessControl::GrantOnFile "$INSTDIR\qml.rcc" "$USERNAME" "GenericRead + GenericWrite"
 
-  File "${SRCDIR_MEGASYNC}\avcodec-61.dll"
-  AccessControl::SetFileOwner "$INSTDIR\avcodec-61.dll" "$USERNAME"
-  AccessControl::GrantOnFile "$INSTDIR\avcodec-61.dll" "$USERNAME" "GenericRead + GenericWrite"
+  File "${SRCDIR_MEGASYNC}\avcodec-62.dll"
+  AccessControl::SetFileOwner "$INSTDIR\avcodec-62.dll" "$USERNAME"
+  AccessControl::GrantOnFile "$INSTDIR\avcodec-62.dll" "$USERNAME" "GenericRead + GenericWrite"
 
-  File "${SRCDIR_MEGASYNC}\avformat-61.dll"
-  AccessControl::SetFileOwner "$INSTDIR\avformat-61.dll" "$USERNAME"
-  AccessControl::GrantOnFile "$INSTDIR\avformat-61.dll" "$USERNAME" "GenericRead + GenericWrite"
+  File "${SRCDIR_MEGASYNC}\avformat-62.dll"
+  AccessControl::SetFileOwner "$INSTDIR\avformat-62.dll" "$USERNAME"
+  AccessControl::GrantOnFile "$INSTDIR\avformat-62.dll" "$USERNAME" "GenericRead + GenericWrite"
 
-  File "${SRCDIR_MEGASYNC}\avutil-59.dll"
-  AccessControl::SetFileOwner "$INSTDIR\avutil-59.dll" "$USERNAME"
-  AccessControl::GrantOnFile "$INSTDIR\avutil-59.dll" "$USERNAME" "GenericRead + GenericWrite"
+  File "${SRCDIR_MEGASYNC}\avutil-60.dll"
+  AccessControl::SetFileOwner "$INSTDIR\avutil-60.dll" "$USERNAME"
+  AccessControl::GrantOnFile "$INSTDIR\avutil-60.dll" "$USERNAME" "GenericRead + GenericWrite"
 
-  File "${SRCDIR_MEGASYNC}\swscale-8.dll"
-  AccessControl::SetFileOwner "$INSTDIR\swscale-8.dll" "$USERNAME"
-  AccessControl::GrantOnFile "$INSTDIR\swscale-8.dll" "$USERNAME" "GenericRead + GenericWrite"
+  File "${SRCDIR_MEGASYNC}\swscale-9.dll"
+  AccessControl::SetFileOwner "$INSTDIR\swscale-9.dll" "$USERNAME"
+  AccessControl::GrantOnFile "$INSTDIR\swscale-9.dll" "$USERNAME" "GenericRead + GenericWrite"
 
-  File "${SRCDIR_MEGASYNC}\swresample-5.dll"
-  AccessControl::SetFileOwner "$INSTDIR\swresample-5.dll" "$USERNAME"
-  AccessControl::GrantOnFile "$INSTDIR\swresample-5.dll" "$USERNAME" "GenericRead + GenericWrite"
+  File "${SRCDIR_MEGASYNC}\swresample-6.dll"
+  AccessControl::SetFileOwner "$INSTDIR\swresample-6.dll" "$USERNAME"
+  AccessControl::GrantOnFile "$INSTDIR\swresample-6.dll" "$USERNAME" "GenericRead + GenericWrite"
 
 
 
@@ -1579,13 +1579,23 @@ Section Uninstall
   Delete "$INSTDIR\Resources_qml.rcc"
   Delete "$INSTDIR\qml.rcc"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\NSIS.Library.RegTool*.exe"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avcodec-62.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avformat-62.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avutil-60.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\swscale-9.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\swresample-6.dll"
+
+  ;Still remove old DLLs though we no longer produce them (non-VCPKG may still produce them)
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avcodec-61.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avformat-61.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avutil-59.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\swscale-8.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\swresample-5.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avcodec-59.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avformat-59.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avutil-57.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\swscale-6.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\swresample-4.dll"
-
-  ;Still remove old DLLs though we no longer produce them (non-VCPKG may still produce them)
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avcodec-57.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avformat-57.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avutil-55.dll"
