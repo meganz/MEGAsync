@@ -614,8 +614,9 @@ Function .onInit
   ${EndIf}
   !endif
 
-  ${IfNot} ${AtLeastWin10}
-	!insertmacro ExitWithError ${ERROR_WINDOWS_VERSION_TOO_OLD} "This MEGA Desktop App installer is for Windows 10 or above"
+  ; Windows 10 1809 (build 17763) is the minimum supported by Qt 6
+  ${IfNot} ${AtLeastBuild} 17763
+	!insertmacro ExitWithError ${ERROR_WINDOWS_VERSION_TOO_OLD} "This MEGA Desktop App installer is for Windows 10 version 1809 or above"
   ${EndIf}
 
   ;${GetTime} "" "L" $0 $1 $2 $3 $4 $5 $6

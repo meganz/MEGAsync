@@ -11,6 +11,7 @@
 #include "UpdateTask.h"
 
 #include <QFontDatabase>
+#include <QOperatingSystemVersion>
 #include <QQuickStyle>
 #include <QSaveFile>
 #include <QThread>
@@ -379,6 +380,22 @@ int main(int argc, char *argv[])
         preferences->initialize(MegaApplication::applicationDataPath());
         sendUninstallEvent(preferences);
         return 0;
+    }
+#endif
+
+#ifdef WIN32
+    // Qt 6 needs Windows 10 1809 or later: its Windows platform plugin imports APIs that
+    // older builds lack, so the application would fail to start with an obscure Qt error.
+    // Checked before any Qt GUI object exists, and after the uninstall branch so that an
+    // unsupported system can still uninstall. Builds older than 1607 never get here:
+    // Qt6Gui and Qt6Widgets already fail to load, before main() runs.
+    if (QOperatingSystemVersion::current() < QOperatingSystemVersion::Windows10_1809)
+    {
+        MessageBoxW(NULL,
+                    L"MEGA Desktop App requires Windows 10 version 1809 or above.",
+                    L"MEGA Desktop App",
+                    MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
+        return 1;
     }
 #endif
 

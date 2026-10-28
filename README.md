@@ -15,7 +15,7 @@ https://mega.io/syncing
 
 # Supported Platforms
 
-The minimum version of Windows required at the moment is Windows 10.
+The minimum version of Windows required at the moment is Windows 10 version 1809 (October 2018 Update).
 The minimum version of Windows Server required at the moment is Windows Server 2019.
 The minimum version of macOS required at the moment is macOS Monterey 12. 
 
