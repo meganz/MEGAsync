@@ -17,11 +17,7 @@ void updateExplorer();
 
 bool haveModernContextMenu();
 
-// Security and Identity
-void resetAcl();
-
 // Paths
-const std::wstring GetMEGADesktopAppPath();
 const std::wstring GetContextMenuPath();
 const std::wstring GetExecutingModuleName();
 void log(const std::wstring& file, const std::wstring& message);

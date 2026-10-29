@@ -79,27 +79,6 @@ bool haveModernContextMenu()
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
-// Security and Identity
-void resetAcl()
-{
-    auto acl = (PACL)malloc(sizeof(ACL));
-
-    if (acl)
-    {
-        InitializeAcl(acl, sizeof(ACL), ACL_REVISION);
-        SetNamedSecurityInfoW(const_cast<LPWSTR>(GetMEGADesktopAppPath().c_str()),
-                              SE_FILE_OBJECT,
-                              DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
-                              NULL,
-                              NULL,
-                              acl,
-                              NULL);
-
-        free(acl);
-    }
-}
-
-/////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Paths
 const std::filesystem::path GetModulePath(HMODULE inst, bool onlyFileName)
 {
@@ -110,12 +89,6 @@ const std::filesystem::path GetModulePath(HMODULE inst, bool onlyFileName)
         PathStripPathW(pathBuffer);
     }
     return std::filesystem::path(pathBuffer);
-}
-
-const std::wstring GetMEGADesktopAppPath()
-{
-    std::filesystem::path modulePath = GetModulePath(g_hInst, false);
-    return modulePath.parent_path().parent_path().wstring();
 }
 
 const std::wstring GetContextMenuPath()

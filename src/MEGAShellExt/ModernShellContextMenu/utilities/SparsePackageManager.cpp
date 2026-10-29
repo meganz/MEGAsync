@@ -71,10 +71,9 @@ HRESULT SparsePackageManager::UnregisterSparsePackage()
         return deployResult.ExtendedErrorCode();
     }
 
-    // After unregistering the sparse package, we reset the folder permissions of the folder where
-    // we are installed.
-    Utilities::resetAcl();
-
+    // Windows leaves the access entries the package added to the install folder; they are reused
+    // when the package is registered again and go with the folder at uninstall, so leave the
+    // folder permissions alone.
     return S_OK;
 }
 
