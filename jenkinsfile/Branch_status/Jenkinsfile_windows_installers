@@ -39,6 +39,7 @@ pipeline {
                 script {
                     windows_sources_workspace = WORKSPACE
                     def branchToCheckout = ''
+                    sdk_is_pin = false
 
                     if (env.SDK_BRANCH && env.SDK_BRANCH != ' ') {
                         branchToCheckout = env.SDK_BRANCH
@@ -49,6 +50,7 @@ pipeline {
                     } else {
                         def status = sh(script: "git submodule status src/MEGASync/mega", returnStdout: true).trim()
                         branchToCheckout = status.tokenize(' ')[0].substring(1)
+                        sdk_is_pin = true
                     }
                     dir('src\\MEGASync\\mega') {
                         sh "echo Cloning SDK branch ${branchToCheckout}"
@@ -64,9 +66,50 @@ pipeline {
                 }
             }
         }
+        stage('Use the SDK vcpkg baseline') {
+            // The submodule pin builds with our own baseline; any other SDK is built as it proposes.
+            when { expression { !sdk_is_pin } }
+            steps {
+                dir(windows_sources_workspace) {
+                    script {
+                        // When the SDK's vcpkg baseline differs from ours, use the SDK's. Only this
+                        // workspace's vcpkg.json changes; overrides stay ours, and prepare_vcpkg.sh
+                        // then gives this build the folder of that baseline.
+                        def baselines = sh(returnStdout: true, script: '''
+                            baseline_of() { grep -o '"builtin-baseline"[^,}]*' "$1" 2> /dev/null | grep -oE '[0-9a-f]{40}' || true; }
+                            ours="$(baseline_of vcpkg.json)"
+                            sdks="$(baseline_of src/MEGASync/mega/vcpkg.json)"
+                            if [ -z "$ours" ] || [ -z "$sdks" ]; then
+                                echo "No builtin-baseline in vcpkg.json or src/MEGASync/mega/vcpkg.json" >&2
+                                exit 1
+                            fi
+                            if [ "$ours" != "$sdks" ]; then
+                                sed '/"builtin-baseline"/s/'"$ours"'/'"$sdks"'/' vcpkg.json > vcpkg.json.tmp && mv vcpkg.json.tmp vcpkg.json
+                                grep -q "$sdks" vcpkg.json
+                                echo "vcpkg.json now uses the SDK baseline $sdks instead of $ours" >&2
+                            fi
+                            echo "OWN_BASELINE=$ours"
+                            echo "SDK_BASELINE=$sdks"
+                        ''').trim()
+                        def ours = ''
+                        def sdks = ''
+                        for (line in baselines.readLines()) {
+                            if (line.startsWith('OWN_BASELINE=')) {
+                                ours = line.substring('OWN_BASELINE='.length()).trim()
+                            } else if (line.startsWith('SDK_BASELINE=')) {
+                                sdks = line.substring('SDK_BASELINE='.length()).trim()
+                            }
+                        }
+                        if (ours != sdks) {
+                            def note = "vcpkg baseline from the SDK: ${sdks.substring(0, 8)} (own: ${ours.substring(0, 8)})"
+                            currentBuild.description = currentBuild.description ? "${currentBuild.description} | ${note}" : note
+                        }
+                    }
+                }
+            }
+        }
         stage ('Build Windows installers'){
             environment{
-                MEGA_VCPKGPATH  = "${windows_sources_workspace}\\..\\vcpkg"
                 //QT path is automatically changed to x86 with nsis when needed
                 MEGA_QTPATH = "C:\\Qt\\Qt5.15.17\\5.15.17\\x64"
                 LAF_TOKEN = credentials('MEGASYNC_LAF_TOKEN')
@@ -74,15 +117,60 @@ pipeline {
             }
             steps {
                 gitlabCommitStatus (name: 'Build windows packages'){
-                    dir(windows_sources_workspace){
-                        bat """
-                            mkdir tmp
-                            set _MSPDBSRV_ENDPOINT_= ${BUILD_TAG}
-                            set TMP=${Workspace}\\tmp
-                            set TEMP=${Workspace}\\tmp
-                            set TMPDIR=${Workspace}\\tmp   
-                            full_build_process.cmd ${params.ARCHITECTURE} 2 true
-                        """
+                    // One vcpkg folder per baseline next to the workspace, see prepare_vcpkg.sh.
+                    // The script takes its own lock, but vcpkg fails instead of waiting when another
+                    // build is installing in the same folder: this lock makes a second build on this
+                    // node wait for its turn. MEGAcmd uses the same name, so both apps take turns.
+                    lock(resource: "vcpkg-${env.NODE_NAME}") {
+                        dir(windows_sources_workspace){
+                            script {
+                                // Branches older than the script do not have it: take it from develop.
+                                sh "test -f prepare_vcpkg.sh || git show origin/develop:prepare_vcpkg.sh > prepare_vcpkg.sh"
+                                def vcpkgInfo = sh(script: "bash prepare_vcpkg.sh", returnStdout: true).trim()
+                                // Empty unless printed: a script older than the leases prints no VCPKG_LEASE.
+                                vcpkg_root = ''
+                                vcpkg_commit = ''
+                                vcpkg_downloads = ''
+                                vcpkg_lease = ''
+                                for (line in vcpkgInfo.readLines()) {
+                                    if (line.startsWith('VCPKG_ROOT=')) {
+                                        vcpkg_root = line.substring('VCPKG_ROOT='.length()).trim()
+                                    } else if (line.startsWith('VCPKG_COMMIT=')) {
+                                        vcpkg_commit = line.substring('VCPKG_COMMIT='.length()).trim()
+                                    } else if (line.startsWith('VCPKG_DOWNLOADS=')) {
+                                        vcpkg_downloads = line.substring('VCPKG_DOWNLOADS='.length()).trim()
+                                    } else if (line.startsWith('VCPKG_LEASE=')) {
+                                        vcpkg_lease = line.substring('VCPKG_LEASE='.length()).trim()
+                                    }
+                                }
+                                if (!vcpkg_root || !vcpkg_commit) {
+                                    error "prepare_vcpkg.sh did not print VCPKG_ROOT and VCPKG_COMMIT"
+                                }
+                                def vcpkgNote = "vcpkg ${vcpkg_commit.substring(0, 8)}"
+                                currentBuild.description = currentBuild.description ? "${currentBuild.description} | ${vcpkgNote}" : vcpkgNote
+                            }
+                        }
+                        script {
+                            try {
+                                withEnv(["MEGA_VCPKGPATH=${vcpkg_root}", "VCPKG_DOWNLOADS=${vcpkg_downloads}"]) {
+                                    dir(windows_sources_workspace){
+                                        bat """
+                                            mkdir tmp
+                                            set _MSPDBSRV_ENDPOINT_= ${BUILD_TAG}
+                                            set TMP=${Workspace}\\tmp
+                                            set TEMP=${Workspace}\\tmp
+                                            set TMPDIR=${Workspace}\\tmp
+                                            full_build_process.cmd ${params.ARCHITECTURE} 2 true
+                                        """
+                                    }
+                                }
+                            } finally {
+                                dir(windows_sources_workspace){
+                                    def leaseArg = vcpkg_lease ? " --lease ${vcpkg_lease}" : ''
+                                    sh "bash prepare_vcpkg.sh --clean-build-dirs${leaseArg}"
+                                }
+                            }
+                        }
                     }
                 }
             }

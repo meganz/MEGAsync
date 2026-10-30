@@ -38,6 +38,7 @@ pipeline {
                 script {
                     macos_sources_workspace = WORKSPACE
                     def branchToCheckout = ''
+                    sdk_is_pin = false
 
                     if (env.SDK_BRANCH && env.SDK_BRANCH != ' ') {
                         branchToCheckout = env.SDK_BRANCH
@@ -46,6 +47,7 @@ pipeline {
                     } else {
                         def status = sh(script: "git submodule status src/MEGASync/mega", returnStdout: true).trim()
                         branchToCheckout = status.tokenize(' ')[0].substring(1)
+                        sdk_is_pin = true
                     }
 
                     dir('src/MEGASync/mega') {
@@ -62,30 +64,114 @@ pipeline {
                 }
             }
         }
+        stage('Use the SDK vcpkg baseline') {
+            // The submodule pin builds with our own baseline; any other SDK is built as it proposes.
+            when { expression { !sdk_is_pin } }
+            steps {
+                dir(macos_sources_workspace) {
+                    script {
+                        // When the SDK's vcpkg baseline differs from ours, use the SDK's. Only this
+                        // workspace's vcpkg.json changes; overrides stay ours, and prepare_vcpkg.sh
+                        // then gives this build the folder of that baseline.
+                        def baselines = sh(returnStdout: true, script: '''
+                            baseline_of() { grep -o '"builtin-baseline"[^,}]*' "$1" 2> /dev/null | grep -oE '[0-9a-f]{40}' || true; }
+                            ours="$(baseline_of vcpkg.json)"
+                            sdks="$(baseline_of src/MEGASync/mega/vcpkg.json)"
+                            if [ -z "$ours" ] || [ -z "$sdks" ]; then
+                                echo "No builtin-baseline in vcpkg.json or src/MEGASync/mega/vcpkg.json" >&2
+                                exit 1
+                            fi
+                            if [ "$ours" != "$sdks" ]; then
+                                sed '/"builtin-baseline"/s/'"$ours"'/'"$sdks"'/' vcpkg.json > vcpkg.json.tmp && mv vcpkg.json.tmp vcpkg.json
+                                grep -q "$sdks" vcpkg.json
+                                echo "vcpkg.json now uses the SDK baseline $sdks instead of $ours" >&2
+                            fi
+                            echo "OWN_BASELINE=$ours"
+                            echo "SDK_BASELINE=$sdks"
+                        ''').trim()
+                        def ours = ''
+                        def sdks = ''
+                        for (line in baselines.readLines()) {
+                            if (line.startsWith('OWN_BASELINE=')) {
+                                ours = line.substring('OWN_BASELINE='.length()).trim()
+                            } else if (line.startsWith('SDK_BASELINE=')) {
+                                sdks = line.substring('SDK_BASELINE='.length()).trim()
+                            }
+                        }
+                        if (ours != sdks) {
+                            def note = "vcpkg baseline from the SDK: ${sdks.substring(0, 8)} (own: ${ours.substring(0, 8)})"
+                            currentBuild.description = currentBuild.description ? "${currentBuild.description} | ${note}" : note
+                        }
+                    }
+                }
+            }
+        }
         stage ('Build macOS packages'){
             environment{
-                VCPKGPATH  = "${env.HOME}/jenkins/vcpkg"
                 QT_BASE_PATH = "${env.HOME}/Qt-build/5.15.17/5.15.17"
                 MEGA_CRASH_BACKEND_URL = credentials('MEGA_CRASH_URL')
             }
             steps {
                 gitlabCommitStatus (name: 'Build macOS packages'){
-                    dir(macos_sources_workspace){
-                        sh "sed -i'' -e 's/sysctl -n hw.ncpu/echo 2/g'  installer_mac.sh"
-                        script {
-                            def commonArgs = params.IS_RELEASE_CANDIDATE == true ? "--build-cmake --sign-adhoc --create-dmg" : "--build-cmake"
-
-                            if (params.ARM64 == true) {
-                                env.MEGAQTPATH = "${QT_BASE_PATH}/arm64"
-                                sh "./installer_mac.sh ${commonArgs}"
-                            }
-                            
-                            if (params.X86_64 == true) {
-                                env.MEGAQTPATH = "${QT_BASE_PATH}/x86_64"
-                                sh "./installer_mac.sh ${commonArgs} --arch x86_64"
+                    // One vcpkg folder per baseline next to the workspace, see prepare_vcpkg.sh.
+                    // The script takes its own lock, but vcpkg fails instead of waiting when another
+                    // build is installing in the same folder: this lock makes a second build on this
+                    // node wait for its turn. MEGAcmd uses the same name, so both apps take turns.
+                    lock(resource: "vcpkg-${env.NODE_NAME}") {
+                        dir(macos_sources_workspace){
+                            script {
+                                // Branches older than the script do not have it: take it from develop.
+                                sh "test -f prepare_vcpkg.sh || git show origin/develop:prepare_vcpkg.sh > prepare_vcpkg.sh"
+                                def vcpkgInfo = sh(script: "bash prepare_vcpkg.sh", returnStdout: true).trim()
+                                // Empty unless printed: a script older than the leases prints no VCPKG_LEASE.
+                                vcpkg_root = ''
+                                vcpkg_commit = ''
+                                vcpkg_downloads = ''
+                                vcpkg_lease = ''
+                                for (line in vcpkgInfo.readLines()) {
+                                    if (line.startsWith('VCPKG_ROOT=')) {
+                                        vcpkg_root = line.substring('VCPKG_ROOT='.length()).trim()
+                                    } else if (line.startsWith('VCPKG_COMMIT=')) {
+                                        vcpkg_commit = line.substring('VCPKG_COMMIT='.length()).trim()
+                                    } else if (line.startsWith('VCPKG_DOWNLOADS=')) {
+                                        vcpkg_downloads = line.substring('VCPKG_DOWNLOADS='.length()).trim()
+                                    } else if (line.startsWith('VCPKG_LEASE=')) {
+                                        vcpkg_lease = line.substring('VCPKG_LEASE='.length()).trim()
+                                    }
+                                }
+                                if (!vcpkg_root || !vcpkg_commit) {
+                                    error "prepare_vcpkg.sh did not print VCPKG_ROOT and VCPKG_COMMIT"
+                                }
+                                def vcpkgNote = "vcpkg ${vcpkg_commit.substring(0, 8)}"
+                                currentBuild.description = currentBuild.description ? "${currentBuild.description} | ${vcpkgNote}" : vcpkgNote
                             }
                         }
+                        script {
+                            try {
+                                // One prepared folder serves both architectures: the triplet picks the installed tree.
+                                withEnv(["VCPKGPATH=${vcpkg_root}", "VCPKG_DOWNLOADS=${vcpkg_downloads}"]) {
+                                    dir(macos_sources_workspace){
+                                        sh "sed -i'' -e 's/sysctl -n hw.ncpu/echo 2/g'  installer_mac.sh"
+                                        def commonArgs = params.IS_RELEASE_CANDIDATE == true ? "--build-cmake --sign-adhoc --create-dmg" : "--build-cmake"
 
+                                        if (params.ARM64 == true) {
+                                            env.MEGAQTPATH = "${QT_BASE_PATH}/arm64"
+                                            sh "./installer_mac.sh ${commonArgs}"
+                                        }
+
+                                        if (params.X86_64 == true) {
+                                            env.MEGAQTPATH = "${QT_BASE_PATH}/x86_64"
+                                            sh "./installer_mac.sh ${commonArgs} --arch x86_64"
+                                        }
+                                    }
+                                }
+                            } finally {
+                                dir(macos_sources_workspace){
+                                    def leaseArg = vcpkg_lease ? " --lease ${vcpkg_lease}" : ''
+                                    sh "bash prepare_vcpkg.sh --clean-build-dirs${leaseArg}"
+                                }
+                            }
+                        }
                     }
                 }
             }
