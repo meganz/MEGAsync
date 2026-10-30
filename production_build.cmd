@@ -1,5 +1,6 @@
 IF [%MEGA_VCPKGPATH%]==[] (
-	SET MEGA_VCPKGPATH=C:\Users\build\MEGA\build-MEGASync\3rdParty\vcpkg
+	echo "Error: MEGA_VCPKGPATH environment variable is not set. Please set it."
+	exit /b 1
 )
 
 IF [%MEGA_QTPATH%]==[] (
