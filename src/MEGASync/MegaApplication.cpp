@@ -2697,6 +2697,22 @@ void MegaApplication::cleanAll()
     deleteMenu(infoDialogMenu);
     deleteMenu(guestMenu);
 
+    // The tray menus are QObject children of this application, so without this they would
+    // only be destroyed in ~QObject, after ~QApplication: TrayGuestMenu then deletes its QMenu
+    // with no QApplication alive. Deferred so the DeferredDelete flush below destroys them.
+    if (mTrayGuestMenu)
+    {
+        mTrayGuestMenu->deleteLater();
+        mTrayGuestMenu = nullptr;
+    }
+#ifdef _WIN32
+    if (mWinTrayMenu)
+    {
+        mWinTrayMenu->deleteLater();
+        mWinTrayMenu = nullptr;
+    }
+#endif
+
     removeSyncsAndBackupsMenus();
 
     preferences->setLastExit(QDateTime::currentMSecsSinceEpoch());
