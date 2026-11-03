@@ -388,8 +388,11 @@ int main(int argc, char *argv[])
     // older builds lack, so the application would fail to start with an obscure Qt error.
     // Checked before any Qt GUI object exists, and after the uninstall branch so that an
     // unsupported system can still uninstall. Builds older than 1607 never get here:
-    // Qt6Gui and Qt6Widgets already fail to load, before main() runs.
-    if (QOperatingSystemVersion::current() < QOperatingSystemVersion::Windows10_1809)
+    // Qt6Gui and Qt6Widgets already fail to load, before main() runs. So a version older
+    // than Windows 10 can only come from compatibility mode, which makes
+    // QOperatingSystemVersion report Windows 8 or older on any system: it is not checked.
+    const auto osVersion = QOperatingSystemVersion::current();
+    if (osVersion.majorVersion() == 10 && osVersion < QOperatingSystemVersion::Windows10_1809)
     {
         MessageBoxW(NULL,
                     L"MEGA Desktop App requires Windows 10 version 1809 or above.",
