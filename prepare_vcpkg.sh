@@ -48,6 +48,9 @@ while [ $# -gt 0 ]; do
 done
 
 if command -v cygpath > /dev/null; then
+    # Jenkins runs this with System32 ahead of Git's tools in PATH, and the find there is
+    # the Windows one, which takes none of the options used here.
+    PATH="/usr/bin:$PATH"
     base="$(cygpath -u "$base")"
 fi
 mkdir -p "$base"
