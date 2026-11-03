@@ -9,7 +9,6 @@
 // Windows Header Files
 #include <Unknwn.h>
 
-#include <aclapi.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <shobjidl_core.h>
