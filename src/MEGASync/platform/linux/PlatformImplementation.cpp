@@ -436,8 +436,9 @@ QString PlatformImplementation::getWindowManagerName()
 
     if (!cached)
     {
-        // The previous method failed. We are most probably on Wayland.
-        // Try to get info from environment.
+        // Only the environment is used: Qt 6 has no QX11Info, and the X server round-trips
+        // (_NET_WM_NAME) crashed in the xcb plugin on degraded connections. The tiling WMs
+        // isTilingWindowManager() looks for are detected from their own variables first.
         wmName = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
         cached = !wmName.isEmpty();
     }
