@@ -426,7 +426,6 @@ protected:
     MegaMenuItemAction* filesAction;
     MegaMenuItemAction* MEGAWebAction;
     MegaMenuItemAction* updateAction = nullptr;
-    MegaMenuItemAction* aboutAction = nullptr;
     QPointer<SyncsMenu> mSyncs2waysMenu;
     QPointer<SyncsMenu> mBackupsMenu;
 
