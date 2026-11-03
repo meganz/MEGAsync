@@ -39,6 +39,7 @@ set(UNIT_TEST_FILES
     StringConversions.h
     TestSingletons.h
     ScaleFactorManagerTests.cpp
+    control/ConnectivityMonitorTests.cpp
     control/TransferBatchTests.cpp
     control/TransferRemainingTimeTests.cpp
     control/RegistryHiveReaderTests.cpp

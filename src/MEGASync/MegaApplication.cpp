@@ -786,10 +786,10 @@ void MegaApplication::initialize()
     connect(periodicTasksTimer, SIGNAL(timeout()), this, SLOT(periodicTasks()));
     periodicTasksTimer->start(Preferences::STATE_REFRESH_INTERVAL_MS);
 
-    // Event-driven connectivity via QNetworkInformation. The native backend pushes
-    // reachability changes immediately, replacing the old periodic QNetworkInterface
-    // poll. updateTrayIcon() consumes `networkConnectivity` (see the
-    // !networkConnectivity branch) and flips the icon to "offline".
+    // Connectivity via QNetworkInformation, plus a periodic check of the active addresses
+    // for network changes that keep the machine online (see ConnectivityMonitor).
+    // updateTrayIcon() consumes `networkConnectivity` (see the !networkConnectivity branch)
+    // and flips the icon to "offline".
     mConnectivityMonitor = new ConnectivityMonitor(this);
     connect(mConnectivityMonitor,
             &ConnectivityMonitor::connectivityChanged,
@@ -797,25 +797,24 @@ void MegaApplication::initialize()
             [this](bool online)
             {
                 networkConnectivity = online;
-
-                // Connectivity restored: force the SDK to drop now-stale connections
-                // and re-establish them immediately instead of waiting for its own
-                // retry backoff.
-                if (online)
-                {
-                    MegaApi::log(MegaApi::LOG_LEVEL_INFO,
-                                 "Reconnecting after network connectivity was restored");
-                    if (megaApi)
-                    {
-                        megaApi->retryPendingConnections(true, true);
-                    }
-                    if (megaApiFolders)
-                    {
-                        megaApiFolders->retryPendingConnections(true, true);
-                    }
-                }
-
                 updateTrayIcon();
+            });
+    connect(mConnectivityMonitor,
+            &ConnectivityMonitor::networkChanged,
+            this,
+            [this]()
+            {
+                // Connections opened on the previous network may be stale: force the SDK to
+                // drop them and reconnect now instead of waiting for its own retry backoff.
+                MegaApi::log(MegaApi::LOG_LEVEL_INFO, "Reconnecting after a network change");
+                if (megaApi)
+                {
+                    megaApi->retryPendingConnections(true, true);
+                }
+                if (megaApiFolders)
+                {
+                    megaApiFolders->retryPendingConnections(true, true);
+                }
             });
 
     mConnectivityMonitor->start();
