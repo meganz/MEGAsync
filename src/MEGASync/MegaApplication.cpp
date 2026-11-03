@@ -796,6 +796,11 @@ void MegaApplication::initialize()
             this,
             [this](bool online)
             {
+                if (appfinished)
+                {
+                    return;
+                }
+
                 networkConnectivity = online;
                 updateTrayIcon();
             });
@@ -804,6 +809,11 @@ void MegaApplication::initialize()
             this,
             [this]()
             {
+                if (appfinished)
+                {
+                    return;
+                }
+
                 // Connections opened on the previous network may be stale: force the SDK to
                 // drop them and reconnect now instead of waiting for its own retry backoff.
                 MegaApi::log(MegaApi::LOG_LEVEL_INFO, "Reconnecting after a network change");
@@ -2653,6 +2663,10 @@ void MegaApplication::cleanAll()
     qInstallMessageHandler(0);
 
     periodicTasksTimer->stop();
+    if (mConnectivityMonitor)
+    {
+        mConnectivityMonitor->stop();
+    }
     stopUpdateTask();
     Platform::getInstance()->stopShellDispatcher();
 
