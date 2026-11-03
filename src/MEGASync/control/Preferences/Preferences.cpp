@@ -2243,7 +2243,9 @@ QStringList Preferences::getPreviousCrashes()
         mSettings->endGroup();
         currentAccount = mSettings->value(currentAccountKey).toString();
     }
-    previousCrashes = mSettings->value(previousCrashesKey).toString().split(QString::fromLatin1("\n", Qt::SkipEmptyParts));
+    previousCrashes = mSettings->value(previousCrashesKey)
+                          .toString()
+                          .split(QString::fromLatin1("\n"), Qt::SkipEmptyParts);
     if (!currentAccount.isEmpty())
     {
         mSettings->beginGroup(currentAccount);
