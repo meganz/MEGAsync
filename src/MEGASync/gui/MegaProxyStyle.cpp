@@ -105,6 +105,10 @@ void MegaProxyStyle::drawPrimitive(QStyle::PrimitiveElement element, const QStyl
         }
     }
 
+    // Deliberately for every tree view (node selector, transfers, stalled issues, notifications):
+    // they paint their own item and row backgrounds (delegates, hover manager, style sheets).
+    // Qt 6 native styles, notably windows11, would add their own hover/selection panels under
+    // them.
     if ((element == QStyle::PE_PanelItemViewItem || element == QStyle::PE_PanelItemViewRow) &&
         dynamic_cast<const QTreeView*>(widget))
     {
