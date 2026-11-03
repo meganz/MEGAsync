@@ -118,9 +118,10 @@ pipeline {
             steps {
                 gitlabCommitStatus (name: 'Build windows packages'){
                     // One vcpkg folder per baseline next to the workspace, see prepare_vcpkg.sh.
-                    // The script takes its own lock, but vcpkg fails instead of waiting when another
-                    // build is installing in the same folder: this lock makes a second build on this
-                    // node wait for its turn. MEGAcmd uses the same name, so both apps take turns.
+                    // The script takes its own lock, and vcpkg waits on its own when another build
+                    // is installing in the same folder. This lock makes that wait visible here instead
+                    // of inside cmake, and keeps prepare, build and clean of one build together.
+                    // MEGAcmd uses the same name, so both apps take turns.
                     lock(resource: "vcpkg-${env.NODE_NAME}") {
                         dir(windows_sources_workspace){
                             script {

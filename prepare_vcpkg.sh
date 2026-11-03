@@ -20,9 +20,10 @@
 #                                                   and packages
 #
 # DIR defaults to the parent of the repository. Runs on the same DIR serialize on a
-# lock taken by this script. That lock only covers the script itself: vcpkg fails instead
-# of waiting when another build is installing in the same folder, so builds that can
-# overlap still need a lock around the whole build (in Jenkins, vcpkg-<node name>).
+# lock taken by this script. That lock only covers the script itself. vcpkg waits on its
+# own lock when another build is installing in the same folder, so overlapping builds
+# are safe; a lock around the whole build (in Jenkins, vcpkg-<node name>) only makes
+# that wait visible and keeps prepare, build and clean of one build together.
 # A lease marks the folder as in use between the two invocations; leases older than a
 # day are ignored, so a build that died without cleaning up does not block the cleanup
 # forever.
