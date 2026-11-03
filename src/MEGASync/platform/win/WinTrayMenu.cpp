@@ -91,7 +91,8 @@ void WinTrayMenu::rebuild(bool updateAvailable)
     }
     else if (!updateAvailable && mUpdate)
     {
-        delete mUpdate;
+        // Deferred: this can run while the native menu is open (WinNativeMenu::popup).
+        mUpdate->deleteLater();
         mUpdate = nullptr;
     }
     if (mUpdate)

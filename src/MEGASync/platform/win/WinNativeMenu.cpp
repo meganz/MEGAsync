@@ -15,6 +15,7 @@
 #include <QList>
 #include <QMenu>
 #include <QPixmap>
+#include <QPointer>
 #include <QScreen>
 #include <QtGui/private/qhighdpiscaling_p.h>
 
@@ -223,7 +224,7 @@ HWND ownerWindow()
 // command id (id = index + 1) to its QAction; `bitmaps` holds the icon DIBs to
 // free after the menu closes.
 HMENU buildMenu(const QList<QAction*>& actions,
-                std::vector<QAction*>& actionsById,
+                std::vector<QPointer<QAction>>& actionsById,
                 std::vector<HBITMAP>& bitmaps,
                 int iconSide)
 {
@@ -304,7 +305,10 @@ bool WinNativeMenu::popup(const QList<QAction*>& actions, const QRect& trayIconG
     GetCursorPos(&cursor);
 
     const int iconSide = menuIconSidePx();
-    std::vector<QAction*> actionsById;
+    // Guarded: TrackPopupMenuEx runs a modal loop in which Qt keeps processing events, so an
+    // action may be deleted while the menu is open (e.g. "Install update" once it no longer
+    // applies).
+    std::vector<QPointer<QAction>> actionsById;
     std::vector<HBITMAP> bitmaps;
     HMENU hmenu = buildMenu(actions, actionsById, bitmaps, iconSide);
     if (!hmenu)
@@ -354,7 +358,7 @@ bool WinNativeMenu::popup(const QList<QAction*>& actions, const QRect& trayIconG
 
     if (command >= 1 && command <= static_cast<UINT>(actionsById.size()))
     {
-        if (QAction* chosen = actionsById[command - 1])
+        if (QAction* chosen = actionsById[command - 1].data())
         {
             chosen->trigger();
         }
