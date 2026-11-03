@@ -130,7 +130,7 @@ void DialogOpener::showMessageDialog(QPointer<QmlMessageDialogWrapper> wrapper,
     }
 }
 
-void DialogOpener::keepMessageDialogOnTop(QWidget* justShown)
+void DialogOpener::keepMessageDialogOnTop(QWidget* justShown, bool activate)
 {
     // Several message dialogs can be open at once (see showMessageDialog). The newest one is
     // the modal that blocks the others, so it is the one to keep on top. Dialogs are appended
@@ -155,14 +155,16 @@ void DialogOpener::keepMessageDialogOnTop(QWidget* justShown)
     // needs no help anyway, since it shows (and self-raises, see
     // QmlDialog::placeAndRaise) after the window that was just shown.
     //
-    // Wayland ignores all of this: raise() is a no-op once a top-level is mapped,
+    // Wayland ignores the restacking: raise() is a no-op once a top-level is mapped,
     // and setTransientParent() never reaches the compositor. Racing callers must
     // hold their own window back instead — see
-    // QmlDialogManager::runUnblockedByMessageDialog().
+    // QmlDialogManager::runUnblockedByMessageDialog(). Activation does reach the
+    // compositor (xdg-activation), and spends the single-use token a tray action
+    // carries, hence activate = false for callers that need it for another window.
     QWidget* messageDialog = info->getDialog();
     if (messageDialog && messageDialog != justShown && info->isVisible())
     {
-        info->raise(true);
+        info->raise(true, activate);
     }
 }
 

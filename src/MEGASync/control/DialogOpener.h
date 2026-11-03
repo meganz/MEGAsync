@@ -315,8 +315,9 @@ public:
     // (macOS is immune: AppKit's modal session enforces the stacking natively).
     // Re-raises the newest open message dialog, if any. justShown: the dialog that
     // triggered the call, skipped so the message dialog is not re-raised over
-    // itself. Has no effect on Wayland — see the implementation.
-    static void keepMessageDialogOnTop(QWidget* justShown = nullptr);
+    // itself. activate = false only restacks it (see raiseAllDialogs()). The
+    // restacking has no effect on Wayland — see the implementation.
+    static void keepMessageDialogOnTop(QWidget* justShown = nullptr, bool activate = true);
 
     template <class ParentType>
     static void closeDialogsByParentClass()
@@ -531,7 +532,7 @@ public:
 
         // The loop raises in insertion order, which can leave the
         // application-modal message dialog under a newer window.
-        keepMessageDialogOnTop();
+        keepMessageDialogOnTop(nullptr, activate);
 
         if(anyRaised)
         {
