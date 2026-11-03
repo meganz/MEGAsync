@@ -73,15 +73,24 @@ release_lock() {
 
 take_lock() {
     local waited=0
-    local owner host pid
+    local owner host pid claim
     while ! mkdir "$lock_dir" 2> /dev/null; do
         owner="$(cat "$lock_dir/owner" 2> /dev/null || true)"
         host="${owner% *}"
         pid="${owner#* }"
         if [ -n "$owner" ] && [ "$host" = "$(hostname)" ] && ! kill -0 "$pid" 2> /dev/null; then
-            log "Discarding the lock left by process $pid, which is gone"
-            rm -rf "$lock_dir"
-            continue
+            # Other waiters may have seen the same dead owner, and one may already have
+            # discarded its lock and taken a new one. Renaming the owner file lets only one
+            # waiter claim it, and its content tells whether it is still the dead owner's.
+            claim="$lock_dir/owner.$$"
+            if mv "$lock_dir/owner" "$claim" 2> /dev/null; then
+                if [ "$(cat "$claim" 2> /dev/null)" = "$owner" ]; then
+                    log "Discarding the lock left by process $pid, which is gone"
+                    rm -rf "$lock_dir"
+                    continue
+                fi
+                mv "$claim" "$lock_dir/owner" 2> /dev/null || true
+            fi
         fi
         if [ "$waited" -ge "$lock_wait_seconds" ]; then
             log "Gave up waiting for $lock_dir, held by: ${owner:-unknown}"
@@ -150,6 +159,12 @@ if ! git -C "$store" cat-file -e "$commit^{commit}" 2> /dev/null; then
 fi
 git -C "$store" cat-file -e "$commit^{commit}"
 
+# Prints the commit $1 is at, or nothing when git cannot use it, as after vcpkg_git was
+# cloned again: its .git then points at worktree metadata that is gone.
+worktree_head() {
+    [ -f "$1/.git" ] && git -C "$1" rev-parse HEAD 2> /dev/null || true
+}
+
 # The stamp is written only once the checkout completed, so a folder without it was
 # left half-made by an interrupted run and cannot be trusted. git leaves the worktree of
 # an interrupted checkout locked, and removing a locked worktree takes --force twice.
@@ -157,12 +172,22 @@ if [ -d "$root" ] && [ ! -f "$root/$stamp_name" ]; then
     log "$root was left incomplete; recreating it"
     git -C "$store" worktree remove --force --force "$root" >&2 || rm -rf "$root"
 fi
+head=""
+if [ -d "$root" ]; then
+    head="$(worktree_head "$root")"
+    if [ -z "$head" ]; then
+        log "$root is not a usable worktree of $store; recreating it"
+        rm -rf "$root"
+    fi
+fi
 
 if [ ! -d "$root" ]; then
     git -C "$store" worktree prune
     log "Creating $root at $commit"
-    git -C "$store" worktree add --detach "$root" "$commit" >&2
-elif [ "$(git -C "$root" rev-parse HEAD)" != "$commit" ]; then
+    # prune keeps the locked entry an interrupted add leaves behind, and git refuses to add
+    # a worktree on such a path unless forced twice.
+    git -C "$store" worktree add --force --force --detach "$root" "$commit" >&2
+elif [ "$head" != "$commit" ]; then
     # Someone moved it. Put it back, and drop the tool so it is bootstrapped again.
     log "$root was not at $commit; checking it out again"
     git -C "$root" checkout --force --detach "$commit" >&2

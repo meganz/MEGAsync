@@ -168,7 +168,11 @@ pipeline {
                             } finally {
                                 dir(windows_sources_workspace){
                                     def leaseArg = vcpkg_lease ? " --lease ${vcpkg_lease}" : ''
-                                    sh "bash prepare_vcpkg.sh --clean-build-dirs${leaseArg}"
+                                    // A failed cleanup must neither fail the build nor hide its error;
+                                    // the next build at this baseline removes the folders again.
+                                    if (sh(script: "bash prepare_vcpkg.sh --clean-build-dirs${leaseArg}", returnStatus: true) != 0) {
+                                        echo "Could not clean the vcpkg build folders; leaving them for a later build"
+                                    }
                                 }
                             }
                         }

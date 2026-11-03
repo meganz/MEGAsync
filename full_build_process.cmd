@@ -29,9 +29,9 @@ IF NOT "%1" == "" (
 	)
 )
 
-IF [%MEGA_VCPKGPATH%]==[] (
+IF "%MEGA_VCPKGPATH%"=="" (
 	echo "Error: MEGA_VCPKGPATH environment variable is not set. Please set it."
-	goto Usage
+	exit /B 1
 )
 
 IF [%MEGA_QTPATH%]==[] (
