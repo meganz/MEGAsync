@@ -27,9 +27,8 @@ void ConnectivityMonitor::start()
     }
 
     // When the platform plugin is missing, Qt still loads a "dummy" backend whose
-    // reachability() is permanently Unknown. Seeding from it would pin the app
-    // offline, so only trust a backend that actually reports reachability;
-    // otherwise stay online by default.
+    // reachability() is permanently Unknown, so only listen to a backend that
+    // actually reports reachability; otherwise stay online by default.
     if (!info->supports(QNetworkInformation::Feature::Reachability))
     {
         MegaApi::log(MegaApi::LOG_LEVEL_WARNING,
@@ -58,7 +57,10 @@ void ConnectivityMonitor::start()
 
 bool ConnectivityMonitor::reachabilityIsOnline(QNetworkInformation::Reachability reachability)
 {
-    return reachability == QNetworkInformation::Reachability::Online;
+    // Only a definite "no network" counts as offline. Local and Site mean the OS' own internet
+    // probe failed, which is common behind corporate proxies and firewalls even though MEGA is
+    // reachable; Unknown means the backend cannot tell.
+    return reachability != QNetworkInformation::Reachability::Disconnected;
 }
 
 void ConnectivityMonitor::onReachabilityChanged(QNetworkInformation::Reachability reachability)
