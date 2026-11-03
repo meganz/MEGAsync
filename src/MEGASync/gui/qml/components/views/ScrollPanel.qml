@@ -54,8 +54,8 @@ Item {
             }
         }
 
-        QmlScrollBar.vertical: scrollbarVertical
-        QmlScrollBar.horizontal: scrollbarHorizontal
+        Qml.ScrollBar.vertical: scrollbarVertical
+        Qml.ScrollBar.horizontal: scrollbarHorizontal
     }
 
     ScrollBar {
