@@ -5835,9 +5835,17 @@ void MegaApplication::trayIconActivated(QSystemTrayIcon::ActivationReason reason
     {
         return;
     }
-    if (AppState::instance()->getAppState() == AppState::INIT ||
-        AppState::instance()->getAppState() == AppState::FINISHED)
+    const auto appState = AppState::instance()->getAppState();
+    if (appState == AppState::INIT || appState == AppState::FINISHED)
     {
+#ifdef _WIN32
+        // Qt is given no context menu on Windows (see updateTrayIconMenu()), so the native
+        // one must be shown from here in every state where a menu applies, INIT included.
+        if (reason == QSystemTrayIcon::Context && appState == AppState::INIT)
+        {
+            showWinTrayContextMenu();
+        }
+#endif
         return;
     }
 
@@ -5849,6 +5857,12 @@ void MegaApplication::trayIconActivated(QSystemTrayIcon::ActivationReason reason
         {
             QmlDialogManager::instance()->raiseGuestDialog();
         }
+#ifdef _WIN32
+        else if (reason == QSystemTrayIcon::Context)
+        {
+            showWinTrayContextMenu();
+        }
+#endif
         return;
     }
 
@@ -5882,6 +5896,15 @@ void MegaApplication::trayIconActivated(QSystemTrayIcon::ActivationReason reason
 
     if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::Context)
     {
+#ifdef _WIN32
+        // Before the InfoDialog check: without one (logged out), the guest menu still applies.
+        if (reason == QSystemTrayIcon::Context)
+        {
+            showWinTrayContextMenu();
+            return;
+        }
+#endif
+
         if (!infoDialog)
         {
             if (reason == QSystemTrayIcon::Trigger)
@@ -5904,29 +5927,12 @@ void MegaApplication::trayIconActivated(QSystemTrayIcon::ActivationReason reason
             return;
         }
 
-#ifdef _WIN32
-        if (reason == QSystemTrayIcon::Context)
-        {
-            // Both menus are native on Windows: logged-in vs guest/blocked.
-            if (mWinTrayMenuActive)
-            {
-                if (mWinTrayMenu)
-                {
-                    mWinTrayMenu->popup();
-                }
-            }
-            else if (mTrayGuestMenu)
-            {
-                mTrayGuestMenu->popup();
-            }
-            return;
-        }
-#elif !defined(__APPLE__)
+#if !defined(_WIN32) && !defined(__APPLE__)
         if (reason == QSystemTrayIcon::Context)
         {
             return;
         }
-#endif /* ! __APPLE__ */
+#endif
 
 #ifdef Q_OS_LINUX
         if (infoDialogMenu && infoDialogMenu->isVisible())
@@ -5952,6 +5958,24 @@ void MegaApplication::trayIconActivated(QSystemTrayIcon::ActivationReason reason
     }
 #endif
 }
+
+#ifdef _WIN32
+void MegaApplication::showWinTrayContextMenu()
+{
+    // Both menus are native on Windows: logged-in vs guest/blocked.
+    if (mWinTrayMenuActive)
+    {
+        if (mWinTrayMenu)
+        {
+            mWinTrayMenu->popup();
+        }
+    }
+    else if (mTrayGuestMenu)
+    {
+        mTrayGuestMenu->popup();
+    }
+}
+#endif
 
 void MegaApplication::openFirstActiveSync()
 {

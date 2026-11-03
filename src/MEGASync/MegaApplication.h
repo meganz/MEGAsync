@@ -588,6 +588,11 @@ private:
     bool dontAskForExitConfirmation(bool force);
     void exitApplication();
     void openFirstActiveSync();
+#ifdef _WIN32
+    // Shows the native tray context menu for the current state: the logged-in
+    // menu or the guest menu (see mWinTrayMenuActive).
+    void showWinTrayContextMenu();
+#endif
 
     QString getDefaultUploadPath();
 
