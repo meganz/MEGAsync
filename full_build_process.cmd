@@ -18,11 +18,6 @@ IF NOT "%1" == "" (
 	SET MEGA_SIGN_PRODUCTS=%3
 	SET MEGA_VERSION_SUFFIX=%4
 	
-	IF [%MEGA_VCPKGPATH%]==[] (
-		echo "Error: MEGA_VCPKGPATH environment variable is not set. Please set it."
-		goto Usage
-	)
-	
 	:: CHECK NUMBER OF ARGUMENTS
 	IF "%2" == "" (
 		echo "Error: too few arguments"
@@ -32,10 +27,11 @@ IF NOT "%1" == "" (
 		echo "Error: too many arguments"
 		goto Usage
 	)
-) ELSE (
-	IF [%MEGA_VCPKGPATH%]==[] (
-		SET MEGA_VCPKGPATH=C:\Users\build\MEGA\build-MEGASync\3rdParty\vcpkg
-	)
+)
+
+IF "%MEGA_VCPKGPATH%"=="" (
+	echo "Error: MEGA_VCPKGPATH environment variable is not set. Please set it."
+	exit /B 1
 )
 
 IF [%MEGA_QTPATH%]==[] (

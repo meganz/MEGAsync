@@ -115,6 +115,8 @@ cd ~/mega/
 git clone https://github.com/microsoft/vcpkg
 ```
 
+Alternatively, once you have the source, `prepare_vcpkg.sh` at the root of the repository clones VCPKG once and checks out the baseline of `vcpkg.json` in its own folder, `<base>/vcpkg_<baseline>`, next to the repository or under `--base <dir>`. It prints the path to use as `VCPKG_ROOT`.
+
 # Get the source
 
 Open macOS Terminal and clone the Desktop repository:

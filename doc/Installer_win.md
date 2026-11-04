@@ -17,7 +17,7 @@ And the environment variable `MEGA_QTPATH` set to the Qt install dir. Example: `
 
 ## The third party libs installed (with VCPKG)
 And the environment variables
-- `MEGA_VCPKGPATH` set to the install dir. Example: `C:\mega\3rdParty_desktop`
+- `MEGA_VCPKGPATH` set to the install dir. Example: `C:\mega\3rdParty_desktop`. `prepare_vcpkg.sh` at the root of the repository (run from Git Bash) prepares such a dir at the baseline of `vcpkg.json` and prints it as `VCPKG_ROOT=`. The build scripts stop when the variable is not set.
 - `MEGA_THIRD_PARTY_DLL_DIR` set to the subdirectory where the dlls are stored. Example: `bin`
 
 ## The Desktop App sources
