@@ -3,6 +3,10 @@
 # Load MEGA Desktop app project
 
 if(ENABLE_DESKTOP_APP OR ENABLE_DESKTOP_UPDATE_GEN)
+    if(ENABLE_QT_BINDINGS)
+        # Find Qt before loading the SDK: its Qt bindings then use the same Qt as the app.
+        find_package(Qt6 6.8 REQUIRED COMPONENTS Core)
+    endif()
     add_subdirectory(MEGASync/mega)
 endif()
 
