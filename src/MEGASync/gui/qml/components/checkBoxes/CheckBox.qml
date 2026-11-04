@@ -83,7 +83,7 @@ Basic.CheckBox {
             id: contentMouseArea
 
             anchors.fill: parent
-            onPressed: { mouse.accepted = false; }
+            onPressed: (mouse) => { mouse.accepted = false; }
             cursorShape: root.text.length === 0 ? Qt.ArrowCursor : Qt.PointingHandCursor
         }
     }
@@ -166,7 +166,7 @@ Basic.CheckBox {
 
     } // Rectangle: focusRect
 
-    Keys.onPressed: {
+    Keys.onPressed: (event) => {
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
             toggleCheckboxState();
             event.accepted = true;

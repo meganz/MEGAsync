@@ -228,12 +228,12 @@ Qml.RoundButton {
 
     } // Rectangle: focusRect
 
-    Keys.onReturnPressed: {
+    Keys.onReturnPressed: (event) => {
         root.clicked();
         event.accepted = false;
     }
 
-    Keys.onEnterPressed: {
+    Keys.onEnterPressed: (event) => {
         root.clicked();
         event.accepted = false;
     }

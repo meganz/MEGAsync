@@ -132,7 +132,19 @@ void DialogOpener::showMessageDialog(QPointer<QmlMessageDialogWrapper> wrapper,
 
 void DialogOpener::keepMessageDialogOnTop(QWidget* justShown)
 {
-    auto info = findDialog<QmlMessageDialogWrapper>();
+    // Several message dialogs can be open at once (see showMessageDialog). The newest one is
+    // the modal that blocks the others, so it is the one to keep on top. Dialogs are appended
+    // as they are shown, hence the reverse search.
+    const QString classType = className<QmlMessageDialogWrapper>();
+    auto newest = std::find_if(mOpenedDialogs.crbegin(),
+                               mOpenedDialogs.crend(),
+                               [&classType](const std::shared_ptr<DialogInfoBase>& dialogInfo)
+                               {
+                                   return dialogInfo->getDialogClass() == classType;
+                               });
+    auto info = newest != mOpenedDialogs.crend() ?
+                    std::dynamic_pointer_cast<DialogInfo<QmlMessageDialogWrapper>>(*newest) :
+                    nullptr;
     if (!info)
     {
         return;

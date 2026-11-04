@@ -565,6 +565,20 @@ int main(int argc, char *argv[])
 
     Platform::getInstance()->setStartupEnvironment();
 
+#ifndef Q_OS_MACOS
+    // Qt 5 users disabled scaling with QT_AUTO_SCREEN_SCALE_FACTOR=0, which Qt 6 no longer
+    // reads. Keep that opt-out working by mapping it to its Qt 6 equivalent, unless the
+    // Qt 6 variable is already set.
+    if (qEnvironmentVariable("QT_AUTO_SCREEN_SCALE_FACTOR") == QLatin1String("0") &&
+        !qEnvironmentVariableIsSet("QT_ENABLE_HIGHDPI_SCALING"))
+    {
+        qputenv("QT_ENABLE_HIGHDPI_SCALING", "0");
+        logMessages.emplace_back(MegaApi::LOG_LEVEL_INFO,
+                                 QStringLiteral("High-DPI scaling disabled: "
+                                                "QT_AUTO_SCREEN_SCALE_FACTOR is set to 0"));
+    }
+#endif
+
 #ifdef Q_OS_MACOS
 
     bool harfbuzzEnabled = qputenv("QT_HARFBUZZ","old");

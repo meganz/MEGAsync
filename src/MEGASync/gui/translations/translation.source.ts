@@ -3313,6 +3313,11 @@ Wait for the upload to complete.</translation>
         <translation>Settings</translation>
     </message>
     <message>
+        <source>Show status</source>
+        <translatorcomment>Label displayed to let the user displays the Information dialog of the app. MAX 20 characters. Keep capital letter.</translatorcomment>
+        <translation>Show status</translation>
+    </message>
+    <message>
         <source>Some syncs and backups have been disabled</source>
         <translatorcomment>Tooltip message for tray icon when some syncs and backups are disabled</translatorcomment>
         <translation>Some syncs and backups have been disabled</translation>
@@ -3403,6 +3408,11 @@ https://mega.co.nz/#sync</source>
         <source>Transfer canceled</source>
         <translatorcomment>Message displayed when the setup wizard was canceled and there were pending transfers</translatorcomment>
         <translation>Transfer canceled</translation>
+    </message>
+    <message>
+        <source>Transfer manager</source>
+        <translatorcomment>Entry option to open Transfer manager from tray icon menu in Windows</translatorcomment>
+        <translation>Transfer manager</translation>
     </message>
     <message>
         <source>Transfer quota exceeded</source>

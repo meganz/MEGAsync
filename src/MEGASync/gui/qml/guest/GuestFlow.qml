@@ -176,6 +176,7 @@ Item {
                 || event.key === Qt.Key_Return) {
                 if (!menu.visible) {
                     menuButton.checked = true;
+                    menu.focusFirstItemOnOpen = true;
                     menu.open();
                 }
                 event.accepted = true;
@@ -186,13 +187,20 @@ Item {
     Qml.Popup {
         id: menu
 
+        // Set when the menu is opened from the keyboard, so the first item takes the focus
+        // (as in a native menu). Opened with the mouse, no item is highlighted.
+        property bool focusFirstItemOnOpen: false
+
         modal: true
         dim: true
         focus: true
         padding: menuPopupSpacing
         x: menuButton.x + menuButton.width - width
         y: menuButton.y + menuButton.height + menuPopupSpacing
-        width: menuColumn.implicitWidth + leftPadding + rightPadding
+        // The widest item sets the menu width; every item is then stretched to it below.
+        width: Math.max(aboutMenuItem.implicitWidth,
+                        preferencesItem.implicitWidth,
+                        exitItem.implicitWidth) + leftPadding + rightPadding
         height: menuColumn.implicitHeight + topPadding + bottomPadding
         closePolicy: Qml.Popup.CloseOnEscape | Qml.Popup.CloseOnPressOutside
 
@@ -204,6 +212,35 @@ Item {
             id: menuColumn
 
             spacing: 0
+            focus: true
+
+            Accessible.role: Accessible.PopupMenu
+
+            // Arrow, Home and End navigation, as in a menu. The items leave these keys
+            // unhandled, so they reach this handler whether an item or the column has focus.
+            Keys.onPressed: (event) => {
+                const items = [aboutMenuItem, preferencesItem, exitItem];
+                const current = items.findIndex((item) => item.activeFocus);
+                let next = -1;
+                switch (event.key) {
+                case Qt.Key_Down:
+                    next = current < 0 ? 0 : Math.min(current + 1, items.length - 1);
+                    break;
+                case Qt.Key_Up:
+                    next = current < 0 ? items.length - 1 : Math.max(current - 1, 0);
+                    break;
+                case Qt.Key_Home:
+                    next = 0;
+                    break;
+                case Qt.Key_End:
+                    next = items.length - 1;
+                    break;
+                default:
+                    return;
+                }
+                items[next].forceActiveFocus(Qt.TabFocusReason);
+                event.accepted = true;
+            }
 
             Keys.onTabPressed: (event) => {
                 aboutMenuItem.forceActiveFocus(Qt.TabFocusReason);
@@ -218,6 +255,7 @@ Item {
             GuestMenuAction {
                 id: aboutMenuItem
 
+                width: menuColumn.width
                 outerTopPadding: root.menuItemOuterTopPadding
                 text: GuestStrings.menuAboutMEGA
                 iconSource: Images.megaOutline
@@ -234,6 +272,7 @@ Item {
             GuestMenuAction {
                 id: preferencesItem
 
+                width: menuColumn.width
                 text: GuestStrings.menuSettings
                 iconSource: Images.settings
                 KeyNavigation.tab: exitItem
@@ -249,6 +288,7 @@ Item {
             GuestMenuAction {
                 id: exitItem
 
+                width: menuColumn.width
                 outerBottomPadding: root.menuItemOuterBottomPadding
                 text: GuestStrings.menuExit
                 iconSource: Images.exit
@@ -280,7 +320,19 @@ Item {
             }
         }
 
+        onOpened: {
+            // Reset on every opening: otherwise the item focused last time keeps the focus.
+            if (focusFirstItemOnOpen) {
+                aboutMenuItem.forceActiveFocus(Qt.TabFocusReason);
+            }
+            else {
+                menuColumn.forceActiveFocus(Qt.PopupFocusReason);
+            }
+            focusFirstItemOnOpen = false;
+        }
+
         onClosed: {
+            focusFirstItemOnOpen = false;
             menuButton.checked = false;
             menuButton.forceActiveFocus();
         }

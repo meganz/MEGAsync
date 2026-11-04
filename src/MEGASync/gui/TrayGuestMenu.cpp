@@ -107,9 +107,9 @@ void TrayGuestMenu::setSettingsEnabled(bool enabled)
 }
 
 #ifdef Q_OS_WINDOWS
-void TrayGuestMenu::popup()
+void TrayGuestMenu::popup(const QRect& trayIconGeometry)
 {
-    WinNativeMenu::popup(mMenu->actions());
+    WinNativeMenu::popup(mMenu->actions(), trayIconGeometry);
 }
 #endif
 

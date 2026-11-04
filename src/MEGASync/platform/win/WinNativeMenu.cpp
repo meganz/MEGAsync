@@ -9,11 +9,14 @@
 
 #include <QAction>
 #include <QColor>
+#include <QGuiApplication>
 #include <QIcon>
 #include <QImage>
 #include <QList>
 #include <QMenu>
 #include <QPixmap>
+#include <QScreen>
+#include <QtGui/private/qhighdpiscaling_p.h>
 
 #include <string>
 #include <vector>
@@ -121,10 +124,13 @@ QPixmap themedIcon(const QAction* action, int side)
     const QString token = action->property("icon-token").toString();
     if (!token.isEmpty())
     {
+        // The menu is drawn in the apps mode (the AllowDark opt-in follows
+        // AppsUseLightTheme), which can differ from the Windows mode used for
+        // the taskbar, so the icons must use the same scheme.
         const QColor color = TokenParserWidgetManager::instance()->getColor(
             token,
             ThemeManager::instance()->getColorSchemaString(
-                Platform::getInstance()->getCurrentThemeAppearance().systemScheme));
+                Platform::getInstance()->getCurrentThemeAppearance().appsScheme));
         if (auto recolored = IconTokenizer::changePixmapColor(pixmap, color))
         {
             pixmap = *recolored;
@@ -279,7 +285,7 @@ HMENU buildMenu(const QList<QAction*>& actions,
 
 } // namespace
 
-bool WinNativeMenu::popup(const QList<QAction*>& actions)
+bool WinNativeMenu::popup(const QList<QAction*>& actions, const QRect& trayIconGeometry)
 {
     initDarkMode();
 
@@ -306,14 +312,37 @@ bool WinNativeMenu::popup(const QList<QAction*>& actions)
         return false;
     }
 
+    // A menu opened from the keyboard (Shift+F10, the Menu key) opens at the tray icon, as
+    // Windows reports it for WM_CONTEXTMENU, since the cursor can be anywhere, even on another
+    // screen. Qt maps the icon's native rect to QSystemTrayIcon::geometry() through the
+    // primary screen (QSystemTrayIconPrivate::geometry_sys(), no menu set), so map it back
+    // the same way.
+    UINT flags = TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY;
+    POINT position = cursor;
+    TPMPARAMS params = {};
+    params.cbSize = sizeof(params);
+    LPTPMPARAMS paramsPtr = nullptr;
+    if (trayIconGeometry.isValid())
+    {
+        const QRect icon =
+            QHighDpi::toNativePixels(trayIconGeometry, QGuiApplication::primaryScreen());
+        const RECT iconRect = {icon.left(),
+                               icon.top(),
+                               icon.left() + icon.width(),
+                               icon.top() + icon.height()};
+        if (!PtInRect(&iconRect, cursor))
+        {
+            position = {iconRect.left, iconRect.bottom};
+            // Keep the icon visible: the menu goes above or below it.
+            params.rcExclude = iconRect;
+            paramsPtr = &params;
+            flags |= TPM_VERTICAL;
+        }
+    }
+
     SetForegroundWindow(owner);
 
-    const UINT command = TrackPopupMenuEx(hmenu,
-                                          TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,
-                                          cursor.x,
-                                          cursor.y,
-                                          owner,
-                                          nullptr);
+    const UINT command = TrackPopupMenuEx(hmenu, flags, position.x, position.y, owner, paramsPtr);
 
     PostMessageW(owner, WM_NULL, 0, 0);
 
@@ -332,4 +361,12 @@ bool WinNativeMenu::popup(const QList<QAction*>& actions)
     }
 
     return true;
+}
+
+void WinNativeMenu::closeActive()
+{
+    // TrackPopupMenuEx's modal loop dispatches Qt timers and posted events, so
+    // code running inside it (e.g. the app's aboutToQuit cleanup) can reach
+    // here; the menu then closes as soon as that code returns to the loop.
+    EndMenu();
 }

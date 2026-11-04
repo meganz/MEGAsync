@@ -112,7 +112,7 @@ Qml.RadioButton {
         }
     }
 
-    Keys.onPressed: {
+    Keys.onPressed: (event) => {
         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space)
                 && !root.checked) {
             processClick();
@@ -125,7 +125,7 @@ Qml.RadioButton {
 
         anchors.fill: parent
         propagateComposedEvents: true
-        onPressed: {
+        onPressed: (mouse) => {
             processClick();
             mouse.accepted = false;
         }

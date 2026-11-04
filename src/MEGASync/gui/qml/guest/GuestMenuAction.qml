@@ -26,8 +26,17 @@ FocusScope {
     signal triggered()
 
     activeFocusOnTab: true
-    implicitWidth: 200
+    // At least the design width, wider when a translated text needs it.
+    implicitWidth: Math.max(200, contentRow.implicitWidth
+                                 + 2 * (itemContentHorizontalPadding + outerHorizontalPadding))
     implicitHeight: sizes.itemHeight + outerTopPadding + outerBottomPadding
+
+    Accessible.role: Accessible.MenuItem
+    Accessible.name: root.text
+    Accessible.focusable: true
+    Accessible.onPressAction: {
+        root.triggered();
+    }
 
     Keys.onPressed: (event) => {
         if (event.key === Qt.Key_Space
@@ -56,6 +65,8 @@ FocusScope {
         }
 
         Row {
+            id: contentRow
+
             anchors {
                 left: parent.left
                 leftMargin: root.itemContentHorizontalPadding

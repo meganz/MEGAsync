@@ -47,7 +47,7 @@ Item {
             id: flickableMouseArea
 
             anchors.fill: parent
-            onWheel: {
+            onWheel: (wheel) => {
                 if(scrollbarVertical.visible) {
                     flickable.flick(0, wheel.angleDelta.y * 5);
                 }

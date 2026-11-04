@@ -204,7 +204,7 @@ Text {
         placeFocusBorder();
     }
 
-    Qml.Keys.onPressed: {
+    Qml.Keys.onPressed: (event) => {
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
             linkActivated("");
         }

@@ -3,6 +3,7 @@
 
 #include <QList>
 #include <QObject>
+#include <QRect>
 
 class QAction;
 class MegaApplication;
@@ -25,8 +26,9 @@ public:
     // MegaApplication::enableTransferActions).
     void setTransferActionsEnabled(bool enabled);
 
-    // Shows the menu as a native Win32 popup at the cursor.
-    void popup();
+    // Shows the menu as a native Win32 popup (see WinNativeMenu::popup() for
+    // trayIconGeometry).
+    void popup(const QRect& trayIconGeometry);
 
 private:
     QAction* createAction(const QString& iconFileName);

@@ -39,7 +39,7 @@ Button {
         openHelpUrl();
     }
 
-    Keys.onPressed: {
+    Keys.onPressed: (event) => {
         if(event.key === Qt.Key_Space || event.key === Qt.Key_Return) {
             openHelpUrl();
             event.accepted = true;

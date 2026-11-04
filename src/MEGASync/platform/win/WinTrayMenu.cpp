@@ -122,7 +122,7 @@ void WinTrayMenu::setTransferActionsEnabled(bool enabled)
     }
 }
 
-void WinTrayMenu::popup()
+void WinTrayMenu::popup(const QRect& trayIconGeometry)
 {
-    WinNativeMenu::popup(mActions);
+    WinNativeMenu::popup(mActions, trayIconGeometry);
 }

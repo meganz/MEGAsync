@@ -4,6 +4,7 @@
 #include "Preferences.h"
 
 #include <QObject>
+#include <QRect>
 
 class QAction;
 class QMenu;
@@ -34,7 +35,8 @@ public:
     }
 
 #ifdef Q_OS_WINDOWS
-    void popup(); // native Win32 popup
+    // Native Win32 popup (see WinNativeMenu::popup() for trayIconGeometry).
+    void popup(const QRect& trayIconGeometry);
 #endif
 
 #ifdef Q_OS_LINUX

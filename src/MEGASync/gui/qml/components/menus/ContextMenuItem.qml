@@ -104,6 +104,6 @@ Qml.MenuItem {
 
         anchors.fill: root
         cursorShape: Qt.PointingHandCursor
-        onPressed: { mouse.accepted = false; }
+        onPressed: (mouse) => { mouse.accepted = false; }
     }
 }

@@ -8,7 +8,7 @@ EXTRADEFINES := $(shell grep -qs "Ubuntu 1[23456789]\|Ubuntu 20\|Ubuntu 21\|Ubun
 # plugins and QML modules are deployed with the application, so the package must not
 # depend on the system Qt6 runtime packages (filled into ${qt:Depends} in the control file).
 QTDEFINES := $(shell [ -x /opt/mega/bin/qmake ] && echo "-DDEPLOY_QT_LIBRARIES=ON -DCMAKE_PREFIX_PATH=/opt/mega" || echo "")
-QT_RUNTIME_DEPS := $(shell [ -x /opt/mega/bin/qmake ] || echo "qml6-module-qtquick-layouts, qml6-module-qtqml-workerscript, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-effects, qml6-module-qtquick-shapes, qml6-module-qtquick-dialogs, qt6-image-formats-plugins, qml6-module-qtquick-window")
+QT_RUNTIME_DEPS := $(shell [ -x /opt/mega/bin/qmake ] || echo "qml6-module-qtquick-layouts, qml6-module-qtqml-workerscript, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-effects, qml6-module-qtquick-shapes, qml6-module-qtquick-dialogs, qt6-image-formats-plugins, qt6-svg-plugins, qml6-module-qtquick-window")
 DEB_TESTING := $(shell grep -qs "Debian" /etc/issue && grep -v "^\#" /etc/apt/sources.list.d/debian.sources 2>/dev/null | grep -q testing && echo "testing")
 MEGA_BUILD_ID := $(shell cat MEGA_BUILD_ID 2>/dev/null || echo "1")
 DISTRO := $(shell lsb_release -ds)

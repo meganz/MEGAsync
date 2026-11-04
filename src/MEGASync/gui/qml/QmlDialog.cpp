@@ -110,7 +110,21 @@ void QmlDialog::readyToBeShow()
     // Set the opacity to 0.0 to hide the window even if it is shown
     // The opacity will be set again to the real opacity
     mPreviousOpacity = opacity() > HIDDEN_OPACITY ? opacity() : DEFAULT_VISIBLE_OPACITY;
-    setOpacity(HIDDEN_OPACITY);
+
+    // Wayland: the qtwayland QPA plugin does not implement window opacity (as of Qt 6.8.4,
+    // every change logs "This plugin does not support setting window opacity" and is ignored),
+    // and a Wayland client cannot position its own window, so there is nothing to hide the
+    // window for. Keep the opacity unchanged there: QWindow::setOpacity() skips the platform
+    // call for an unchanged value, here and in mRestoreOpacityTimer, so nothing is logged.
+    // The fallback timer still drives the raise/activate.
+    if (Platform::getInstance()->isWayland())
+    {
+        setOpacity(mPreviousOpacity);
+    }
+    else
+    {
+        setOpacity(HIDDEN_OPACITY);
+    }
     show();
     mShowWhenCreatedFallbackTimer.start();
 }

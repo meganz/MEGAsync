@@ -39,6 +39,7 @@
 #include "Platform.h"
 #include "PlatformStrings.h"
 #ifdef _WIN32
+#include "WinNativeMenu.h"
 #include "WinTrayMenu.h"
 #endif
 #include "PowerOptions.h"
@@ -2700,6 +2701,12 @@ void MegaApplication::cleanAll()
     // The tray menus are QObject children of this application, so without this they would
     // only be destroyed in ~QObject, after ~QApplication: TrayGuestMenu then deletes its QMenu
     // with no QApplication alive. Deferred so the DeferredDelete flush below destroys them.
+#ifdef _WIN32
+    // A native tray menu may still be open: its modal loop dispatches Qt events, so this
+    // cleanup can run inside it. Close it first, or picking an item afterwards would trigger
+    // one of the actions deleted below.
+    WinNativeMenu::closeActive();
+#endif
     if (mTrayGuestMenu)
     {
         mTrayGuestMenu->deleteLater();
@@ -5979,16 +5986,17 @@ void MegaApplication::trayIconActivated(QSystemTrayIcon::ActivationReason reason
 void MegaApplication::showWinTrayContextMenu()
 {
     // Both menus are native on Windows: logged-in vs guest/blocked.
+    const QRect trayIconGeometry = trayIcon() ? trayIcon()->geometry() : QRect();
     if (mWinTrayMenuActive)
     {
         if (mWinTrayMenu)
         {
-            mWinTrayMenu->popup();
+            mWinTrayMenu->popup(trayIconGeometry);
         }
     }
     else if (mTrayGuestMenu)
     {
-        mTrayGuestMenu->popup();
+        mTrayGuestMenu->popup(trayIconGeometry);
     }
 }
 #endif

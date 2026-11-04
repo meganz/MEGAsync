@@ -313,7 +313,7 @@ public:
     // a window shown or raised after it. That happened on Windows/Linux when
     // the onboarding/login window opened right after a forced ESID logout
     // (macOS is immune: AppKit's modal session enforces the stacking natively).
-    // Re-raises the open message dialog, if any. justShown: the dialog that
+    // Re-raises the newest open message dialog, if any. justShown: the dialog that
     // triggered the call, skipped so the message dialog is not re-raised over
     // itself. Has no effect on Wayland — see the implementation.
     static void keepMessageDialogOnTop(QWidget* justShown = nullptr);
@@ -708,8 +708,16 @@ private:
                 {
                     ignoreGeometry = true;
                 }
+                else
+                {
+                    // Siblings are kept (stacked message dialogs): track this dialog on its
+                    // own, or the code below would raise the sibling instead, and this one
+                    // could not be found, raised or closed later.
+                    info = nullptr;
+                }
             }
-            else
+
+            if (!info)
             {
                 info = std::make_shared<DialogInfo<DialogType>>();
                 info->setDialog(dialog);
