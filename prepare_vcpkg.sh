@@ -121,10 +121,14 @@ downloads="$base/vcpkg_downloads"
 stamp_name=".last-used"
 leases_name=".leases"
 
-# Prints the leases of $1 that are still valid, one per line.
+# Prints the leases of $1 that are still valid, one per line. When they cannot be listed
+# it prints a placeholder, so the folder counts as in use and nothing is removed.
 live_leases() {
     [ -d "$1/$leases_name" ] || return 0
-    find "$1/$leases_name" -type f -mmin "-$((lease_max_hours * 60))" 2> /dev/null
+    find "$1/$leases_name" -type f -mmin "-$((lease_max_hours * 60))" 2> /dev/null || {
+        log "Could not list the leases of $1; treating it as in use"
+        echo "unknown"
+    }
 }
 
 take_lock
@@ -162,10 +166,18 @@ if ! git -C "$store" cat-file -e "$commit^{commit}" 2> /dev/null; then
 fi
 git -C "$store" cat-file -e "$commit^{commit}"
 
-# Prints the commit $1 is at, or nothing when git cannot use it, as after vcpkg_git was
-# cloned again: its .git then points at worktree metadata that is gone.
-worktree_head() {
-    [ -f "$1/.git" ] && git -C "$1" rev-parse HEAD 2> /dev/null || true
+# True when the .git file of worktree $1 names metadata that is gone, as after vcpkg_git
+# was cloned again. Any other git error is left to stop the script further down.
+worktree_metadata_gone() {
+    local gitdir
+    [ -f "$1/.git" ] || return 1
+    gitdir="$(sed -n 's/^gitdir: //p' "$1/.git" | tr -d '\r')"
+    [ -n "$gitdir" ] || return 1
+    case "$gitdir" in
+        /* | [A-Za-z]:*) ;;
+        *) gitdir="$1/$gitdir" ;;  # worktree.useRelativePaths
+    esac
+    [ ! -d "$gitdir" ]
 }
 
 # The stamp is written only once the checkout completed, so a folder without it was
@@ -175,13 +187,19 @@ if [ -d "$root" ] && [ ! -f "$root/$stamp_name" ]; then
     log "$root was left incomplete; recreating it"
     git -C "$store" worktree remove --force --force "$root" >&2 || rm -rf "$root"
 fi
+# The leases live in the folder, so removing it while another build holds one would pull
+# the folder from under that build and drop its lease.
+if [ -d "$root" ] && worktree_metadata_gone "$root"; then
+    if [ -n "$(live_leases "$root")" ]; then
+        log "$root lost its git metadata while another build is using it; run again once that build ends"
+        exit 1
+    fi
+    log "$root is not a usable worktree of $store; recreating it"
+    rm -rf "$root"
+fi
 head=""
 if [ -d "$root" ]; then
-    head="$(worktree_head "$root")"
-    if [ -z "$head" ]; then
-        log "$root is not a usable worktree of $store; recreating it"
-        rm -rf "$root"
-    fi
+    head="$(git -C "$root" rev-parse HEAD)"
 fi
 
 if [ ! -d "$root" ]; then
