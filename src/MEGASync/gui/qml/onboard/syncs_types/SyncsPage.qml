@@ -1,12 +1,12 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import onboard 1.0
+import onboard
 
-import SyncsComponents 1.0
+import SyncsComponents
 
-import syncs 1.0 as Syncs
+import syncs as Syncs
 
 SyncsFlow {
     id: root
@@ -47,7 +47,7 @@ SyncsFlow {
             }
 
             onMoveBack: {
-                root.syncsFlowMoveToBack(false);
+                root.syncsFlowMoveToBack();
             }
 
             onSyncSetupSucceed: (isFullSync) => {

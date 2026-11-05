@@ -12,6 +12,8 @@
 #include <QScreen>
 #include <QWindow>
 
+#include <algorithm>
+
 using namespace mega;
 
 void AbstractPlatform::prepareForSync()
@@ -74,9 +76,13 @@ QPoint AbstractPlatform::initialDialogPosition(const QSize& dialogSize) const
         return QPoint();
     }
 
-    const auto screenGeometry = screen->geometry();
-    return QPoint(screenGeometry.x() + (screenGeometry.width() - dialogSize.width()) / 2,
-                  screenGeometry.y() + (screenGeometry.height() - dialogSize.height()) / 2);
+    // Centered in the area available for windows (without the taskbar or panels). When the
+    // dialog is bigger than it, its top left corner is kept visible.
+    const auto availableGeometry = screen->availableGeometry();
+    return QPoint(availableGeometry.x() +
+                      std::max(0, (availableGeometry.width() - dialogSize.width()) / 2),
+                  availableGeometry.y() +
+                      std::max(0, (availableGeometry.height() - dialogSize.height()) / 2));
 }
 
 QPoint AbstractPlatform::initialDialogPosition(const QSize& dialogSize,

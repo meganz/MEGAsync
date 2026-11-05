@@ -1,16 +1,16 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
-import QtQuick.Controls 2.15
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.pages 1.0
+import components.texts as Texts
+import components.pages
 
-import onboard 1.0
-import syncs 1.0
+import onboard
+import syncs
 
-import LoginController 1.0
+import LoginController
 
 FooterButtonsPage {
     id: root

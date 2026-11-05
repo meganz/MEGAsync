@@ -1,6 +1,7 @@
 #include "AccountStateQuickWidget.h"
 
 #include "AccountState.h"
+#include "QmlModuleType.h"
 
 #include <QQmlContext>
 
@@ -11,7 +12,8 @@ AccountStateQuickWidget::AccountStateQuickWidget(QWidget* parent):
     rootContext()->setContextProperty(QString::fromLatin1("accountStateAccess"), mAccountState);
     setResizeMode(QQuickWidget::SizeRootObjectToView);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    setSource(QString::fromUtf8("qrc:/settings/AccountStateSurface.qml"));
+    setSource(
+        qmlModuleTypeUrl({QStringLiteral("settings"), QStringLiteral("AccountStateSurface")}));
 }
 
 AccountState* AccountStateQuickWidget::accountState() const

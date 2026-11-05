@@ -1,20 +1,25 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15 as Qml
-import QtQuick.Layouts 1.15
-import QtGraphicalEffects 1.15
+import QtQuick
+import QtQuick.Controls as Qml
+import QtQuick.Layouts
+import QtQuick.Effects
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.busyIndicator 1.0
-import components.images 1.0
+import components.texts as Texts
+import components.busyIndicator
+import components.images
 
 Qml.RoundButton {
     id: root
 
-    property alias progressValue: backgroundProgress.value
-    property alias underlineText: buttonText.font.underline
-    property alias leftIconRotation: leftIconRotationItem
+    // Plain properties instead of aliases: their old targets live inside
+    // contentItem/background, which are deferred in Controls 2 and torn down
+    // before this object on destruction, so reading the alias outside that
+    // window dereferences a not-yet-created or dangling item (the QML
+    // debugger's eager property dumps do exactly that).
+    property double progressValue: 0.0
+    property bool underlineText: false
+    property QtObject leftIconRotation: null
 
     property Colors colors: Colors {}
     property Icon icons: Icon {}
@@ -88,6 +93,8 @@ Qml.RoundButton {
 
         spacing: sizes.spacing
 
+        Component.onCompleted: root.leftIconRotation = leftIconRotationItem
+
         SvgImage {
             id: leftImage
 
@@ -135,6 +142,7 @@ Qml.RoundButton {
             font {
                 pixelSize: sizes.textFontSize
                 weight: Font.DemiBold
+                underline: root.underlineText
             }
         }
 
@@ -188,22 +196,11 @@ Qml.RoundButton {
             color: getBackgroundColor()
             layer {
                 enabled: true
-                effect: OpacityMask {
-                    id: mask
-
-                    maskSource: Item {
-                        width: backgroundRect.width
-                        height: backgroundRect.height
-
-                        Rectangle {
-                            id: maskRect
-
-                            anchors.centerIn: parent
-                            width:  backgroundRect.width
-                            height: backgroundRect.height
-                            radius: sizes.radius
-                        }
-                    }
+                effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: cornerMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 0.4
                 }
             }
 
@@ -211,18 +208,32 @@ Qml.RoundButton {
                 id: backgroundProgress
 
                 anchors.fill: parent
+                value: root.progressValue
             }
 
         } // Rectangle: backgroundRect
 
+        Item {
+            id: cornerMask
+
+            anchors.fill: backgroundRect
+            layer.enabled: true
+            visible: false
+
+            Rectangle {
+                anchors.fill: parent
+                radius: sizes.radius
+            }
+        }
+
     } // Rectangle: focusRect
 
-    Keys.onReturnPressed: {
+    Keys.onReturnPressed: (event) => {
         root.clicked();
         event.accepted = false;
     }
 
-    Keys.onEnterPressed: {
+    Keys.onEnterPressed: (event) => {
         root.clicked();
         event.accepted = false;
     }

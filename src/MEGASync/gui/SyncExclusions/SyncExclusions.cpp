@@ -55,13 +55,11 @@ SyncExclusions::SyncExclusions(QWidget* parent,
     setFolder(path);
 }
 
-SyncExclusions::~SyncExclusions()
-{
-}
+SyncExclusions::~SyncExclusions() {}
 
-QUrl SyncExclusions::getQmlUrl()
+QmlModuleType SyncExclusions::getQmlModuleType()
 {
-    return QUrl(QString::fromUtf8("qrc:/sync_exclusions/ExclusionsQmlDialog.qml"));
+    return {QStringLiteral("sync_exclusions"), QStringLiteral("ExclusionsQmlDialog")};
 }
 
 void SyncExclusions::setMaximumAllowedSize(double maximumSize)

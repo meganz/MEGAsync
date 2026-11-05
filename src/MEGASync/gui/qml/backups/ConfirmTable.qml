@@ -1,14 +1,14 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
-import QtQuick.Controls 2.15
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.images 1.0
-import components.busyIndicator 1.0
+import components.texts as Texts
+import components.images
+import components.busyIndicator
 
-import BackupCandidatesProxyModel 1.0
+import BackupCandidatesProxyModel
 
 Rectangle {
     id: root

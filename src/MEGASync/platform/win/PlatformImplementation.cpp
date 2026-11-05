@@ -17,11 +17,11 @@
 #include <Shlobj.h>
 #include <Shlwapi.h>
 
+#include <private/qguiapplication_p.h>
 #include <QHostInfo>
 #include <QOperatingSystemVersion>
 #include <QScreen>
 #include <QSettings>
-#include <QtPlatformHeaders/QWindowsWindowFunctions>
 
 #include <comdef.h>
 #include <dpapi.h>
@@ -80,8 +80,15 @@ void PlatformImplementation::initialize(int, char *[])
                 std::make_shared<RecursiveShellNotifier>(baseNotifier)
                 );
 
-    //In order to show dialogs when the application is inactive (for example, from the webclient)
-    QWindowsWindowFunctions::setWindowActivationBehavior(QWindowsWindowFunctions::AlwaysActivateWindow);
+    // In order to show dialogs when the application is inactive (for example, from the webclient)
+    // Note: QNativeInterface::Private::QWindowsApplication is a private Qt interface with no
+    // binary/source compatibility guarantee, so re-verify it still exists/behaves the same when
+    // bumping the Qt version.
+    using QWindowsApplication = QNativeInterface::Private::QWindowsApplication;
+    if (auto* winApp = qGuiApp->nativeInterface<QWindowsApplication>())
+    {
+        winApp->setWindowActivationBehavior(QWindowsApplication::AlwaysActivateWindow);
+    }
 
     watcher = new WinThemeWatcher(this);
 
@@ -579,14 +586,11 @@ void PlatformImplementation::applyCurrentThemeOnCurrentDialogFrame(QWindow* wind
     }
 }
 
-void PlatformImplementation::raiseToForeground(QWidget* widget)
+namespace
 {
-    if (widget == nullptr)
-    {
-        return;
-    }
 
-    auto* hwnd = reinterpret_cast<HWND>(widget->winId());
+void raiseHwndToForeground(HWND hwnd)
+{
     if (hwnd == nullptr)
     {
         return;
@@ -612,6 +616,28 @@ void PlatformImplementation::raiseToForeground(QWidget* widget)
     }
 }
 
+} // namespace
+
+void PlatformImplementation::raiseToForeground(QWidget* widget)
+{
+    if (widget == nullptr)
+    {
+        return;
+    }
+
+    raiseHwndToForeground(reinterpret_cast<HWND>(widget->winId()));
+}
+
+void PlatformImplementation::raiseToForeground(QWindow* window)
+{
+    if (window == nullptr)
+    {
+        return;
+    }
+
+    raiseHwndToForeground(reinterpret_cast<HWND>(window->winId()));
+}
+
 void PlatformImplementation::setRenderingBackend() const
 {
     auto qtOpengl = qEnvironmentVariable("QT_OPENGL");
@@ -625,28 +651,6 @@ void PlatformImplementation::setRenderingBackend() const
     }
     else
     {
-        // Default to ANGLE to mitigate driver issues
-        MegaApi::log(MegaApi::LOG_LEVEL_INFO, "Setting QT_OPENGL value to \"angle\"");
-        qputenv("QT_OPENGL", "angle");
-
-        auto qtAnglePlatform = qEnvironmentVariable("QT_ANGLE_PLATFORM");
-        if (!qtAnglePlatform.isEmpty())
-        {
-            MegaApi::log(MegaApi::LOG_LEVEL_INFO,
-                         QString::fromUtf8("Using system QT_ANGLE_PLATFORM value: %1")
-                             .arg(qtAnglePlatform)
-                             .toUtf8()
-                             .constData());
-        }
-        else
-        {
-            // Default to WARP
-            MegaApi::log(MegaApi::LOG_LEVEL_INFO, "Setting QT_ANGLE_PLATFORM value to \"warp\"");
-            qputenv("QT_ANGLE_PLATFORM", "warp");
-        }
-
-        QCoreApplication::setAttribute(Qt::AA_UseOpenGLES);
-
         // Improve QtQuickWidget compatibility
         QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     }
@@ -1304,13 +1308,13 @@ bool PlatformImplementation::loadThemeResource(const QString& theme)
         QResource::unregisterResource(currentTheme);
     }
 
-    QStringList rccFiles =
-        QStringList()
-        << QCoreApplication::applicationDirPath() + QString::fromUtf8("/Resources_common.rcc")
-        << QCoreApplication::applicationDirPath() + QString::fromUtf8("/Resources_qml.rcc")
-        << QCoreApplication::applicationDirPath() + QString::fromUtf8("/qml.rcc")
-        << QCoreApplication::applicationDirPath() +
-               QString::fromUtf8("/Resources_%1.rcc").arg(theme.toLower());
+    QStringList rccFiles = QStringList()
+                           << QCoreApplication::applicationDirPath() +
+                                  QString::fromUtf8("/Resources_common.rcc")
+                           << QCoreApplication::applicationDirPath() +
+                                  QString::fromUtf8("/Resources_qml.rcc")
+                           << QCoreApplication::applicationDirPath() +
+                                  QString::fromUtf8("/Resources_%1.rcc").arg(theme.toLower());
 
     bool allLoaded = loadRccResources(rccFiles);
 
@@ -1785,8 +1789,6 @@ QString PlatformImplementation::getDeviceName()
 
 void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, int* posx, int* posy)
 {
-    int xSign = 1;
-    int ySign = 1;
     QPoint position;
     QRect screenGeometry;
 
@@ -1817,18 +1819,6 @@ void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, i
             }
 
             logInfoDialogCoordinates("screenGeometry 2", screenGeometry, otherInfo);
-        }
-        else
-        {
-            if (screenGeometry.y() < 0)
-            {
-                ySign = -1;
-            }
-
-            if (screenGeometry.x() < 0)
-            {
-                xSign = -1;
-            }
         }
 
         QRect totalGeometry = QGuiApplication::primaryScreen()->geometry();
@@ -1888,7 +1878,7 @@ void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, i
 
         }
 
-        if (position.x() * xSign > (screenGeometry.right() / 2) * xSign)
+        if (position.x() > screenGeometry.center().x())
         {
             *posx = screenGeometry.right() - rect.width() - 2;
         }
@@ -1897,7 +1887,7 @@ void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, i
             *posx = screenGeometry.left() + 2;
         }
 
-        if (position.y() * ySign > (screenGeometry.bottom() / 2) * ySign)
+        if (position.y() > screenGeometry.center().y())
         {
             *posy = screenGeometry.bottom() - rect.height() - 2;
         }

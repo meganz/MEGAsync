@@ -1062,6 +1062,7 @@ void LogoutController::onRequestFinish(mega::MegaRequest* request, mega::MegaErr
             MessageDialogInfo msgInfo;
             msgInfo.descriptionText =
                 tr("You have been logged out on this computer from another location");
+            msgInfo.deferOnboarding = true;
 
             MessageDialogOpener::information(msgInfo);
         }
@@ -1080,6 +1081,7 @@ void LogoutController::onRequestFinish(mega::MegaRequest* request, mega::MegaErr
                 .process(msgInfo.descriptionText);
 
             msgInfo.buttons = QMessageBox::Ok;
+            msgInfo.deferOnboarding = true;
 
             MessageDialogOpener::critical(msgInfo);
             mMegaApi->localLogout();
@@ -1102,9 +1104,12 @@ void LogoutController::onRequestFinish(mega::MegaRequest* request, mega::MegaErr
                 msgInfo.descriptionText = text;
                 msgInfo.textFormat = Qt::RichText;
             }
+            msgInfo.deferOnboarding = true;
 
             MessageDialogOpener::information(msgInfo);
         }
+        // Every branch above sets deferOnboarding: this unlink() opens the login
+        // window, and it must not open behind whichever message dialog just showed.
         MegaSyncApp->unlink();
     }
 

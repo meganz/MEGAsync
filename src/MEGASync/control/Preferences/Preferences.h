@@ -556,7 +556,6 @@ public:
     static std::chrono::milliseconds OVER_QUOTA_ACTION_DIALOGS_DISABLE_TIME;
 
     static int STATE_REFRESH_INTERVAL_MS;
-    static int NETWORK_REFRESH_INTERVAL_MS;
     static int FINISHED_TRANSFER_REFRESH_INTERVAL_MS;
 
     static long long MIN_UPDATE_NOTIFICATION_INTERVAL_MS;
@@ -570,7 +569,6 @@ public:
     static long long MIN_TRANSFER_NOTIFICATION_INTERVAL_MS;
 
     static int PROXY_TEST_TIMEOUT_MS;
-    static unsigned int MAX_IDLE_TIME_MS;
     static unsigned int MAX_COMPLETED_ITEMS;
 
     static unsigned int MUTEX_STEALER_MS; //to create a task that steals the sdk mutex for a while (how long)

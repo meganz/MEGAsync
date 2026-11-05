@@ -2,12 +2,30 @@
 # MEGA Desktop App
 #
 
+find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickControls2 QuickWidgets Svg LinguistTools StateMachine)
+# Private module targets (Qt6::GuiPrivate) have their own packages since Qt 6.9,
+# and Qt 6.10 no longer defines them through the public ones.
+if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
+    find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+endif()
+
+# Enable modern Qt CMake policies (modern QML modules, /qt/qml resource prefix, etc.)
+# and AUTOMOC/AUTOUIC. Must come before the targets so they pick these up on creation.
+# On Linux it also appends $ORIGIN entries to CMAKE_INSTALL_RPATH, after the absolute
+# /opt/megasync/lib set in desktopapp_configuration.cmake. They are redundant (the
+# libraries are only ever installed there) and rpm's check-rpaths rejects $ORIGIN
+# after other entries (QA_RPATHS 0x0008), so keep the project's own RPATH.
+set(_mega_install_rpath "${CMAKE_INSTALL_RPATH}")
+qt_standard_project_setup(REQUIRES 6.8)
+set(CMAKE_INSTALL_RPATH "${_mega_install_rpath}")
+unset(_mega_install_rpath)
+
 if (WIN32)
-    add_executable(MEGAsync WIN32)
+    qt_add_executable(MEGAsync WIN32)
 elseif (APPLE)
-    add_executable(MEGAsync MACOSX_BUNDLE)
+    qt_add_executable(MEGAsync MACOSX_BUNDLE)
 else()
-    add_executable(MEGAsync)
+    qt_add_executable(MEGAsync)
     set_target_properties(MEGAsync PROPERTIES OUTPUT_NAME "megasync")
 endif()
 
@@ -52,7 +70,6 @@ elseif (APPLE)
         ${CMAKE_CURRENT_BINARY_DIR}/Resources_qml.rcc
         ${CMAKE_CURRENT_BINARY_DIR}/Resources_light.rcc
         ${CMAKE_CURRENT_BINARY_DIR}/Resources_dark.rcc
-        ${CMAKE_CURRENT_BINARY_DIR}/qml.rcc
     )
 
     set_target_properties(MEGAsync PROPERTIES
@@ -73,17 +90,15 @@ target_sources(MEGAsync
     ${RESOURCE_FILES}
 )
 
-# Activate properties for Qt code
+# AUTOMOC and AUTOUIC are enabled by qt_standard_project_setup(). Keep AUTORCC
+# off: the .qrc files listed as sources are built externally into .rcc binaries
+# (qt_add_binary_resources) and must not also be compiled into the executable.
 set_target_properties(MEGAsync
     PROPERTIES
-    AUTOUIC ON # Activates the User Interface Compiler generator for Qt.
-    AUTOMOC ON # Activates the meta-object code generator for Qt.
-    AUTORCC OFF # Activates the creation of rules over qrc files
+    AUTORCC OFF
 )
 
-
-find_package(Qt5 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickWidgets LinguistTools)
-qt5_create_translation(QM_OUTPUT ${CMAKE_CURRENT_SOURCE_DIR} gui/translations/translation.source.ts
+qt_create_translation(QM_OUTPUT ${CMAKE_CURRENT_SOURCE_DIR} gui/translations/translation.source.ts
     OPTIONS -locations none -no-ui-lines -no-obsolete)
 
 # Generate ts files before MEGAsync is compiled
@@ -132,32 +147,25 @@ if(USE_BREAKPAD)
     message(STATUS "Breakpad added")
 endif()
 
-if (WIN32)
-    find_package(Qt5 REQUIRED COMPONENTS WinExtras)
-elseif (APPLE)
-    find_package(Qt5 REQUIRED COMPONENTS MacExtras Svg)
-else()
-    find_package(Qt5 REQUIRED COMPONENTS Svg)
-endif()
-
-message(STATUS "Building the MEGA Desktop App with Qt v${Qt5_VERSION} from ${Qt5_DIR}")
+message(STATUS "Building the MEGA Desktop App with Qt v${Qt6_VERSION} from ${Qt6_DIR}")
 
 target_link_libraries(MEGAsync
     PUBLIC
     MEGA::SDKlib
     MEGA::SDKQtBindings
-    $<$<BOOL:${WIN32}>:Qt5::WinExtras>
-    $<$<BOOL:${APPLE}>:Qt5::MacExtras>
-    $<$<BOOL:${UNIX}>:Qt5::Svg>
+    $<$<BOOL:${UNIX}>:Qt6::Svg>
     $<$<BOOL:${USE_BREAKPAD}>:unofficial::breakpad::libbreakpad>
     $<$<BOOL:${USE_BREAKPAD}>:unofficial::breakpad::libbreakpad_client>
-    Qt5::Widgets
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Network
-    Qt5::Qml
-    Qt5::Quick
-    Qt5::QuickWidgets
+    Qt6::Widgets
+    Qt6::Core
+    Qt6::Gui
+    Qt6::GuiPrivate # QHighDpiScaling, used by ScaleFactorManager
+    Qt6::Network
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::QuickControls2
+    Qt6::QuickWidgets
+    Qt6::StateMachine
 )
 
 ## Adjust compilation flags for warnings and errors ##
@@ -169,6 +177,7 @@ target_platform_compile_options(
             /wd4100 # unreferenced formal parameter
             /wd4456 # declaration hides previous local declaration
             /we4800 # Implicit conversion from 'type' to bool. Possible information loss
+            /wd4702 # Unreachable code
     UNIX $<$<CONFIG:Debug>:-ggdb3> -Wall -Wextra -Wconversion -Wno-unused-parameter -D__STDC_FORMAT_MACROS
 )
 

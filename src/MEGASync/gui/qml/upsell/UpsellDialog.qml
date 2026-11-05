@@ -1,12 +1,12 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import components.images 1.0
-import components.texts 1.0
-import components.buttons 1.0
+import components.images
+import components.texts
+import components.buttons
 
-import UpsellComponents 1.0
+import UpsellComponents
 
 UpsellQmlDialog {
     id: window

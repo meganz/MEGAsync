@@ -1,11 +1,11 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import components.images 1.0
-import components.texts 1.0
+import components.images
+import components.texts as Texts
 
-import UpsellPlans 1.0
+import UpsellPlans
 
 FocusScope {
     id: root
@@ -36,11 +36,11 @@ FocusScope {
             width: parent.width
             spacing: root.textSpacing
 
-            Text {
+            Texts.Text {
                 width: parent.width
                 font {
                     family: FontStyles.poppinsFontFamily
-                    pixelSize: Text.Size.LARGE
+                    pixelSize: Texts.Text.Size.LARGE
                     weight: Font.DemiBold
                 }
                 lineHeight: root.titleLineHeight
@@ -67,7 +67,7 @@ FocusScope {
                 focus: true
                 activeFocusOnTab: true
 
-                SecondaryText {
+                Texts.SecondaryText {
                     id: textItem
 
                     width: parent.width

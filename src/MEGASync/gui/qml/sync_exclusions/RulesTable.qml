@@ -1,18 +1,17 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
-import QtQuick.Controls 2.15
-import QtQuick.Controls 1.4
-import QtQuick.Controls.Styles 1.4
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
+import QtQuick.Controls.Basic as Basic
 
-import common 1.0
+import common
 
-import components.checkBoxes 1.0
-import components.texts 1.0 as Texts
-import components.images 1.0
-import components.buttons 1.0 as Buttons
+import components.checkBoxes
+import components.texts as Texts
+import components.images
+import components.buttons as Buttons
 
-import WildCardEnum 1.0
-import ExclusionRulesModel 1.0
+import WildCardEnum
+import ExclusionRulesModel
 
 Rectangle {
     id: root
@@ -268,10 +267,10 @@ Rectangle {
                         manageChecked: true
                         checked: model ? !model.commented : false
 
-                        mouseArea.onClicked: {
+                        onClicked: {
                             model.commented = !model.commented;
                         }
-                        Keys.onPressed: {
+                        Keys.onPressed: (event) => {
                             if (event.key === Qt.Key_Return
                                     || event.key === Qt.Key_Enter
                                     || event.key === Qt.Key_Space) {
@@ -407,7 +406,7 @@ Rectangle {
                 }
             }
 
-            ScrollBar.vertical: ScrollBar {
+            ScrollBar.vertical: Basic.ScrollBar {
                 id: tableScrollBar
 
                 width: root.verticalScrollBarWidth
@@ -420,13 +419,16 @@ Rectangle {
                 policy: ScrollBar.AsNeeded
 
                 background: Rectangle {
+                    implicitWidth: root.verticalScrollBarWidth
+                    implicitHeight: 0
                     color: ColorTheme.pageBackground
                     border.color: "transparent"
                 }
 
                 contentItem: Rectangle {
-                    implicitWidth: tableScrollBar.availableWidth
-                    radius: 5
+                    implicitWidth: Math.max(0, root.verticalScrollBarWidth - 4)
+                    implicitHeight: 10
+                    radius: Math.min(width, height) / 2
                     color: tableScrollBar.pressed ? ColorTheme.buttonPrimaryPressed
                                                   : (tableScrollBar.hovered ? ColorTheme.buttonPrimaryHover
                                                                             : ColorTheme.buttonPrimary)

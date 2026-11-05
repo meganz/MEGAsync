@@ -2,7 +2,6 @@
 #define INFODIALOG_H
 
 #include "FilterAlertWidget.h"
-#include "HighDpiResize.h"
 #include "MegaDelegateHoverManager.h"
 #include "Preferences.h"
 #include "QtPositioningBugFixer.h"
@@ -90,7 +89,6 @@ public:
     void setDiscountPolicy(QPointer<DiscountPolicy> policy);
 
     void onStorageDetailsClicked();
-    HighDpiResize<QDialog> highDpiResize;
 #ifdef _WIN32
     std::chrono::steady_clock::time_point lastWindowHideTime;
 #endif

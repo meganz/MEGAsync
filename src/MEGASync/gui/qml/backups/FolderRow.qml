@@ -1,19 +1,19 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.images 1.0
-import components.checkBoxes 1.0
-import components.toolTips 1.0
-import components.buttons 1.0 as Buttons
-import components.textFields 1.0
-import components.busyIndicator 1.0
+import components.texts as Texts
+import components.images
+import components.checkBoxes
+import components.toolTips
+import components.buttons as Buttons
+import components.textFields
+import components.busyIndicator
 
-import BackupCandidatesProxyModel 1.0
-import BackupCandidates 1.0
-import ChooseLocalFolder 1.0
+import BackupCandidatesProxyModel
+import BackupCandidates
+import ChooseLocalFolder
 
 Item {
     id: root
@@ -118,7 +118,7 @@ Item {
                     visible: !backupCandidatesProxyModelAccess.selectedFilterEnabled
                     manageChecked: true
 
-                    Keys.onPressed: {
+                    Keys.onPressed: (event) => {
                         if (event.key === Qt.Key_Return
                                 || event.key === Qt.Key_Enter
                                 || event.key === Qt.Key_Space) {

@@ -1,8 +1,8 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
+import QtQuick
+import QtQuick.Controls
 
-import common 1.0
-import components.images 1.0
+import common
+import components.images
 
 Switch {
     id: root
@@ -10,7 +10,6 @@ Switch {
     property alias implicitHeight: background.implicitHeight
     property alias implicitWidth: background.implicitWidth
 
-    readonly property int checkImageSize: 16
     readonly property int tickImageMarginsToHandle: 3
     readonly property int borderSpacing: 2
     readonly property int defaultHeight: 20
@@ -118,7 +117,12 @@ Switch {
                 anchors.margins: tickImageMarginsToHandle
                 color: getBackgroundColor() // tick color is exactly the same as the background color.
                 source: Images.check_medium_regular_solid
-                sourceSize: Qt.size(root.checkImageSize, root.checkImageSize)
+                // Rasterize at the anchors-resolved size: ColorImage renders at
+                // sourceSize and no longer stretches to fit like the old OpacityMask.
+                // Derived from the handle, not from width/height: SvgImage sizes
+                // itself from its image, so reading them here is a binding loop.
+                sourceSize: Qt.size(parent.width - 2 * anchors.margins,
+                                    parent.height - 2 * anchors.margins)
                 visible: root.checked
             }
         }

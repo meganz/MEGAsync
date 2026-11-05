@@ -1,13 +1,13 @@
-import QtQuick 2.15
-import QtQuick.Window 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Window
+import QtQuick.Layouts
 
-import common 1.0
-import components.images 1.0
-import components.buttons 1.0 as Buttons
+import common
+import components.images
+import components.buttons as Buttons
 
-import QmlDialog 1.0
-import OfferComponent 1.0
+import QmlDialog
+import OfferComponent
 
 QmlDialog {
     id: window

@@ -1,22 +1,22 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15 as Qml
-import QtGraphicalEffects 1.15
+import QtQuick
+import QtQuick.Controls as Qml
+import QtQuick.Effects
 
-import common 1.0
+import common
 
-import components.images 1.0
-import components.buttons 1.0
-import components.menus 1.0
+import components.images
+import components.buttons
+import components.menus
 
-import components.progressBars 1.0
-import components.texts 1.0 as Texts
+import components.progressBars
+import components.texts as Texts
 
-import onboard 1.0
+import onboard
 
-import ApiEnums 1.0
-import LoginController 1.0
-import AppState 1.0
-import FatalEventHandler 1.0
+import ApiEnums
+import LoginController
+import AppState
+import FatalEventHandler
 
 Item {
     id: root
@@ -32,10 +32,14 @@ Item {
     readonly property string stateBlocked: "BLOCKED"
     readonly property string stateInOnboarding: "IN_ONBOARDING"
     readonly property string stateFatalError: "FATAL_ERROR"
+    readonly property int menuPopupSpacing: 4
+    readonly property int menuItemOuterTopPadding: 8
+    readonly property int menuItemOuterBottomPadding: 8
 
     property string title: ""
     property bool indeterminate: true
     property double progressValue: 0.0
+    property Colors colors: Colors {}
 
     function getState() {
         if (accountStatusControllerAccess.blockedState) {
@@ -154,91 +158,183 @@ Item {
         z: 3
 
         onClicked: {
-            menuButton.checked = true;
-            menu.visible = !menu.visible;
+            if (menu.visible) {
+                menu.close();
+            }
+            else {
+                menuButton.checked = true;
+                menu.open();
+            }
         }
 
-        KeyNavigation.tab: menu.visible ? aboutMenuItem : view.currentItem.leftButton
+        KeyNavigation.tab: view.currentItem.leftButton
 
 
-        Keys.onPressed: {
+        Keys.onPressed: (event) => {
             if (event.key === Qt.Key_Space
                 || event.key === Qt.Key_Enter
                 || event.key === Qt.Key_Return) {
-                aboutMenuItem.forceActiveFocus();
-                aboutMenuItem.showFocusBorder = true;
+                if (!menu.visible) {
+                    menuButton.checked = true;
+                    menu.focusFirstItemOnOpen = true;
+                    menu.open();
+                }
+                event.accepted = true;
             }
         }
     }
 
-    Qml.Menu {
+    Qml.Popup {
         id: menu
 
-        x: menuButton.x + menuButton.width - width
-        y: menuButton.y + menuButton.width + 4
-        dim: true
+        // Set when the menu is opened from the keyboard, so the first item takes the focus
+        // (as in a native menu). Opened with the mouse, no item is highlighted.
+        property bool focusFirstItemOnOpen: false
+
         modal: true
+        dim: true
+        focus: true
+        padding: menuPopupSpacing
+        x: menuButton.x + menuButton.width - width
+        y: menuButton.y + menuButton.height + menuPopupSpacing
+        // The widest item sets the menu width; every item is then stretched to it below.
+        width: Math.max(aboutMenuItem.implicitWidth,
+                        preferencesItem.implicitWidth,
+                        exitItem.implicitWidth) + leftPadding + rightPadding
+        height: menuColumn.implicitHeight + topPadding + bottomPadding
+        closePolicy: Qml.Popup.CloseOnEscape | Qml.Popup.CloseOnPressOutside
 
         Qml.Overlay.modal: Rectangle {
             color: "transparent"
         }
 
+        contentItem: Column {
+            id: menuColumn
+
+            spacing: 0
+            focus: true
+
+            Accessible.role: Accessible.PopupMenu
+
+            // Arrow, Home and End navigation, as in a menu. The items leave these keys
+            // unhandled, so they reach this handler whether an item or the column has focus.
+            Keys.onPressed: (event) => {
+                const items = [aboutMenuItem, preferencesItem, exitItem];
+                const current = items.findIndex((item) => item.activeFocus);
+                let next = -1;
+                switch (event.key) {
+                case Qt.Key_Down:
+                    next = current < 0 ? 0 : Math.min(current + 1, items.length - 1);
+                    break;
+                case Qt.Key_Up:
+                    next = current < 0 ? items.length - 1 : Math.max(current - 1, 0);
+                    break;
+                case Qt.Key_Home:
+                    next = 0;
+                    break;
+                case Qt.Key_End:
+                    next = items.length - 1;
+                    break;
+                default:
+                    return;
+                }
+                items[next].forceActiveFocus(Qt.TabFocusReason);
+                event.accepted = true;
+            }
+
+            Keys.onTabPressed: (event) => {
+                aboutMenuItem.forceActiveFocus(Qt.TabFocusReason);
+                event.accepted = true;
+            }
+
+            Keys.onBacktabPressed: (event) => {
+                exitItem.forceActiveFocus(Qt.BacktabFocusReason);
+                event.accepted = true;
+            }
+
+            GuestMenuAction {
+                id: aboutMenuItem
+
+                width: menuColumn.width
+                outerTopPadding: root.menuItemOuterTopPadding
+                text: GuestStrings.menuAboutMEGA
+                iconSource: Images.megaOutline
+                KeyNavigation.tab: preferencesItem
+                KeyNavigation.backtab: exitItem
+
+                onTriggered: {
+                    menu.close();
+                    guestContentAccess.onAboutMEGAClicked();
+                    window.hide();
+                }
+            }
+
+            GuestMenuAction {
+                id: preferencesItem
+
+                width: menuColumn.width
+                text: GuestStrings.menuSettings
+                iconSource: Images.settings
+                KeyNavigation.tab: exitItem
+                KeyNavigation.backtab: aboutMenuItem
+
+                onTriggered: {
+                    menu.close();
+                    guestContentAccess.onPreferencesClicked();
+                    window.hide();
+                }
+            }
+
+            GuestMenuAction {
+                id: exitItem
+
+                width: menuColumn.width
+                outerBottomPadding: root.menuItemOuterBottomPadding
+                text: GuestStrings.menuExit
+                iconSource: Images.exit
+                KeyNavigation.tab: aboutMenuItem
+                KeyNavigation.backtab: preferencesItem
+
+                onTriggered: {
+                    window.suspendAutoHideOnDeactivate = true;
+                    menu.close();
+                    guestContentAccess.onExitClicked();
+                }
+            }
+        }
+
         background: Rectangle {
             implicitWidth: 200
-            implicitHeight: 120
-            color: ColorTheme.pageBackground
+            color: root.colors.menuBackground
             radius: 12
             layer.enabled: true
-            layer.effect: DropShadow {
-                transparentBorder: true
-                horizontalOffset: 4
-                verticalOffset: 8
-                radius: 8.0
-                samples: 16
-                cached: true
-                color: "#10000000"
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: "#10000000"
+                shadowHorizontalOffset: 4
+                shadowVerticalOffset: 8
+                // Old DropShadow radius 8: effective blur = shadowBlur * blurMax
+                blurMax: 16
+                shadowBlur: 0.5
+                autoPaddingEnabled: true
             }
+        }
+
+        onOpened: {
+            // Reset on every opening: otherwise the item focused last time keeps the focus.
+            if (focusFirstItemOnOpen) {
+                aboutMenuItem.forceActiveFocus(Qt.TabFocusReason);
+            }
+            else {
+                menuColumn.forceActiveFocus(Qt.PopupFocusReason);
+            }
+            focusFirstItemOnOpen = false;
         }
 
         onClosed: {
+            focusFirstItemOnOpen = false;
             menuButton.checked = false;
-        }
-
-        MenuItem {
-            id: aboutMenuItem
-
-            text: GuestStrings.menuAboutMEGA
-            icon.source: Images.megaOutline
-            position: MenuItem.Position.FIRST
-            onTriggered: {
-                guestContentAccess.onAboutMEGAClicked();
-                window.hide();
-            }
-        }
-
-        MenuItem {
-            id: preferencesItem
-
-            text: GuestStrings.menuSettings
-            icon.source: Images.settings
-            onTriggered: {
-                guestContentAccess.onPreferencesClicked();
-                window.hide();
-            }
-        }
-
-        MenuItem {
-            id: exitItem
-
-            text: GuestStrings.menuExit
-            icon.source: Images.exit
-            position: MenuItem.Position.LAST
-            onTriggered: {
-                guestContentAccess.onExitClicked();
-                window.hide();
-            }
-
-            KeyNavigation.tab: aboutMenuItem
+            menuButton.forceActiveFocus();
         }
     }
 

@@ -1,18 +1,18 @@
-import QtQuick 2.15
-import QtQuick.Window 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Window
+import QtQuick.Controls
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.buttons 1.0
-import components.comboBoxes 1.0
-import components.textFields 1.0
+import components.texts as Texts
+import components.buttons
+import components.comboBoxes
+import components.textFields
 
-import QmlDialog 1.0
-import ChooseLocalFolder 1.0
-import ChooseLocalFile 1.0
+import QmlDialog
+import ChooseLocalFolder
+import ChooseLocalFile
 
 QmlDialog{
     id: root

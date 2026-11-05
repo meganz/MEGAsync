@@ -1,13 +1,18 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15 as Qml
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Controls.Basic as Basic
 
-import common 1.0
+import common
 
-Qml.ProgressBar {
+Basic.ProgressBar {
     id: root
 
     height: 2
     value: 0.0
+
+    onWidthChanged: {
+        animation.running = true;
+    }
 
     background: Rectangle {
         id: backgroundRect
@@ -41,7 +46,7 @@ Qml.ProgressBar {
             SequentialAnimation {
                 id: animation
 
-                running: true
+                running: false
                 loops: Animation.Infinite
 
                 XAnimator {

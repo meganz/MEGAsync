@@ -470,7 +470,7 @@ void HTTPServer::externalDownloadRequest(QString &response, const HTTPRequest& r
         {
             QQueue<WrappedNode> downloadQueue;
 
-            auto end = 0;
+            qsizetype end = 0;
             bool firstnode = true;
 
             while (start < request.data.size() && request.data[start] == QChar::fromLatin1('{'))

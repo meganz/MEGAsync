@@ -4,6 +4,7 @@
 #include "DialogOpener.h"
 #include "MessageDialogComponent.h"
 #include "MessageDialogData.h"
+#include "QmlDialogManager.h"
 #include "QmlDialogWrapper.h"
 
 class MessageDialogOpener
@@ -29,6 +30,10 @@ private:
         QPointer<MessageDialogData> data = new MessageDialogData(type, info, parent);
         auto dialog = new QmlDialogWrapper<MessageDialogComponent>(parent, data);
         dialog->setShowWhenCreated();
+        if (info.deferOnboarding)
+        {
+            QmlDialogManager::instance()->blockOnboardingUntilClosed(dialog);
+        }
         DialogOpener::showMessageDialog(dialog, data);
     }
 };

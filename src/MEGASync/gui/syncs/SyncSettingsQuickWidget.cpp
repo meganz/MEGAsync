@@ -1,6 +1,7 @@
 #include "SyncSettingsQuickWidget.h"
 
 #include "QmlManager.h"
+#include "QmlModuleType.h"
 #include "SyncSettingsActions.h"
 #include "SyncSettingsModel.h"
 
@@ -22,5 +23,5 @@ SyncSettingsQuickWidget::SyncSettingsQuickWidget(QWidget* parent):
     // property instead.
     QmlManager::instance()->setRootContextProperty(QStringLiteral("syncSettingsAccess"), actions);
 
-    setSource(QString::fromUtf8("qrc:/settings/SyncSettings.qml"));
+    setSource(qmlModuleTypeUrl({QStringLiteral("settings"), QStringLiteral("SyncSettings")}));
 }

@@ -26,6 +26,21 @@ color: #303233; /*colorToken.text-primary*/
 border: none;
 }
 
+QTreeView::item
+{
+background-color: transparent;
+border: none;
+outline: none;
+}
+
+QTreeView::item:selected,
+QTreeView::item:hover
+{
+background-color: transparent;
+border: none;
+outline: none;
+}
+
 #treeViewPage
 {
 background-color: transparent;
@@ -421,6 +436,9 @@ background-color: #F6F6F7; /*colorToken.border-subtle*/
                 </item>
                 <item>
                  <widget class="TokenizableButton" name="bEmptyUpload">
+                  <property name="autoDefault">
+                   <bool>false</bool>
+                  </property>
                   <property name="sizePolicy">
                    <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
                     <horstretch>0</horstretch>
@@ -456,6 +474,9 @@ background-color: #F6F6F7; /*colorToken.border-subtle*/
                 </item>
                 <item>
                  <widget class="TokenizableButton" name="bEmptyNewFolder">
+                  <property name="autoDefault">
+                   <bool>false</bool>
+                  </property>
                   <property name="sizePolicy">
                    <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
                     <horstretch>0</horstretch>
@@ -491,6 +512,9 @@ background-color: #F6F6F7; /*colorToken.border-subtle*/
                 </item>
                 <item>
                  <widget class="TokenizableButton" name="bEmptyAddBackup">
+                  <property name="autoDefault">
+                   <bool>false</bool>
+                  </property>
                   <property name="sizePolicy">
                    <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
                     <horstretch>0</horstretch>

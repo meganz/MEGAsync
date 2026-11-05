@@ -12,6 +12,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QSaveFile>
+#include <QStringConverter>
 #include <QTextStream>
 
 #include <utility>
@@ -54,12 +55,8 @@ void MegaIgnoreManager::parseIgnoresFile()
         if (ignore.open(QIODevice::ReadOnly))
         {
             QTextStream in(&ignore);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-            // TODO QT6
             in.setEncoding(QStringConverter::Utf8);
-#else
-            in.setCodec("UTF-8");
-#endif
+
             while (!in.atEnd())
             {
                 QString line = in.readLine();
@@ -371,12 +368,8 @@ MegaIgnoreManager::ApplyChangesError MegaIgnoreManager::applyChanges(bool update
         if (ignore.open(QIODevice::WriteOnly))
         {
             QTextStream out(&ignore);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-            // TODO QT6
             out.setEncoding(QStringConverter::Utf8);
-#else
-            out.setCodec("UTF-8");
-#endif
+
             out << rules.join(QLatin1String("\n"));
 
             ignore.close();
@@ -585,12 +578,7 @@ QStringList MegaIgnoreManager::readTrimmedLines(const QString& filePath)
     if (file.open(QIODevice::ReadOnly))
     {
         QTextStream in(&file);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        // TODO QT6
         in.setEncoding(QStringConverter::Utf8);
-#else
-        in.setCodec("UTF-8");
-#endif
         while (!in.atEnd())
         {
             const QString line = in.readLine().trimmed();

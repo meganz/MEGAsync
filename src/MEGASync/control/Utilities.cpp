@@ -708,16 +708,20 @@ QIcon Utilities::getIcon(const QString& iconName, AttributeTypes attribute)
 QPixmap Utilities::getColoredPixmap(const QString& iconName,
                                     AttributeTypes attributes,
                                     const QString& token,
-                                    const QSize& size)
+                                    const QSize& size,
+                                    qreal devicePixelRatio)
 {
-    auto pixmap(Utilities::getPixmap(iconName, attributes, size));
+    auto pixmap(Utilities::getPixmap(iconName, attributes, size, devicePixelRatio));
     auto coloredPixmap =
         IconTokenizer::changePixmapColor(pixmap,
                                          TokenParserWidgetManager::instance()->getColor(token));
     return coloredPixmap.value_or(pixmap);
 }
 
-QPixmap Utilities::getPixmap(const QString& iconName, AttributeTypes attribute, const QSize& size)
+QPixmap Utilities::getPixmap(const QString& iconName,
+                             AttributeTypes attribute,
+                             const QSize& size,
+                             qreal devicePixelRatio)
 {
     if (size.isEmpty())
     {
@@ -726,7 +730,7 @@ QPixmap Utilities::getPixmap(const QString& iconName, AttributeTypes attribute, 
         return QPixmap();
     }
 
-    return getIcon(iconName, attribute).pixmap(size);
+    return getIcon(iconName, attribute).pixmap(size, devicePixelRatio);
 }
 
 QIcon Utilities::getExtensionPixmap(QString fileName, AttributeTypes attribute)
@@ -1348,36 +1352,6 @@ QString Utilities::joinLogZipFiles(MegaApi *megaApi, const QDateTime *timestampS
     }
 
     return QString();
-}
-
-void Utilities::adjustToScreenFunc(QPoint position, QWidget *what)
-{
-    const auto screen = QGuiApplication::screenAt(position);
-    auto screenGeometry = screen->availableGeometry();
-    if (screenGeometry.isValid())
-    {
-        int newx = what->x(), newy = what->y();
-        if (what->x() < screenGeometry.x())
-        {
-            newx = screenGeometry.x();
-        }
-        if (what->y() < screenGeometry.y())
-        {
-            newy = screenGeometry.y();
-        }
-        if (what->x() + what->width() > screenGeometry.right())
-        {
-            newx = screenGeometry.right() - what->width();
-        }
-        if (what->y() + what->height() > screenGeometry.bottom())
-        {
-            newy = screenGeometry.bottom() - what->height();
-        }
-        if (newx != what->x() || newy != what->y())
-        {
-            what->move(newx, newy);
-        }
-    }
 }
 
 QString Utilities::getReadableStringFromTs(MegaIntegerList *list)
@@ -2433,7 +2407,7 @@ QString Utilities::toPrice(double value, const QString& currencySymbol, bool sho
 {
     // Build locale: it is necessary to build it like this because using QLocale::system()
     // ignores the precision when using toCurrencyString.
-    const QLocale locale(QLocale().language(), QLocale().country());
+    const QLocale locale(QLocale().language(), QLocale().territory());
     const int precision(std::fmod(std::abs(value), 1.) > 0. ? 2 : 0);
 
     auto price(locale.toCurrencyString(value, currencySymbol, precision));

@@ -96,6 +96,7 @@ public:
     Preferences::SystemColorScheme getCurrentThemeAppearance() const override;
     void applyCurrentThemeOnCurrentDialogFrame(QWindow* window) override;
     void raiseToForeground(QWidget* widget) override;
+    void raiseToForeground(QWindow* window) override;
 
     void setRenderingBackend() const override;
 

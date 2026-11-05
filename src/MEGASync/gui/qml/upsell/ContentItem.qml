@@ -1,14 +1,14 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.texts 1.0
-import components.buttons 1.0
-import components.chips 1.0 as Chips
+import components.texts
+import components.buttons
+import components.chips as Chips
 
-import UpsellPlans 1.0
+import UpsellPlans
 
 FocusScope {
     id: root

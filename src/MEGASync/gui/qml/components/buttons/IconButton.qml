@@ -1,6 +1,6 @@
-import QtQuick.Layouts 1.15
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
 Button {
     id: root

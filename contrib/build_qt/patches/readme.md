@@ -1,5 +1,5 @@
 # PATCHES:
-This folder contains the patches to apply before building Qt. Patches will be applied in ascending order. Not all patches need to ba applied to all platforms: use "all", "win" or "macx" to indicate if they should be applied to all platforms, only on Windows, or only on MacOs.
+This folder contains the patches to apply before building Qt. Patches will be applied in ascending order. Not all patches need to ba applied to all platforms: use "all", "win", "macx" or "linux" to indicate if they should be applied to all platforms, only on Windows, only on MacOs, or only on Linux.
 It is organized like this:
 
 ## Tree:
@@ -19,7 +19,7 @@ It is organized like this:
 
 ## With:
 - `<order>` : numerical value, 2 digits, 0 padded. Patches will be applied in ascending order.
-- `<os>` : "all", "win" or "macx" to apply to all platform build, only Windows or only MacOs.
+- `<os>` : "all", "win", "macx" or "linux" to apply to all platform build, only Windows, only MacOs or only Linux.
 - `<name>` : patch name (+ extension).
 
 ## Example:

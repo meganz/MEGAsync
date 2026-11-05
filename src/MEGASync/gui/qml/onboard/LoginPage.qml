@@ -1,14 +1,14 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import onboard 1.0
+import onboard
 
-import ApiEnums 1.0
-import AppStatsEvents 1.0
-import LoginController 1.0
-import AccountStatusController 1.0
-import ServiceUrls 1.0
+import ApiEnums
+import AppStatsEvents
+import LoginController
+import AccountStatusController
+import ServiceUrls
 
 LoginPageForm {
     id: root

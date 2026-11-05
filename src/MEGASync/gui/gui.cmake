@@ -42,7 +42,6 @@ set(DESKTOP_APP_GUI_HEADERS
     ${CMAKE_CURRENT_LIST_DIR}/ElidedLabel.h
     ${CMAKE_CURRENT_LIST_DIR}/QRWidget.h
     ${CMAKE_CURRENT_LIST_DIR}/CircularUsageProgressBar.h
-    ${CMAKE_CURRENT_LIST_DIR}/HighDpiResize.h
     ${CMAKE_CURRENT_LIST_DIR}/BugReportDialog.h
     ${CMAKE_CURRENT_LIST_DIR}/ProgressIndicatorDialog.h
     ${CMAKE_CURRENT_LIST_DIR}/VerifyLockMessage.h
@@ -63,6 +62,7 @@ set(DESKTOP_APP_GUI_HEADERS
     ${CMAKE_CURRENT_LIST_DIR}/ArrowTooltip.h
     ${CMAKE_CURRENT_LIST_DIR}/SearchLineEdit.h
     ${CMAKE_CURRENT_LIST_DIR}/TrayIconManager.h
+    ${CMAKE_CURRENT_LIST_DIR}/TrayGuestMenu.h
     ${CMAKE_CURRENT_LIST_DIR}/NodeNameSetterDialog/NodeNameSetterDialog.h
     ${CMAKE_CURRENT_LIST_DIR}/NodeNameSetterDialog/NewFolderDialog.h
     ${CMAKE_CURRENT_LIST_DIR}/NodeNameSetterDialog/RenameNodeDialog.h
@@ -71,6 +71,7 @@ set(DESKTOP_APP_GUI_HEADERS
     ${CMAKE_CURRENT_LIST_DIR}/qml/QmlDialogWrapper.h
     ${CMAKE_CURRENT_LIST_DIR}/qml/QmlDialogWrapperUtilities.h
     ${CMAKE_CURRENT_LIST_DIR}/qml/QmlWidgetWrapper.h
+    ${CMAKE_CURRENT_LIST_DIR}/qml/QmlModuleType.h
     ${CMAKE_CURRENT_LIST_DIR}/qml/QmlDialogManager.h
     ${CMAKE_CURRENT_LIST_DIR}/qml/QmlManager.h
     ${CMAKE_CURRENT_LIST_DIR}/qml/QmlTheme.h
@@ -211,6 +212,7 @@ set(DESKTOP_APP_GUI_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/ArrowTooltip.cpp
     ${CMAKE_CURRENT_LIST_DIR}/SearchLineEdit.cpp
     ${CMAKE_CURRENT_LIST_DIR}/TrayIconManager.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/TrayGuestMenu.cpp
     ${CMAKE_CURRENT_LIST_DIR}/NodeNameSetterDialog/NodeNameSetterDialog.cpp
     ${CMAKE_CURRENT_LIST_DIR}/NodeNameSetterDialog/NewFolderDialog.cpp
     ${CMAKE_CURRENT_LIST_DIR}/NodeNameSetterDialog/RenameNodeDialog.cpp
@@ -342,6 +344,7 @@ set (DESKTOP_APP_TS_FILES
 )
 
 set_source_files_properties(${DESKTOP_APP_TS_FILES} PROPERTIES OUTPUT_LOCATION ${CMAKE_CURRENT_SOURCE_DIR}/gui/translations)
+qt_add_translation(DESKTOP_APP_QM_FILES ${DESKTOP_APP_TS_FILES})
 
 if (NOT DontUseResources)
 
@@ -353,17 +356,15 @@ if (NOT DontUseResources)
     process_resources_file("${CMAKE_CURRENT_LIST_DIR}/Resources_light.qrc")
     process_resources_file("${CMAKE_CURRENT_LIST_DIR}/Resources_dark.qrc")
 
-    qt5_add_binary_resources(Resources_common "${CMAKE_CURRENT_LIST_DIR}/Resources_common.qrc")
-    qt5_add_binary_resources(Resources_qml "${CMAKE_CURRENT_LIST_DIR}/Resources_qml.qrc")
-    qt5_add_binary_resources(Resources_light "${CMAKE_CURRENT_LIST_DIR}/Resources_light.qrc")
-    qt5_add_binary_resources(Resources_dark "${CMAKE_CURRENT_LIST_DIR}/Resources_dark.qrc")
-    qt5_add_binary_resources(qml "${CMAKE_CURRENT_LIST_DIR}/qml/qml.qrc")
+    qt_add_binary_resources(Resources_common "${CMAKE_CURRENT_LIST_DIR}/Resources_common.qrc")
+    qt_add_binary_resources(Resources_qml "${CMAKE_CURRENT_LIST_DIR}/Resources_qml.qrc")
+    qt_add_binary_resources(Resources_light "${CMAKE_CURRENT_LIST_DIR}/Resources_light.qrc")
+    qt_add_binary_resources(Resources_dark "${CMAKE_CURRENT_LIST_DIR}/Resources_dark.qrc")
 
-    add_dependencies(MEGAsync Resources_common)
-    add_dependencies(MEGAsync Resources_qml)
-    add_dependencies(MEGAsync Resources_light)
-    add_dependencies(MEGAsync Resources_dark)
-    add_dependencies(MEGAsync qml)
+    add_dependencies(${ExecutableTarget} Resources_common)
+    add_dependencies(${ExecutableTarget} Resources_qml)
+    add_dependencies(${ExecutableTarget} Resources_light)
+    add_dependencies(${ExecutableTarget} Resources_dark)
 
 if (NOT APPLE)
     add_custom_command(TARGET ${ExecutableTarget} POST_BUILD
@@ -394,16 +395,11 @@ if (NOT APPLE)
                 $<TARGET_FILE_DIR:MEGAsync>
         COMMENT "Copying Resources_dark.rcc to target output directory"
     )
-
-    add_custom_command(TARGET ${ExecutableTarget} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                ${CMAKE_CURRENT_BINARY_DIR}/qml.rcc
-                $<TARGET_FILE_DIR:MEGAsync>
-        COMMENT "Copying qml.rcc to target output directory"
-    )
 endif()
 
-    qt5_add_translation(DESKTOP_APP_QM_FILES ${DESKTOP_APP_TS_FILES})
+    # Modern QML modules (qt_add_qml_module). Replaces the legacy qml.rcc binary
+    # resource: the modules and their compiled QML are embedded into MEGAsync.
+    include(${CMAKE_CURRENT_LIST_DIR}/qml/qml.cmake)
 endif()
 
 #Review to load only the resource file per platform and not all of them
@@ -412,12 +408,7 @@ set(DESKTOP_APP_GUI_RESOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Resources_qml.qrc
     ${CMAKE_CURRENT_LIST_DIR}/Resources_light.qrc
     ${CMAKE_CURRENT_LIST_DIR}/Resources_dark.qrc
-    ${CMAKE_CURRENT_LIST_DIR}/qml/qml.qrc
 )
-
-list(APPEND QML_IMPORT_PATH ${CMAKE_CURRENT_SOURCE_DIR}/gui/qml)
-list(REMOVE_DUPLICATES QML_IMPORT_PATH)
-set(QML_IMPORT_PATH ${QML_IMPORT_PATH} CACHE STRING "Qt Creator extra qml import paths" FORCE)
 
 set (DESKTOP_APP_GUI_UI_FILES
     ${CMAKE_CURRENT_LIST_DIR}/ui/AccountDetailsDialog.ui
@@ -561,10 +552,6 @@ if (UNIX AND NOT APPLE)
     )
 
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/Resources_qml.rcc"
-        DESTINATION "${CMAKE_INSTALL_BINDIR}/../share/megasync/resources"
-    )
-
-    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/qml.rcc"
         DESTINATION "${CMAKE_INSTALL_BINDIR}/../share/megasync/resources"
     )
 

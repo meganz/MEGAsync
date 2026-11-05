@@ -16,7 +16,7 @@ class Onboarding: public QMLComponent
 public:
     explicit Onboarding(QObject* parent = 0);
 
-    QUrl getQmlUrl() override;
+    QmlModuleType getQmlModuleType() override;
 
     Q_INVOKABLE void openPreferences(int tabIndex) const;
     Q_INVOKABLE void openMigrationTool() const;

@@ -62,7 +62,7 @@ public:
     QString getOwnerName() const;
     QString getOwnerEmail() const;
     void setOwner(std::unique_ptr<mega::MegaUser> user);
-    QPixmap getOwnerIcon();
+    QIcon getOwnerIcon();
     QIcon getStatusIcons();
     Status getStatus() const;
     virtual bool isSyncable();
@@ -112,7 +112,7 @@ protected:
     QString mOwnerEmail;
     Status mStatus;
     bool mRequestingChildren;
-    int mChildrenCounter;
+    qsizetype mChildrenCounter;
     bool mShowFiles;
     bool mChildrenAreInit;
     // Atomic: read from the proxy's concurrent sort/filter job (pool thread) while the GUI

@@ -1,6 +1,6 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
 Button {
     id: root
@@ -39,7 +39,7 @@ Button {
         openHelpUrl();
     }
 
-    Keys.onPressed: {
+    Keys.onPressed: (event) => {
         if(event.key === Qt.Key_Space || event.key === Qt.Key_Return) {
             openHelpUrl();
             event.accepted = true;

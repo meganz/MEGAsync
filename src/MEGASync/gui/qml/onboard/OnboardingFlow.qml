@@ -1,12 +1,12 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
-import QtQuick.Controls 2.15
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
 
-import components.views 1.0
+import components.views
 
-import onboard.syncs_types 1.0
+import onboard.syncs_types
 
-import LoginController 1.0
+import LoginController
 
 StackViewBase {
     id: onboardingFlow

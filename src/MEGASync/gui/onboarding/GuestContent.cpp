@@ -4,7 +4,9 @@
 #include "MegaApplication.h"
 #include "Preferences.h"
 #include "QmlDialogManager.h"
+#include "Utilities.h"
 
+#include <QPointer>
 #include <QQmlEngine>
 
 GuestContent::GuestContent(QObject* parent):
@@ -36,7 +38,16 @@ void GuestContent::onPreferencesClicked()
 
 void GuestContent::onExitClicked()
 {
-    MegaSyncApp->tryExitApplication();
+    QPointer<MegaApplication> app(MegaSyncApp);
+
+    Utilities::queueFunctionInAppThread(
+        [app]()
+        {
+            if (app)
+            {
+                app->tryExitApplication();
+            }
+        });
 }
 
 void GuestContent::onVerifyEmailClicked()
@@ -49,9 +60,9 @@ void GuestContent::onLogoutClicked()
     MegaSyncApp->unlink();
 }
 
-QUrl GuestContent::getQmlUrl()
+QmlModuleType GuestContent::getQmlModuleType()
 {
-    return QUrl(QString::fromUtf8("qrc:/guest/GuestDialog.qml"));
+    return {QStringLiteral("guest"), QStringLiteral("GuestDialog")};
 }
 
 void GuestContent::openOnboardingDialog(LoginController::State state)

@@ -1,16 +1,16 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.images 1.0
-import components.texts 1.0
-import components.buttons 1.0
-import components.menus 1.0
-import components.toolTips 1.0
+import components.images
+import components.texts
+import components.buttons
+import components.menus
+import components.toolTips
 
-import SettingsModel 1.0
+import SettingsModel
 
 /*
   Shared list row for the Syncs and Backups settings tabs: name + folder-search icon,

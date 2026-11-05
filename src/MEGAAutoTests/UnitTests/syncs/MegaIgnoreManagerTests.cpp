@@ -35,7 +35,7 @@ QString readIgnoreFile(const QTemporaryDir& dir)
     }
 
     QTextStream in(&file);
-    in.setCodec("UTF-8");
+    in.setEncoding(QStringConverter::Utf8);
     return in.readAll();
 }
 

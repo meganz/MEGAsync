@@ -1,6 +1,6 @@
-import QtQuick 2.15
+import QtQuick
 
-import components.buttons 1.0
+import components.buttons
 
 /*
   A PrimaryButton used to resolve a sync/backup error. It owns the shared

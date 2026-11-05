@@ -1,12 +1,12 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.texts 1.0
-import components.chips 1.0 as Chips
-import components.buttons 1.0
+import components.texts as Texts
+import components.chips as Chips
+import components.buttons
 
 Rectangle {
     id: root
@@ -139,12 +139,12 @@ Rectangle {
             width: parent.width
             height: implicitHeight
 
-            Text {
+            Texts.Text {
                 id: titleText
 
                 font {
                     family: FontStyles.poppinsFontFamily
-                    pixelSize: Text.Size.LARGE
+                    pixelSize: Texts.Text.Size.LARGE
                     weight: Font.DemiBold
                 }
                 lineHeight: root.titleLineHeight
@@ -176,7 +176,7 @@ Rectangle {
             width: parent.width
             height: implicitHeight
 
-            SecondaryText {
+            Texts.SecondaryText {
                 id: priceTextWithDiscount
 
                 visible: true // // Changing Visibility should be done first to ensure values are updated
@@ -187,12 +187,12 @@ Rectangle {
                 width: parent.width
             }
 
-            Text {
+            Texts.Text {
                 id: priceText
 
                 font {
                     family: FontStyles.poppinsFontFamily
-                    pixelSize: Text.Size.EXTRA_LARGE
+                    pixelSize: Texts.Text.Size.EXTRA_LARGE
                     weight: Font.Bold
                 }
                 lineHeight: root.priceLineHeight
@@ -202,7 +202,7 @@ Rectangle {
                 enabled: root.enabled && !root.showOnlyProFlexi
             }
 
-            SecondaryText {
+            Texts.SecondaryText {
                 id: billedPeriodInfoText
 
                 lineHeight: root.pricePeriodLineHeight
@@ -212,7 +212,7 @@ Rectangle {
                 enabled: root.enabled && !root.showOnlyProFlexi
             }
 
-            SecondaryText {
+            Texts.SecondaryText {
                 id: pricePerMonthText
 
                 lineHeight: root.pricePeriodLineHeight
@@ -246,7 +246,7 @@ Rectangle {
                     spacing: root.bottomSpacing
                     height: implicitHeight
 
-                    Text {
+                    Texts.Text {
                         id: storageText
 
                         font.weight: Font.DemiBold
@@ -258,7 +258,7 @@ Rectangle {
                         }
                     }
 
-                    Text {
+                    Texts.Text {
                         id: transferText
 
                         font.weight: Font.DemiBold
@@ -266,14 +266,14 @@ Rectangle {
                     }
                 }
 
-                SecondaryText {
+                Texts.SecondaryText {
                     id: tryProFlexiText
 
                     width: bottomTextsColumn.width
                     lineHeight: root.tryProFlexiLineHeight
                     lineHeightMode: Text.FixedHeight
                     font {
-                        pixelSize: Text.Size.SMALL
+                        pixelSize: Texts.Text.Size.SMALL
                         bold: root.showOnlyProFlexi
                     }
                     color: {
@@ -317,7 +317,7 @@ Rectangle {
 
                     sizes {
                         fillWidth: true
-                        textFontSize: Text.Size.NORMAL
+                        textFontSize: Texts.Text.Size.NORMAL
                     }
 
                     Layout.fillWidth: true
@@ -332,7 +332,7 @@ Rectangle {
                 OutlineButton {
                     sizes {
                         fillWidth: true
-                        textFontSize: Text.Size.NORMAL
+                        textFontSize: Texts.Text.Size.NORMAL
                     }
 
                     Layout.fillWidth: true

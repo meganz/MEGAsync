@@ -72,7 +72,7 @@ echo.
 :: Verify signature
 "C:\Program Files (x86)\Windows Kits\10\bin\%MEGA_WIN_KITVER%\x64\signtool.exe" verify /pa "%MSIX_PATH%"
 if %errorlevel% neq 0 (
-    echo Error: DMSIX signing has failed.
+    echo Error: MSIX signing has failed.
     exit /b %errorlevel%
 )
 

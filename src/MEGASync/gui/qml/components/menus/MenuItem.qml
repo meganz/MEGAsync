@@ -1,10 +1,10 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15 as Qml
+import QtQuick
+import QtQuick.Controls
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.images 1.0
+import components.texts as Texts
+import components.images
 
 ContextMenuItem {
     id: root

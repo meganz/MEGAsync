@@ -1,11 +1,11 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import components.pages 1.0
-import components.texts 1.0 as Texts
+import components.pages
+import components.texts as Texts
 
-import BackupCandidatesProxyModel 1.0
+import BackupCandidatesProxyModel
 
 Item {
     id: root

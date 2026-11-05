@@ -49,7 +49,7 @@ void Link::process(QString &input) const
         TokenParserWidgetManager::instance()->getColor(QLatin1String("link-primary")).name();
 
     auto headerLength(headerTag.length());
-    auto currentIndex(0);
+    qsizetype currentIndex(0);
     foreach(auto link, mLinkAddresses)
     {
         currentIndex = input.indexOf(headerTag, currentIndex);

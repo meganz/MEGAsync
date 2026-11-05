@@ -1,9 +1,9 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.images 1.0
+import components.images
 
 /*
   Shared sortable column header (Name + Status) for the Syncs and Backups settings

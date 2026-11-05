@@ -1,10 +1,10 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtGraphicalEffects 1.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Effects
 
-import common 1.0
+import common
 
-import components.images 1.0
+import components.images
 
 Popup {
     id: root
@@ -20,17 +20,6 @@ Popup {
     background: Item {
         width: content.width + tip.width
         height: content.height
-
-        DropShadow {
-            id: shadow
-
-            anchors.fill: parent
-            radius: 16.0
-            samples: 25
-            cached: true
-            color: "#44000000"
-            source: mainRow
-        }
     }
 
     contentItem: Item {
@@ -38,6 +27,18 @@ Popup {
         anchors.left: parent.left
         width: content.width + tip.width
         height: content.height
+
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: "#44000000"
+            shadowHorizontalOffset: 0
+            shadowVerticalOffset: 0
+            // Old DropShadow radius 16: effective blur = shadowBlur * blurMax
+            blurMax: 16
+            shadowBlur: 1.0
+            autoPaddingEnabled: true
+        }
 
         Row {
             id: mainRow

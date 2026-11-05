@@ -63,9 +63,9 @@ void ChangePasswordComponent::onPasswordChangeSucceed(QString title,
     MessageDialogOpener::success(info);
 }
 
-QUrl ChangePasswordComponent::getQmlUrl()
+QmlModuleType ChangePasswordComponent::getQmlModuleType()
 {
-    return QUrl(QString::fromUtf8("qrc:/change_password/ChangePassword.qml"));
+    return {QStringLiteral("change_password"), QStringLiteral("ChangePassword")};
 }
 
 void ChangePasswordComponent::registerQmlModules()

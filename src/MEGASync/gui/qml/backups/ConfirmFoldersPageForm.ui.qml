@@ -1,13 +1,13 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
-import QtQuick.Controls 2.15
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
 
-import common 1.0
+import common
 
-import components.pages 1.0
+import components.pages
 
-import BackupCandidatesProxyModel 1.0
-import BackupCandidates 1.0
+import BackupCandidatesProxyModel
+import BackupCandidates
 
 Item {
     id: root

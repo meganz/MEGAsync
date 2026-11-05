@@ -1,7 +1,6 @@
 #ifndef DIALOGOPENER_H
 #define DIALOGOPENER_H
 
-#include "HighDpiResize.h"
 #include "megaapi.h"
 #include "Platform.h"
 #include "QmlDialogWrapperUtilities.h"
@@ -50,14 +49,11 @@ public:
     ~DialogBlocker();
 };
 
-// Wayland-safe activation for plain QWidget dialogs. QWidget::activateWindow()
-// forwards to QWindow::requestActivate(), which Wayland does not support: it
-// only logs "Wayland does not support QWindow::requestActivate()". Request user
-// attention via alert() there instead. QmlDialogWrapper already does this
-// internally (see QmlDialogWrapperBase::activateWindow()), so callers must skip
-// this helper for QML dialogs and let the wrapper's own override run.
-// TODO Qt6: call activateWindow() unconditionally — Qt6 activates via
-// xdg-activation without warning.
+// Activation for plain QWidget dialogs. Qt6 activates via xdg-activation on
+// Wayland, so this can call activateWindow() unconditionally. QmlDialogWrapper
+// does the same internally (see QmlDialogWrapperBase::activateWindow()), so
+// callers must skip this helper for QML dialogs and let the wrapper's own
+// override run.
 inline void activateWidgetWaylandSafe(QWidget* widget)
 {
     if (!widget)
@@ -65,14 +61,7 @@ inline void activateWidgetWaylandSafe(QWidget* widget)
         return;
     }
 
-    if (Platform::getInstance()->isWayland())
-    {
-        QApplication::alert(widget);
-    }
-    else
-    {
-        widget->activateWindow();
-    }
+    widget->activateWindow();
 }
 
 class DialogOpener
@@ -88,7 +77,7 @@ private:
         void setDialogClass(const QString &newDialogClass) {mDialogClass = newDialogClass;}
 
         virtual bool sameDialog(QObject* check) const = 0;
-        virtual void raise(bool raiseIfMinimized = false) = 0;
+        virtual void raise(bool raiseIfMinimized = false, bool activate = true) = 0;
         virtual void show() = 0;
         virtual void close() = 0;
         virtual bool isVisible() = 0;
@@ -125,7 +114,7 @@ private:
             return mDialog == check;
         }
 
-        void raise(bool raiseIfMinimized = false) override
+        void raise(bool raiseIfMinimized = false, bool activate = true) override
         {
             if(raiseIfMinimized && mDialog->isMinimized())
             {
@@ -135,6 +124,11 @@ private:
             if(!mDialog->isMinimized())
             {
                 mDialog->raise();
+                if (!activate)
+                {
+                    return;
+                }
+
                 if (QmlDialogWrapperUtilities::isQML(mDialog->windowHandle()))
                 {
                     // QmlDialogWrapper::activateWindow() is already Wayland-safe.
@@ -149,18 +143,9 @@ private:
 
         void show() override
         {
-            if (!QmlDialogWrapperUtilities::isQML(mDialog->windowHandle()) &&
-                Platform::getInstance()->isWayland())
-            {
-                // Plain QWidget dialog on Wayland: setWindowState(WindowActive)
-                // triggers the unsupported QWindow::requestActivate(). QML
-                // dialogs use the wrapper's own Wayland-safe setWindowState().
-                QApplication::alert(mDialog.data());
-            }
-            else
-            {
-                mDialog->setWindowState(Qt::WindowActive);
-            }
+            // Qt6 activates via xdg-activation on Wayland, so
+            // setWindowState(WindowActive) works unconditionally here.
+            mDialog->setWindowState(Qt::WindowActive);
         }
 
         bool isVisible() override
@@ -322,6 +307,17 @@ public:
     typedef QmlDialogWrapper<MessageDialogComponent> QmlMessageDialogWrapper;
     static void showMessageDialog(QPointer<QmlMessageDialogWrapper> wrapper,
                                   QPointer<MessageDialogData> msgInfo);
+
+    // An open message dialog is application-modal (see showMessageDialog): it
+    // blocks input to every other window, so it must never end up buried under
+    // a window shown or raised after it. That happened on Windows/Linux when
+    // the onboarding/login window opened right after a forced ESID logout
+    // (macOS is immune: AppKit's modal session enforces the stacking natively).
+    // Re-raises the newest open message dialog, if any. justShown: the dialog that
+    // triggered the call, skipped so the message dialog is not re-raised over
+    // itself. activate = false only restacks it (see raiseAllDialogs()). The
+    // restacking has no effect on Wayland — see the implementation.
+    static void keepMessageDialogOnTop(QWidget* justShown = nullptr, bool activate = true);
 
     template <class ParentType>
     static void closeDialogsByParentClass()
@@ -519,17 +515,24 @@ public:
         }
     }
 
-    static void raiseAllDialogs()
+    // activate = false only restacks the dialogs. On Wayland each activation needs its own
+    // xdg-activation token, so callers that must give focus to another window (e.g. the
+    // InfoDialog after a tray click) pass false to avoid consuming the token here.
+    static void raiseAllDialogs(bool activate = true)
     {
         bool anyRaised = false;
         foreach(auto dialogInfo, mOpenedDialogs)
         {
             if(!dialogInfo->ignoreRaiseAllAction())
             {
-                dialogInfo->raise();
+                dialogInfo->raise(false, activate);
                 anyRaised = true;
             }
         }
+
+        // The loop raises in insertion order, which can leave the
+        // application-modal message dialog under a newer window.
+        keepMessageDialogOnTop(nullptr, activate);
 
         if(anyRaised)
         {
@@ -573,21 +576,6 @@ public:
                            [](std::shared_ptr<DialogInfoBase> dialogInfo)
                            {
                                return dialogInfo->isVisible();
-                           });
-    }
-
-    // True if any currently-open dialog is parented to the given object.
-    // Qt5-ONLY: added solely for the InfoDialog Wayland anchoring workaround —
-    // keep the InfoDialog mapped only while it parents a child dialog (add
-    // sync, add backup, ...), not for unrelated top-level dialogs.
-    // TODO Qt6: remove — Qt6's Wayland backend makes the workaround unnecessary.
-    static bool isAnyDialogChildOf(QObject* parent)
-    {
-        return std::any_of(mOpenedDialogs.cbegin(),
-                           mOpenedDialogs.cend(),
-                           [parent](const std::shared_ptr<DialogInfoBase>& info)
-                           {
-                               return info->isParent(parent);
                            });
     }
 
@@ -721,8 +709,16 @@ private:
                 {
                     ignoreGeometry = true;
                 }
+                else
+                {
+                    // Siblings are kept (stacked message dialogs): track this dialog on its
+                    // own, or the code below would raise the sibling instead, and this one
+                    // could not be found, raised or closed later.
+                    info = nullptr;
+                }
             }
-            else
+
+            if (!info)
             {
                 info = std::make_shared<DialogInfo<DialogType>>();
                 info->setDialog(dialog);
@@ -878,10 +874,25 @@ private:
                         }
                         else
                         {
-                            auto pos(initialDialogPosition(dialog->geometry().size()));
-                            auto size(dialog->geometry().size());
+                            // The whole window, frame included, is centered: for widget
+                            // dialogs, the native window is created first so that the
+                            // frame margins are known. Only on Windows: on X11 and Wayland,
+                            // they are known once the window is shown (0 before), and the
+                            // content is centered instead.
+                            QMargins frameMargins;
+                            if (!isQML)
+                            {
+                                dialog->winId();
+                                if (QWindow* window = dialog->windowHandle())
+                                {
+                                    frameMargins = window->frameMargins();
+                                }
+                            }
+                            const auto size(dialog->geometry().size());
+                            const auto framePos(initialDialogPosition(size.grownBy(frameMargins)));
                             dialog->setGeometry(
-                                QRect(pos.x(), pos.y(), size.width(), size.height()));
+                                QRect(framePos + QPoint(frameMargins.left(), frameMargins.top()),
+                                      size));
                             dialog->show();
                         }
                     }
@@ -898,6 +909,8 @@ private:
             }
 
             info->raise(true);
+
+            keepMessageDialogOnTop(dialog);
 
             // A QML dialog shown through the "ignoreGeometry" path (registered via
             // addDialog() before showDialog(), e.g. the guest dialog) never has a
@@ -963,8 +976,6 @@ private:
                                 refreshOtherQmlWindows();
                             }
                         });
-        auto dpiResize = new HighDpiResize<DialogType>(dialog);
-        Q_UNUSED(dpiResize);
     }
 
     template <class DialogType>

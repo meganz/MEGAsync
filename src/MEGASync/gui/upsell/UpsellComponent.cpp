@@ -21,9 +21,9 @@ UpsellComponent::UpsellComponent(QWidget* parent, UpsellPlans::ViewMode mode):
     mController->requestPricingData();
 }
 
-QUrl UpsellComponent::getQmlUrl()
+QmlModuleType UpsellComponent::getQmlModuleType()
 {
-    return QUrl(QString::fromUtf8("qrc:/upsell/UpsellDialog.qml"));
+    return {QStringLiteral("upsell"), QStringLiteral("UpsellDialog")};
 }
 
 void UpsellComponent::registerQmlModules()

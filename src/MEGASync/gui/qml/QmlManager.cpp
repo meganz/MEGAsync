@@ -50,9 +50,9 @@ void QmlManager::finish()
 
 void QmlManager::registerCommonQmlElements()
 {
-    mEngine->addImportPath(QString::fromUtf8("qrc:/"));
-
-    qRegisterMetaTypeStreamOperators<QQueue<QString>>("QQueueQString");
+    // The QML modules are linked into the executable via qt_add_qml_module and
+    // self-register under Qt's built-in qrc:/qt/qml import path, so no manual
+    // import path is required here.
 
     qmlRegisterUncreatableMetaObject(ApiEnums::staticMetaObject, "ApiEnums", 1, 0, "ApiEnums",
                                      QString::fromUtf8("Cannot create ApiEnums in QML"));

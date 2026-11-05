@@ -1,14 +1,14 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
-import QtGraphicalEffects 1.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Effects
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.images 1.0
+import components.texts as Texts
+import components.images
 
-import AccountInfoData 1.0
+import AccountInfoData
 
 Item {
     id: root
@@ -69,6 +69,18 @@ Item {
         border {
             color: ColorTheme.borderDisabled
             width: 1
+        }
+
+        layer.enabled: parent.enabled
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: "#0d000000"
+            shadowHorizontalOffset: 0
+            shadowVerticalOffset: 5
+            // Old DropShadow radius 5: effective blur = shadowBlur * blurMax
+            blurMax: 16
+            shadowBlur: 0.3125
+            autoPaddingEnabled: true
         }
 
         RowLayout {
@@ -144,18 +156,4 @@ Item {
         } // RowLayout: internalLayout
 
     } // Rectangle: background
-
-    DropShadow {
-        id: shadow
-
-        anchors.fill: parent
-        horizontalOffset: 0
-        verticalOffset: 5
-        radius: 5.0
-        samples: 11
-        cached: true
-        color: "#0d000000"
-        source: background
-        visible: parent.enabled
-    }
 }

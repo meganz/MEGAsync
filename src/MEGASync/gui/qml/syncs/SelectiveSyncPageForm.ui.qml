@@ -1,15 +1,15 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
-import QtQuick.Controls 2.15
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
 
-import common 1.0
+import common
 
-import components.accountData 1.0
-import components.pages 1.0
-import components.texts 1.0
+import components.accountData
+import components.pages
+import components.texts as Texts
 
-import SyncInfo 1.0
-import ServiceUrls 1.0
+import SyncInfo
+import ServiceUrls
 
 Item {
     id: root
@@ -47,14 +47,14 @@ Item {
                 description: SyncsStrings.selectiveSyncDescription
             }
 
-            RichText {
+            Texts.RichText {
                 id: helpLinkItem
 
                 manageMouse: true
                 manageHover: true
                 underlineLink: true
                 rawText: SyncsStrings.helpSync
-                font.pixelSize: Text.Size.MEDIUM
+                font.pixelSize: Texts.Text.Size.MEDIUM
                 visible: syncsDataAccess.syncOrigin !== SyncInfo.ONBOARDING_ORIGIN
             }
         }

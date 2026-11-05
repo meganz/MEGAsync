@@ -26,8 +26,8 @@ FetchContent_MakeAvailable(megadesignassets)
 add_executable(DesignTokensImporter)
 set_target_properties(DesignTokensImporter PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR})
 
-find_package(QT NAMES Qt5 REQUIRED COMPONENTS Core Xml)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Xml)
+find_package(QT NAMES Qt6 REQUIRED COMPONENTS Core Gui Xml)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Xml)
 
 set(DESIGN_TOKENS_IMPORTER_SOURCES)
 set(DESIGN_TOKENS_IMPORTER_HEADERS)

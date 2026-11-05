@@ -29,7 +29,7 @@ class OfferComponent: public QMLComponent
 public:
     explicit OfferComponent(QObject* parent = nullptr);
     virtual ~OfferComponent();
-    QUrl getQmlUrl() override;
+    QmlModuleType getQmlModuleType() override;
     static void registerQmlModules();
     QString getCurrencySymbol() const;
     QString getCurrencyName() const;

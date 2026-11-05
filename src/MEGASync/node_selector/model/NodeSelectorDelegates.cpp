@@ -619,7 +619,8 @@ QString NodeSearchRowDelegate::buildHighlightedHtml(const QString& display, cons
     int cursor = 0;
     while (cursor < display.size())
     {
-        const int matchStart = display.indexOf(search, cursor, Qt::CaseInsensitive);
+        const int matchStart =
+            static_cast<int>(display.indexOf(search, cursor, Qt::CaseInsensitive));
         if (matchStart < 0)
         {
             result += display.mid(cursor).toHtmlEscaped();
@@ -631,7 +632,7 @@ QString NodeSearchRowDelegate::buildHighlightedHtml(const QString& display, cons
         result += beforeMatch.toHtmlEscaped();
         result += QStringLiteral("<b>") + match.toHtmlEscaped() + QStringLiteral("</b>");
 
-        cursor = matchStart + search.size();
+        cursor = matchStart + static_cast<int>(search.size());
     }
     return result;
 }

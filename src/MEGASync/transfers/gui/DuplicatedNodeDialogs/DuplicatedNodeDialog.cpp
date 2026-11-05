@@ -187,7 +187,7 @@ void DuplicatedNodeDialog::onConflictProcessed()
         if(!mConflictsBeingProcessed.isEmpty())
         {
             cleanUi();
-            setConflictItems(mConflictsBeingProcessed.size());
+            setConflictItems(static_cast<int>(mConflictsBeingProcessed.size()));
             processConflict(mConflictsBeingProcessed.first());
         }
         else

@@ -756,6 +756,9 @@ color: #303233; /*colorToken.text-primary*/
                </property>
                <item>
                 <widget class="TokenizableButton" name="bUpload">
+                 <property name="autoDefault">
+                  <bool>false</bool>
+                 </property>
                  <property name="sizePolicy">
                   <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
                    <horstretch>0</horstretch>
@@ -791,6 +794,9 @@ color: #303233; /*colorToken.text-primary*/
                </item>
                <item>
                 <widget class="TokenizableButton" name="bNewFolder">
+                 <property name="autoDefault">
+                  <bool>false</bool>
+                 </property>
                  <property name="sizePolicy">
                   <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
                    <horstretch>0</horstretch>
@@ -826,6 +832,9 @@ color: #303233; /*colorToken.text-primary*/
                </item>
                <item>
                 <widget class="TokenizableButton" name="bClearRubbish">
+                 <property name="autoDefault">
+                  <bool>false</bool>
+                 </property>
                  <property name="sizePolicy">
                   <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
                    <horstretch>0</horstretch>
@@ -861,6 +870,9 @@ color: #303233; /*colorToken.text-primary*/
                </item>
                <item>
                 <widget class="TokenizableButton" name="bAddBackup">
+                 <property name="autoDefault">
+                  <bool>false</bool>
+                 </property>
                  <property name="sizePolicy">
                   <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
                    <horstretch>0</horstretch>
@@ -915,6 +927,9 @@ color: #303233; /*colorToken.text-primary*/
             </item>
             <item>
              <widget class="QPushButton" name="bCancel">
+              <property name="autoDefault">
+               <bool>false</bool>
+              </property>
               <property name="sizePolicy">
                <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
                 <horstretch>0</horstretch>
@@ -937,6 +952,9 @@ color: #303233; /*colorToken.text-primary*/
             </item>
             <item>
              <widget class="QPushButton" name="bOk">
+              <property name="autoDefault">
+               <bool>false</bool>
+              </property>
               <property name="sizePolicy">
                <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
                 <horstretch>0</horstretch>

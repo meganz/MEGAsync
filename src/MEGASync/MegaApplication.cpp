@@ -19,6 +19,7 @@
 #include "FileManagerNodeSelector.h"
 #include "FilePickerNodeSelectorSpecializations.h"
 #include "FullName.h"
+#include "gui/TrayGuestMenu.h"
 #include "gui/TrayIconManager.h"
 #include "GuiUtilities.h"
 #include "IconTokenizer.h"
@@ -37,6 +38,10 @@
 #include "OverQuotaDialog.h"
 #include "Platform.h"
 #include "PlatformStrings.h"
+#ifdef _WIN32
+#include "WinNativeMenu.h"
+#include "WinTrayMenu.h"
+#endif
 #include "PowerOptions.h"
 #include "ProxyStatsEventHandler.h"
 #include "QmlDialogManager.h"
@@ -295,7 +300,6 @@ MegaApplication::MegaApplication(int& argc, char** argv):
     settingsActionGuest = nullptr;
     importLinksAction = nullptr;
     importFromCloudAction = nullptr;
-    initialTrayMenu = nullptr;
     isPublic = false;
     prevVersion = 0;
     mTransfersModel = nullptr;
@@ -304,17 +308,6 @@ MegaApplication::MegaApplication(int& argc, char** argv):
     mStatsEventHandler = nullptr;
 
 #ifdef _WIN32
-    windowsMenu = nullptr;
-    windowsExitAction = nullptr;
-    windowsUpdateAction = nullptr;
-    windowsImportLinksAction = nullptr;
-    windowsFilesAction = nullptr;
-    windowsUploadAction = nullptr;
-    windowsDownloadAction = nullptr;
-    windowsStreamAction = nullptr;
-    windowsTransferManagerAction = nullptr;
-    windowsSettingsAction = nullptr;
-
     WCHAR commonPath[MAX_PATH + 1];
     if (SHGetSpecialFolderPathW(NULL, commonPath, CSIDL_COMMON_APPDATA, FALSE))
     {
@@ -340,8 +333,6 @@ MegaApplication::MegaApplication(int& argc, char** argv):
     }
 
 #endif
-    guestSettingsAction = nullptr;
-    initialExitAction = nullptr;
     uploadAction = nullptr;
     downloadAction = nullptr;
     streamAction = nullptr;
@@ -355,7 +346,6 @@ MegaApplication::MegaApplication(int& argc, char** argv):
     checkupdate = false;
     updateAction = nullptr;
     updateActionGuest = nullptr;
-    showStatusAction = nullptr;
     updateBlocked = false;
     updateThread = nullptr;
     updateTask = nullptr;
@@ -384,11 +374,6 @@ MegaApplication::MegaApplication(int& argc, char** argv):
 
     connect(&transferProgressController, &BlockingStageProgressController::updateUi,
             &scanStageController, &ScanStageController::onFolderTransferUpdate);
-
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-    // In Qt6 this is the default; the attribute itself was removed in Qt 6.8.
-    setAttribute(Qt::AA_DisableWindowContextHelpButton);
-#endif
 
     // Cap on postponing the forced post-update reboot (see rebootApplication). A member
     // timer rather than an anonymous singleShot so an explicit user exit can disarm it:
@@ -801,9 +786,49 @@ void MegaApplication::initialize()
     connect(periodicTasksTimer, SIGNAL(timeout()), this, SLOT(periodicTasks()));
     periodicTasksTimer->start(Preferences::STATE_REFRESH_INTERVAL_MS);
 
-    networkCheckTimer = new QTimer(this);
-    networkCheckTimer->start(Preferences::NETWORK_REFRESH_INTERVAL_MS);
-    connect(networkCheckTimer, SIGNAL(timeout()), this, SLOT(checkNetworkInterfaces()));
+    // Connectivity via QNetworkInformation, plus a periodic check of the active addresses
+    // for network changes that keep the machine online (see ConnectivityMonitor).
+    // updateTrayIcon() consumes `networkConnectivity` (see the !networkConnectivity branch)
+    // and flips the icon to "offline".
+    mConnectivityMonitor = new ConnectivityMonitor(this);
+    connect(mConnectivityMonitor,
+            &ConnectivityMonitor::connectivityChanged,
+            this,
+            [this](bool online)
+            {
+                if (appfinished)
+                {
+                    return;
+                }
+
+                networkConnectivity = online;
+                updateTrayIcon();
+            });
+    connect(mConnectivityMonitor,
+            &ConnectivityMonitor::networkChanged,
+            this,
+            [this]()
+            {
+                if (appfinished)
+                {
+                    return;
+                }
+
+                // Connections opened on the previous network may be stale: force the SDK to
+                // drop them and reconnect now instead of waiting for its own retry backoff.
+                MegaApi::log(MegaApi::LOG_LEVEL_INFO, "Reconnecting after a network change");
+                if (megaApi)
+                {
+                    megaApi->retryPendingConnections(true, true);
+                }
+                if (megaApiFolders)
+                {
+                    megaApiFolders->retryPendingConnections(true, true);
+                }
+            });
+
+    mConnectivityMonitor->start();
+    networkConnectivity = mConnectivityMonitor->isOnline();
 
     // SDK locker code for testing purposes
     if (Preferences::MUTEX_STEALER_MS && Preferences::MUTEX_STEALER_PERIOD_MS)
@@ -2306,47 +2331,6 @@ void MegaApplication::pauseTransfers(bool pause)
     }
 }
 
-void MegaApplication::checkNetworkInterfaces()
-{
-    if (appfinished)
-    {
-        return;
-    }
-    const bool oldConnectivityState = networkConnectivity;
-    bool disconnect = false;
-    const QList<QNetworkInterface> newNetworkInterfaces = findNewNetworkInterfaces();
-    if (!newNetworkInterfaces.empty() && !networkConnectivity)
-    {
-        disconnect = true;
-        networkConnectivity = true;
-    }
-
-    if (newNetworkInterfaces.empty())
-    {
-        MegaApi::log(MegaApi::LOG_LEVEL_DEBUG, "No active network interfaces found");
-        networkConnectivity = false;
-    }
-    else if (activeNetworkInterfaces.empty())
-    {
-        activeNetworkInterfaces = newNetworkInterfaces;
-    }
-    else if (activeNetworkInterfaces.size() != newNetworkInterfaces.size())
-    {
-        disconnect = true;
-        MegaApi::log(MegaApi::LOG_LEVEL_INFO, "Local network interface change detected");
-    }
-    else
-    {
-        disconnect |= checkNetworkInterfaces(newNetworkInterfaces);
-    }
-
-    reconnectIfNecessary(disconnect, newNetworkInterfaces);
-    if (oldConnectivityState != networkConnectivity)
-    {
-        updateTrayIcon();
-    }
-}
-
 void MegaApplication::checkMemoryUsage()
 {
     auto numNodes = megaApi->getNumNodes();
@@ -2679,7 +2663,10 @@ void MegaApplication::cleanAll()
     qInstallMessageHandler(0);
 
     periodicTasksTimer->stop();
-    networkCheckTimer->stop();
+    if (mConnectivityMonitor)
+    {
+        mConnectivityMonitor->stop();
+    }
     stopUpdateTask();
     Platform::getInstance()->stopShellDispatcher();
 
@@ -2715,14 +2702,35 @@ void MegaApplication::cleanAll()
 
     mGfxProvider.reset();
     mUserMessageController.reset();
-    infoDialog->deleteLater();
+    if (infoDialog)
+    {
+        infoDialog->deleteLater();
+    }
 
     // Delete menus and menu items
-    deleteMenu(initialTrayMenu);
     deleteMenu(infoDialogMenu);
     deleteMenu(guestMenu);
+
+    // The tray menus are QObject children of this application, so without this they would
+    // only be destroyed in ~QObject, after ~QApplication: TrayGuestMenu then deletes its QMenu
+    // with no QApplication alive. Deferred so the DeferredDelete flush below destroys them.
 #ifdef _WIN32
-    deleteMenu(windowsMenu);
+    // A native tray menu may still be open: its modal loop dispatches Qt events, so this
+    // cleanup can run inside it. Close it first, or picking an item afterwards would trigger
+    // one of the actions deleted below.
+    WinNativeMenu::closeActive();
+#endif
+    if (mTrayGuestMenu)
+    {
+        mTrayGuestMenu->deleteLater();
+        mTrayGuestMenu = nullptr;
+    }
+#ifdef _WIN32
+    if (mWinTrayMenu)
+    {
+        mWinTrayMenu->deleteLater();
+        mWinTrayMenu = nullptr;
+    }
 #endif
 
     removeSyncsAndBackupsMenus();
@@ -2848,7 +2856,9 @@ void MegaApplication::raiseInfoDialog(bool raiseOpenedDialogs)
 
         if (raiseOpenedDialogs)
         {
-            DialogOpener::raiseAllDialogs();
+            // On Wayland only the first activation can use the token handed over by the
+            // shell; keep it for the InfoDialog (see onTrayShowStatusTriggered()).
+            DialogOpener::raiseAllDialogs(!Platform::getInstance()->isWayland());
         }
 
 #ifdef __APPLE__
@@ -2858,7 +2868,6 @@ void MegaApplication::raiseInfoDialog(bool raiseOpenedDialogs)
         infoDialog->show();
         infoDialog->raise();
         activateWidgetWaylandSafe(infoDialog);
-        infoDialog->highDpiResize.queueRedraw();
     }
 }
 
@@ -2880,7 +2889,7 @@ void MegaApplication::showInfoDialog()
     }
 
 #ifdef Q_OS_LINUX
-    if (showStatusAction && megaApi)
+    if (mTrayGuestMenu && mTrayGuestMenu->hasShowStatusAction() && megaApi)
     {
         megaApi->retryPendingConnections();
     }
@@ -2923,7 +2932,15 @@ void MegaApplication::showInfoDialog()
 
     if (infoDialog)
     {
-        if (!infoDialog->isVisible() || ((infoDialog->windowState() & Qt::WindowMinimized)) )
+        bool mustRaise =
+            !infoDialog->isVisible() || (infoDialog->windowState() & Qt::WindowMinimized);
+#ifdef Q_OS_LINUX
+        // The InfoDialog hides itself when deactivated, so being visible but inactive means
+        // its activation was denied (e.g. by focus-stealing prevention) and it is left behind
+        // other windows: raise it again instead of hiding it.
+        mustRaise = mustRaise || !infoDialog->isActiveWindow();
+#endif
+        if (mustRaise)
         {
             if (storageState == MegaApi::STORAGE_STATE_RED)
             {
@@ -3111,267 +3128,6 @@ void MegaApplication::triggerInstallUpdate()
     emit installUpdate();
 }
 
-QList<QNetworkInterface> MegaApplication::findNewNetworkInterfaces()
-{
-    QList<QNetworkInterface> newInterfaces;
-    const QList<QNetworkInterface> configs = QNetworkInterface::allInterfaces();
-    for (const auto& networkInterface : configs)
-    {
-        QString interfaceName = networkInterface.humanReadableName();
-        QNetworkInterface::InterfaceFlags flags = networkInterface.flags();
-        if (isActiveNetworkInterface(interfaceName, flags))
-        {
-            if (logger->isDebug())
-            {
-                MegaApi::log(MegaApi::LOG_LEVEL_INFO, QString::fromUtf8("Active network interface: %1").arg(interfaceName).toUtf8().constData());
-            }
-
-            const int numActiveIPs = countActiveIps(networkInterface.addressEntries());
-            if (numActiveIPs > 0)
-            {
-                lastActiveTime = QDateTime::currentMSecsSinceEpoch();
-                newInterfaces.append(networkInterface);
-            }
-        }
-        else if (logger->isDebug())
-        {
-            MegaApi::log(MegaApi::LOG_LEVEL_INFO,
-                         QString::fromUtf8("Ignored network interface: %1 Flags: %2")
-                             .arg(interfaceName, QString::number(flags))
-                             .toUtf8()
-                             .constData());
-        }
-    }
-    return newInterfaces;
-}
-
-bool MegaApplication::checkNetworkInterfaces(const QList<QNetworkInterface> &newNetworkInterfaces) const
-{
-    bool disconnect = false;
-    for (const auto& networkInterface : newNetworkInterfaces)
-    {
-        disconnect |= checkNetworkInterface(networkInterface);
-    }
-    return disconnect;
-}
-
-bool MegaApplication::checkNetworkInterface(const QNetworkInterface &newNetworkInterface) const
-{
-    bool disconnect = false;
-    auto interfaceIt = std::find_if(activeNetworkInterfaces.begin(), activeNetworkInterfaces.end(), [&newNetworkInterface](const QNetworkInterface& currentInterface){
-        return (currentInterface.name() == newNetworkInterface.name());
-    });
-
-    if (interfaceIt == activeNetworkInterfaces.end())
-    {
-        //New interface
-        MegaApi::log(MegaApi::LOG_LEVEL_INFO, QString::fromUtf8("New working network interface detected (%1)").arg(newNetworkInterface.humanReadableName()).toUtf8().constData());
-        disconnect = true;
-    }
-    else
-    {
-        disconnect |= checkNetworkAddresses(*interfaceIt, newNetworkInterface);
-    }
-    return disconnect;
-}
-
-bool MegaApplication::checkNetworkAddresses(const QNetworkInterface& oldNetworkInterface, const QNetworkInterface &newNetworkInterface) const
-{
-    bool disconnect = false;
-    const auto newAddresses = newNetworkInterface.addressEntries();
-    if (newAddresses.size() != oldNetworkInterface.addressEntries().size())
-    {
-        MegaApi::log(MegaApi::LOG_LEVEL_INFO, "Local IP change detected");
-        disconnect = true;
-    }
-    else
-    {
-        for (const auto& newAddress : newAddresses)
-        {
-            disconnect |= checkIpAddress(newAddress.ip(), oldNetworkInterface.addressEntries(), newNetworkInterface.name());
-        }
-    }
-    return disconnect;
-}
-
-bool MegaApplication::checkIpAddress(const QHostAddress& ip, const QList<QNetworkAddressEntry>& oldAddresses, const QString& newNetworkInterfaceName) const
-{
-    bool disconnect = false;
-    switch (ip.protocol())
-    {
-        case QAbstractSocket::IPv4Protocol:
-        case QAbstractSocket::IPv6Protocol:
-        {
-            auto addressIt = std::find_if(oldAddresses.begin(), oldAddresses.end(), [&ip](const QNetworkAddressEntry& address){
-               return address.ip().toString() == ip.toString();
-            });
-
-            if (addressIt == oldAddresses.end())
-            {
-                //New IP
-                const QString addressToLog = obfuscateIfNecessary(ip);
-                MegaApi::log(MegaApi::LOG_LEVEL_INFO,
-                             QString::fromUtf8("New IP detected (%1) for interface %2")
-                                 .arg(addressToLog, newNetworkInterfaceName)
-                                 .toUtf8()
-                                 .constData());
-                disconnect = true;
-            }
-        }
-        default:
-            break;
-    }
-    return disconnect;
-}
-
-bool MegaApplication::isActiveNetworkInterface(const QString& interfaceName, const QNetworkInterface::InterfaceFlags flags)
-{
-    return (flags & (QNetworkInterface::IsUp | QNetworkInterface::IsRunning)) &&
-            !(interfaceName == QString::fromUtf8("Teredo Tunneling Pseudo-Interface"));
-}
-
-int MegaApplication::countActiveIps(const QList<QNetworkAddressEntry> &addresses) const
-{
-    int numActiveIPs = 0;
-    for (const auto& address : addresses)
-    {
-        QHostAddress ip = address.ip();
-        switch (ip.protocol())
-        {
-            case QAbstractSocket::IPv4Protocol:
-                if (!isLocalIpv4(ip.toString()))
-                {
-                    logIpAddress("Active IPv4", ip);
-                    numActiveIPs++;
-                }
-                else
-                {
-                    logIpAddress("Ignored IPv4", ip);
-                }
-                break;
-            case QAbstractSocket::IPv6Protocol:
-                if (!isLocalIpv6(ip.toString()))
-                {
-                    logIpAddress("Active IPv6", ip);
-                    numActiveIPs++;
-                }
-                else
-                {
-                    logIpAddress("Ignored IPv6", ip);
-                }
-                break;
-            default:
-                logIpAddress("Ignored IPv6", ip);
-                break;
-        }
-    }
-    return numActiveIPs;
-}
-
-bool MegaApplication::isLocalIpv4(const QString& address)
-{
-    return address.startsWith(QString::fromUtf8("127."), Qt::CaseInsensitive) ||
-           address.startsWith(QString::fromUtf8("169.254."), Qt::CaseInsensitive);
-}
-
-bool MegaApplication::isLocalIpv6(const QString &address)
-{
-    return address.startsWith(QString::fromUtf8("FE80:"), Qt::CaseInsensitive) ||
-           address.startsWith(QString::fromUtf8("FD00:"), Qt::CaseInsensitive) ||
-           address == QString::fromUtf8("::1");
-}
-
-void MegaApplication::logIpAddress(const char* message, const QHostAddress &ipAddress) const
-{
-    if (logger->isDebug())
-    {
-        // these are quite frequent (30s) and usually there are around 10.
-        // so, just log when debug logging has been activated (ie, file to desktop)
-        // otherwise, it's quite distracting
-        const QString logMessage = QString::fromUtf8(message) + QString::fromUtf8(": %1");
-        const QString addressToLog = obfuscateIfNecessary(ipAddress);
-        MegaApi::log(MegaApi::LOG_LEVEL_INFO, logMessage.arg(addressToLog).toUtf8().constData());
-    }
-}
-
-QString MegaApplication::obfuscateIfNecessary(const QHostAddress &ipAddress) const
-{
-    return (logger->isDebug()) ? ipAddress.toString() : obfuscateAddress(ipAddress);
-}
-
-QString MegaApplication::obfuscateAddress(const QHostAddress &ipAddress)
-{
-    if (ipAddress.protocol() == QAbstractSocket::IPv4Protocol)
-    {
-        return obfuscateIpv4Address(ipAddress);
-    }
-    else if (ipAddress.protocol() == QAbstractSocket::IPv6Protocol)
-    {
-        return obfuscateIpv6Address(ipAddress);
-    }
-    return ipAddress.toString();
-}
-
-QString MegaApplication::obfuscateIpv4Address(const QHostAddress &ipAddress)
-{
-    const QStringList addressParts = ipAddress.toString().split(QChar::fromLatin1('.'));
-    if (addressParts.size() == 4)
-    {
-        auto itAddressPart = addressParts.begin()+2;
-        return QString::fromUtf8("%1.%1.%2.%3")
-            .arg(QString::fromUtf8("XXX"), *itAddressPart++, *itAddressPart);
-    }
-    return QString::fromUtf8("XXX.XXX.XXX.XXX");
-}
-
-QString MegaApplication::obfuscateIpv6Address(const QHostAddress &ipAddress)
-{
-    const QStringList addressParts = explodeIpv6(ipAddress);
-    if (addressParts.size() == 8)
-    {
-        auto itAddressPart = addressParts.begin()+4;
-        return QString::fromUtf8("%1:%1:%1:%1:%2:%3:%4:%5")
-            .arg(QString::fromUtf8("XXXX"),
-                 *itAddressPart++,
-                 *itAddressPart++,
-                 *itAddressPart++,
-                 *itAddressPart);
-    }
-    return QString::fromUtf8("XXXX:XXXX:XXXX:XXXX:XXXX:XXXX");
-}
-
-QStringList MegaApplication::explodeIpv6(const QHostAddress &ipAddress)
-{
-    QStringList addressParts;
-    auto ipv6 = ipAddress.toIPv6Address();
-    for (int i=0; i<8; ++i) {
-        const int baseI = i*2;
-        addressParts.push_back(QString::fromUtf8("%1%2").arg(ipv6[baseI], 0, 16, QChar::fromLatin1('0'))
-                                                        .arg(ipv6[baseI+1], 0, 16, QChar::fromLatin1('0')));
-    }
-    return addressParts;
-}
-
-void MegaApplication::reconnectIfNecessary(const bool disconnected, const QList<QNetworkInterface> &newNetworkInterfaces)
-{
-    if (disconnected || isIdleForTooLong())
-    {
-        MegaApi::log(MegaApi::LOG_LEVEL_INFO, "Reconnecting due to local network changes");
-        megaApi->retryPendingConnections(true, true);
-        activeNetworkInterfaces = newNetworkInterfaces;
-        lastActiveTime = QDateTime::currentMSecsSinceEpoch();
-    }
-    else
-    {
-        MegaApi::log(MegaApi::LOG_LEVEL_INFO, "Local network adapters haven't changed");
-    }
-}
-
-bool MegaApplication::isIdleForTooLong() const
-{
-    return (QDateTime::currentMSecsSinceEpoch() - lastActiveTime) > Preferences::MAX_IDLE_TIME_MS;
-}
-
 void MegaApplication::cancelScanningStage()
 {
     mBlockingBatch.cancelTransfer();
@@ -3414,27 +3170,20 @@ void MegaApplication::enableTransferActions(bool enable)
     }
 
 #ifdef _WIN32
-    if(updateAvailable && windowsUpdateAction)
+    if (mWinTrayMenu)
     {
-        windowsUpdateAction->setEnabled(enable);
+        mWinTrayMenu->setTransferActionsEnabled(enable);
     }
-    windowsSettingsAction->setEnabled(enable);
-    windowsImportLinksAction->setEnabled(enable);
-    windowsFilesAction->setEnabled(enable);
-    windowsUploadAction->setEnabled(enable);
-    windowsDownloadAction->setEnabled(enable);
-    windowsStreamAction->setEnabled(enable);
 #endif
 
-    if(updateAvailable && updateAction)
+    if (updateAvailable && updateAction)
     {
         updateAction->setEnabled(enable);
     }
 
-    // guestSettingsAction is not created when the app starts flagged as crashed
-    if (guestSettingsAction)
+    if (mTrayGuestMenu)
     {
-        guestSettingsAction->setEnabled(enable);
+        mTrayGuestMenu->setSettingsEnabled(enable);
     }
     importLinksAction->setEnabled(enable);
     importFromCloudAction->setEnabled(enable);
@@ -5027,41 +4776,27 @@ void MegaApplication::changeDisplay(QScreen*)
 
 void MegaApplication::updateTrayIconMenu()
 {
-    if (trayIcon())
+    if (!trayIcon())
     {
-#if defined(Q_OS_MACOS)
-        if (infoDialog)
-        {
-            trayIcon()->setContextMenu(&emptyMenu);
-        }
-        else
-        {
-            trayIcon()->setContextMenu(initialTrayMenu.data() ? initialTrayMenu.data() :
-                                                                &emptyMenu);
-        }
-#else
-
-        trayIcon()->setContextMenu(nullptr); // prevents duplicated context menu in qt 5.12.8 64
-                                             // bits
-
-        if (preferences && preferences->logged() && getRootNode() &&
-            !mStatusController->isAccountBlocked() &&
-            AppState::instance()->getAppState() != AppState::FATAL_ERROR)
-        { //regular situation: fully logged and without any blocking status
-#ifdef _WIN32
-            trayIcon()->setContextMenu(windowsMenu.data() ? windowsMenu.data() : &emptyMenu);
-#else
-            trayIcon()->setContextMenu(initialTrayMenu.data() ? initialTrayMenu.data() :
-                                                                &emptyMenu);
-#endif
-        }
-        else
-        {
-            trayIcon()->setContextMenu(initialTrayMenu.data() ? initialTrayMenu.data() :
-                                                                &emptyMenu);
-        }
-#endif
+        return;
     }
+
+#if defined(Q_OS_MACOS)
+    // The logged-in menu is handled elsewhere on macOS; show the guest menu only
+    // when there's no InfoDialog.
+    trayIcon()->setContextMenu(infoDialog ? &emptyMenu :
+                                            (mTrayGuestMenu ? mTrayGuestMenu->menu() : &emptyMenu));
+#elif defined(_WIN32)
+    // Both menus are rendered natively on the Context activation (see
+    // trayIconActivated), so Qt is given no context menu of its own.
+    trayIcon()->setContextMenu(nullptr);
+    mWinTrayMenuActive = preferences && preferences->logged() && getRootNode() &&
+                         !mStatusController->isAccountBlocked() &&
+                         AppState::instance()->getAppState() != AppState::FATAL_ERROR;
+#else
+    trayIcon()->setContextMenu(nullptr); // prevents duplicated context menu in qt 5.12.8 64 bits
+    trayIcon()->setContextMenu(mTrayGuestMenu ? mTrayGuestMenu->menu() : &emptyMenu);
+#endif
 }
 
 void MegaApplication::createTrayIcon()
@@ -5202,9 +4937,10 @@ void MegaApplication::confirmAndProcessExternalUploads()
 
     MessageDialogInfo msgInfo;
     msgInfo.titleText = tr("Upload to MEGA");
-    msgInfo.descriptionText = (files.size() == 1) ?
-                                  tr("Do you want to upload \"%1\" to MEGA?").arg(files.first()) :
-                                  tr("Do you want to upload %n file to MEGA?", "", files.size());
+    msgInfo.descriptionText =
+        (files.size() == 1) ?
+            tr("Do you want to upload \"%1\" to MEGA?").arg(files.first()) :
+            tr("Do you want to upload %n file to MEGA?", "", static_cast<int>(files.size()));
     msgInfo.textFormat = Qt::PlainText;
     msgInfo.buttons = QMessageBox::Yes | QMessageBox::No;
     msgInfo.defaultButton = QMessageBox::No;
@@ -6135,9 +5871,17 @@ void MegaApplication::trayIconActivated(QSystemTrayIcon::ActivationReason reason
     {
         return;
     }
-    if (AppState::instance()->getAppState() == AppState::INIT ||
-        AppState::instance()->getAppState() == AppState::FINISHED)
+    const auto appState = AppState::instance()->getAppState();
+    if (appState == AppState::INIT || appState == AppState::FINISHED)
     {
+#ifdef _WIN32
+        // Qt is given no context menu on Windows (see updateTrayIconMenu()), so the native
+        // one must be shown from here in every state where a menu applies, INIT included.
+        if (reason == QSystemTrayIcon::Context && appState == AppState::INIT)
+        {
+            showWinTrayContextMenu();
+        }
+#endif
         return;
     }
 
@@ -6149,6 +5893,12 @@ void MegaApplication::trayIconActivated(QSystemTrayIcon::ActivationReason reason
         {
             QmlDialogManager::instance()->raiseGuestDialog();
         }
+#ifdef _WIN32
+        else if (reason == QSystemTrayIcon::Context)
+        {
+            showWinTrayContextMenu();
+        }
+#endif
         return;
     }
 
@@ -6182,6 +5932,15 @@ void MegaApplication::trayIconActivated(QSystemTrayIcon::ActivationReason reason
 
     if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::Context)
     {
+#ifdef _WIN32
+        // Before the InfoDialog check: without one (logged out), the guest menu still applies.
+        if (reason == QSystemTrayIcon::Context)
+        {
+            showWinTrayContextMenu();
+            return;
+        }
+#endif
+
         if (!infoDialog)
         {
             if (reason == QSystemTrayIcon::Trigger)
@@ -6204,12 +5963,12 @@ void MegaApplication::trayIconActivated(QSystemTrayIcon::ActivationReason reason
             return;
         }
 
-#ifndef __APPLE__
+#if !defined(_WIN32) && !defined(__APPLE__)
         if (reason == QSystemTrayIcon::Context)
         {
             return;
         }
-#endif /* ! __APPLE__ */
+#endif
 
 #ifdef Q_OS_LINUX
         if (infoDialogMenu && infoDialogMenu->isVisible())
@@ -6235,6 +5994,25 @@ void MegaApplication::trayIconActivated(QSystemTrayIcon::ActivationReason reason
     }
 #endif
 }
+
+#ifdef _WIN32
+void MegaApplication::showWinTrayContextMenu()
+{
+    // Both menus are native on Windows: logged-in vs guest/blocked.
+    const QRect trayIconGeometry = trayIcon() ? trayIcon()->geometry() : QRect();
+    if (mWinTrayMenuActive)
+    {
+        if (mWinTrayMenu)
+        {
+            mWinTrayMenu->popup(trayIconGeometry);
+        }
+    }
+    else if (mTrayGuestMenu)
+    {
+        mTrayGuestMenu->popup(trayIconGeometry);
+    }
+}
+#endif
 
 void MegaApplication::openFirstActiveSync()
 {
@@ -6406,103 +6184,40 @@ void MegaApplication::createAppMenus()
 // Create menus for the tray icon.
 void MegaApplication::createTrayIconMenus()
 {
-    // First, create the initial Menu, shown while not connected
-
-    // Clear menu if it exists
-    if (initialTrayMenu)
+    // The guest / "initial" tray menu (shown while not logged in).
+    if (!mTrayGuestMenu)
     {
-        const bool deleteActions(true);
-        clearMenu(initialTrayMenu, deleteActions);
-        // clearMenu() deleted the actions; null the members because their re-creation
-        // below can be skipped (isCrashed case) and they must not stay dangling
-        guestSettingsAction = nullptr;
-        initialExitAction = nullptr;
+        mTrayGuestMenu = new TrayGuestMenu(this, this);
     }
-#ifndef _WIN32 // win32 needs to recreate menu to fix scaling qt issue
-    else
-#endif
-    {
-        deleteMenu(initialTrayMenu);
-        initialTrayMenu = new QMenu();
-        Platform::getInstance()->initMenu(initialTrayMenu, "TrayMenu", false);
-    }
-
-#ifdef USE_BREAKPAD
-    if (!preferences->isCrashed())
-#endif
-    {
-        guestSettingsAction = new QAction(tr("Settings"), this);
-
-#ifdef __APPLE__
-        guestSettingsAction->setIcon(
-            QIcon(QString::fromUtf8(":/images/icons/tray/macos/settings.svg")));
-#endif
-
-#ifdef Q_OS_LINUX
-        guestSettingsAction->setIcon(
-            QIcon(QString::fromUtf8(":/images/icons/tray/linux/settings.svg")));
-#endif
-
-#ifdef _WIN32
-        guestSettingsAction->setIcon(
-            QIcon(QString::fromUtf8(":/images/icons/tray/windows/settings.svg")));
-#endif
-
-        // When triggered, open "Settings" window. As the user is not logged in, it
-        // will only show proxy settings.
-        connect(guestSettingsAction, &QAction::triggered, this, &MegaApplication::openSettings);
-    }
-
-    initialExitAction = new QAction(PlatformStrings::exit(), this);
-
-#ifdef __APPLE__
-    initialExitAction->setIcon(QIcon(QString::fromUtf8(":/images/icons/tray/macos/exit.svg")));
-#endif
-
-#ifdef Q_OS_LINUX
-    initialExitAction->setIcon(QIcon(QString::fromUtf8(":/images/icons/tray/linux/exit.svg")));
-#endif
-
-#ifdef _WIN32
-    initialExitAction->setIcon(QIcon(QString::fromUtf8(":/images/icons/tray/windows/exit.svg")));
-#endif
-    connect(initialExitAction, &QAction::triggered, this, &MegaApplication::tryExitApplication);
-
-    if (guestSettingsAction && AppState::instance()->getAppState() != AppState::INIT)
-    {
-        initialTrayMenu->addAction(guestSettingsAction);
-    }
-    initialTrayMenu->addAction(initialExitAction);
-
-#ifdef Q_OS_LINUX
-    showStatusAction = new QAction(tr("Show status"), this);
-    showStatusAction->setIcon(QIcon(QString::fromUtf8(":/images/icons/tray/linux/status.svg")));
-    connect(showStatusAction,
-            &QAction::triggered,
-            this,
-            [this]()
-            {
-                DialogOpener::raiseAllDialogs();
-                QmlDialogManager::instance()->raiseOnboardingDialog();
-
-                if (infoDialog)
-                {
-                    infoDialogTimer->start(200);
-                }
-
-                if (Preferences::instance()->logged())
-                {
-                    QmlDialogManager::instance()->raiseGuestDialog();
-                }
-            });
-
-    initialTrayMenu->insertAction(guestSettingsAction, showStatusAction);
-#endif
+    mTrayGuestMenu->rebuild();
 
 #ifdef Q_OS_LINUX
     onOperatingSystemThemeChanged(Platform::getInstance()->getCurrentThemeAppearance());
 #endif
 }
+
+#ifdef Q_OS_LINUX
+void MegaApplication::onTrayShowStatusTriggered()
+{
+    // On Wayland, the shell sends a single-use xdg-activation token right before the menu
+    // action (StatusNotifierItem::ProvideXdgActivationToken), and the first window activated
+    // consumes it. Activating the other open dialogs here would leave the InfoDialog relying
+    // on a token request of its own, which GNOME may deny and turn into an "app is ready"
+    // notification instead of showing the dialog. So only restack them on Wayland.
+    DialogOpener::raiseAllDialogs(!Platform::getInstance()->isWayland());
+    QmlDialogManager::instance()->raiseOnboardingDialog();
+
+    if (infoDialog)
+    {
+        infoDialogTimer->start(200);
+    }
+
+    if (Preferences::instance()->logged())
+    {
+        QmlDialogManager::instance()->raiseGuestDialog();
+    }
+}
+#endif
 
 void MegaApplication::createInfoDialogMenus()
 {
@@ -6512,95 +6227,11 @@ void MegaApplication::createInfoDialogMenus()
     }
 
 #ifdef _WIN32
-    if (!windowsMenu)
+    if (!mWinTrayMenu)
     {
-        deleteMenu(windowsMenu);
-        windowsMenu = new QMenu();
-        Platform::getInstance()->initMenu(windowsMenu, "WindowsMenu", false);
+        mWinTrayMenu = new WinTrayMenu(this, this);
     }
-    else
-    {
-        clearMenu(windowsMenu);
-    }
-
-    recreateAction(&windowsExitAction,
-                   windowsMenu,
-                   PlatformStrings::exit(),
-                   &MegaApplication::tryExitApplication,
-                   QString::fromLatin1(":/images/icons/tray/windows/exit.svg"));
-    recreateAction(&windowsSettingsAction,
-                   windowsMenu,
-                   tr("Settings"),
-                   &MegaApplication::openSettings,
-                   QString::fromLatin1(":/images/icons/tray/windows/settings.svg"));
-    recreateAction(
-        &windowsImportLinksAction,
-        windowsMenu,
-        tr("Open links"),
-        [this]()
-        {
-            importLinks();
-        },
-        QString::fromLatin1(":/images/icons/tray/windows/open_links.svg"));
-    recreateAction(&windowsFilesAction,
-                   windowsMenu,
-                   tr("Files"),
-                   &MegaApplication::goToFiles,
-                   QString::fromLatin1(":/images/icons/tray/windows/drive.svg"));
-    recreateAction(
-        &windowsUploadAction,
-        windowsMenu,
-        tr("Upload"),
-        [this]()
-        {
-            uploadActionClicked(AppStatsEvents::EventType::MENU_UPLOAD_CLICKED);
-        },
-        QString::fromLatin1(":/images/icons/tray/windows/upload.svg"));
-    recreateAction(&windowsDownloadAction,
-                   windowsMenu,
-                   tr("Download"),
-                   &MegaApplication::downloadActionClicked,
-                   QString::fromLatin1(":/images/icons/tray/windows/download.svg"));
-    recreateAction(&windowsStreamAction,
-                   windowsMenu,
-                   tr("Stream"),
-                   &MegaApplication::streamActionClicked,
-                   QString::fromLatin1(":/images/icons/tray/windows/stream.svg"));
-    recreateAction(&windowsTransferManagerAction,
-                   windowsMenu,
-                   tr("Transfer manager"),
-                   &MegaApplication::transferManagerActionClicked,
-                   QString::fromLatin1(":/images/icons/tray/windows/transfer_manager.svg"));
-
-    bool windowsUpdateActionEnabled = true;
-    if (windowsUpdateAction)
-    {
-        windowsUpdateActionEnabled = windowsUpdateAction->isEnabled();
-        windowsUpdateAction->deleteLater();
-        windowsUpdateAction = nullptr;
-    }
-
-    if (updateAvailable)
-    {
-        windowsUpdateAction = new QAction(tr("Install update"), this);
-        windowsUpdateAction->setEnabled(windowsUpdateActionEnabled);
-
-        windowsMenu->addAction(windowsUpdateAction);
-
-        connect(windowsUpdateAction, &QAction::triggered, this, &MegaApplication::onInstallUpdateClicked);
-
-        windowsMenu->addSeparator();
-    }
-
-    windowsMenu->addAction(windowsFilesAction);
-    windowsMenu->addAction(windowsImportLinksAction);
-    windowsMenu->addAction(windowsUploadAction);
-    windowsMenu->addAction(windowsDownloadAction);
-    windowsMenu->addAction(windowsStreamAction);
-    windowsMenu->addAction(windowsTransferManagerAction);
-    windowsMenu->addAction(windowsSettingsAction);
-    windowsMenu->addSeparator();
-    windowsMenu->addAction(windowsExitAction);
+    mWinTrayMenu->rebuild(updateAvailable);
 #endif
 
     // Info Dialog overflow menu
@@ -7832,29 +7463,12 @@ void MegaApplication::startCrashReportingDialog()
 void MegaApplication::onOperatingSystemThemeChanged(const Preferences::SystemColorScheme& theme)
 {
 #ifdef Q_OS_LINUX
-    constexpr QSize iconSize(256, 256);
-
-    auto applyTokenToIconAction = [&](const QPointer<QMenu>& menu)
+    if (mTrayGuestMenu)
     {
-        if (!menu.isNull() && menu.data() != nullptr)
-        {
-            foreach(auto action, menu->actions())
-            {
-                auto coloredPixmap = IconTokenizer::changePixmapColor(
-                    action->icon().pixmap(iconSize),
-                    TokenParserWidgetManager::instance()->getColor(
-                        QStringLiteral("icon-primary"),
-                        ThemeManager::instance()->getColorSchemaString(theme.systemScheme)));
-
-                if (coloredPixmap.has_value())
-                {
-                    action->setIcon(coloredPixmap.value());
-                }
-            }
-        }
-    };
-
-    applyTokenToIconAction(initialTrayMenu);
+        mTrayGuestMenu->applyThemeIcons(theme);
+    }
+#else
+    Q_UNUSED(theme)
 #endif
 }
 

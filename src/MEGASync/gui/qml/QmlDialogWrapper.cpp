@@ -1,6 +1,5 @@
 #include "QmlDialogWrapper.h"
 
-#include "Platform.h"
 #include "QmlDialogWrapperUtilities.h"
 
 #include <QQmlProperty>
@@ -112,18 +111,9 @@ void QmlDialogWrapperBase::setWindowState(Qt::WindowState state)
         }
         case Qt::WindowState::WindowActive:
         {
-            // Qt5-ONLY Wayland branch: a client cannot activate itself (the call
-            // can crash), so request attention via alert() instead.
-            // TODO Qt6: call requestActivate() unconditionally — Qt6 activates
-            // via xdg-activation without crashing.
-            if (Platform::getInstance()->isWayland())
-            {
-                mWindow->alert(0);
-            }
-            else
-            {
-                mWindow->requestActivate();
-            }
+            // Qt6 activates via xdg-activation on Wayland without crashing, so
+            // call requestActivate() unconditionally.
+            mWindow->requestActivate();
             break;
         }
         default:
@@ -206,18 +196,9 @@ void QmlDialogWrapperBase::showSync()
 
 void QmlDialogWrapperBase::activateWindow()
 {
-    // Qt5-ONLY Wayland branch: a client cannot activate itself (the call can
-    // crash), so request attention via alert() instead.
-    // TODO Qt6: call requestActivate() unconditionally — Qt6 activates via
-    // xdg-activation without crashing.
-    if (Platform::getInstance()->isWayland())
-    {
-        mWindow->alert(0);
-    }
-    else
-    {
-        mWindow->requestActivate();
-    }
+    // Qt6 activates via xdg-activation on Wayland without crashing, so call
+    // requestActivate() unconditionally.
+    mWindow->requestActivate();
 }
 
 QWindow* QmlDialogWrapperBase::windowHandle()

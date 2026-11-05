@@ -2,6 +2,7 @@
 #define QML_WIDGET_WRAPPER_H
 
 #include "QmlManager.h"
+#include "QmlModuleType.h"
 
 #include <QApplication>
 #include <QEvent>
@@ -21,7 +22,7 @@ public:
     using QObject::QObject;
     virtual ~QMLWidgetComponent() = default;
 
-    virtual QUrl getQmlUrl() = 0;
+    virtual QmlModuleType getQmlModuleType() = 0;
 
     virtual QString contextName() const;
     virtual QList<QObject*> getInstancesFromContext();
@@ -102,7 +103,9 @@ public:
             }
         }
 
-        setSource(mWrapper->getQmlUrl());
+        // QQuickWidget has no loadFromModule overload, so load the type by its
+        // embedded module resource URL.
+        setSource(qmlModuleTypeUrl(mWrapper->getQmlModuleType()));
 
         // SNC-6567: rootObject() already returns QQuickItem*, no cast needed
         // (was previously dynamic_cast<QmlItem*>).
@@ -115,8 +118,6 @@ public:
         // have been removed. The QmlInstancesManager class no longer exists —
         // data delivery to QML happens via the root QQmlContext properties
         // registered above (Phase 2b) BEFORE setSource() runs.
-
-        QApplication::postEvent(this, new QEvent(QEvent::ScreenChangeInternal));
     }
 
     ~QmlWidgetWrapper()

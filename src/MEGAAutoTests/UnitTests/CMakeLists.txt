@@ -1,7 +1,11 @@
 cmake_minimum_required(VERSION 3.18)
-cmake_policy(SET CMP0091 NEW)
 
-find_package(Qt5 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickWidgets)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickWidgets Svg StateMachine)
+# Private module targets (Qt6::GuiPrivate) have their own packages since Qt 6.9,
+# and Qt 6.10 no longer defines them through the public ones.
+if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
+    find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+endif()
 
 find_package(Catch2 REQUIRED)
 find_package(TrompeLoeil REQUIRED)
@@ -9,8 +13,6 @@ find_package(TrompeLoeil REQUIRED)
 #-------------- MEGA Sync unit tests --------------------
 
 add_executable(UnitTests)
-
-set(CMAKE_AUTOUIC ON)
 
 set_target_properties(UnitTests
     PROPERTIES
@@ -34,10 +36,10 @@ set(UNIT_TEST_FILES
     main.cpp
     MegaCatchReporter.cpp MegaCatchReporter.h
     MegaCatchReporterUtilities.cpp MegaCatchReporterUtilities.h
-    ScaleFactorManagerTestFixture.cpp ScaleFactorManagerTestFixture.h
     StringConversions.h
     TestSingletons.h
     ScaleFactorManagerTests.cpp
+    control/ConnectivityMonitorTests.cpp
     control/TransferBatchTests.cpp
     control/TransferRemainingTimeTests.cpp
     control/RegistryHiveReaderTests.cpp
@@ -68,13 +70,6 @@ if(USE_BREAKPAD)
     message(STATUS "Breakpad added")
 endif()
 
-if (WIN32)
-    find_package(Qt5 REQUIRED COMPONENTS WinExtras)
-elseif (APPLE)
-    find_package(Qt5 REQUIRED COMPONENTS MacExtras Svg)
-else()
-    find_package(Qt5 REQUIRED COMPONENTS Svg)
-endif()
 
 set_property(TARGET UnitTests
     PROPERTY AUTOUIC_SEARCH_PATHS
@@ -105,18 +100,18 @@ target_link_libraries(UnitTests
     trompeloeil
     MEGA::SDKlib
     MEGA::SDKQtBindings
-    $<$<BOOL:${WIN32}>:Qt5::WinExtras>
-    $<$<BOOL:${APPLE}>:Qt5::MacExtras>
-    $<$<BOOL:${UNIX}>:Qt5::Svg>
+    $<$<BOOL:${UNIX}>:Qt6::Svg>
     $<$<BOOL:${USE_BREAKPAD}>:unofficial::breakpad::libbreakpad>
     $<$<BOOL:${USE_BREAKPAD}>:unofficial::breakpad::libbreakpad_client>
-    Qt5::Widgets
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Network
-    Qt5::Qml
-    Qt5::Quick
-    Qt5::QuickWidgets
+    Qt6::Widgets
+    Qt6::Core
+    Qt6::Gui
+    Qt6::GuiPrivate # QHighDpiScaling, used by ScaleFactorManager
+    Qt6::Network
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::QuickWidgets
+    Qt6::StateMachine
     Catch2::Catch2
     )
 

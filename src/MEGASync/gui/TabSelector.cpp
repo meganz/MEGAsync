@@ -289,8 +289,8 @@ void TabSelector::dropEvent(QDropEvent* event)
             std::make_shared<QDropEvent>(QPoint(-1, -1),
                                          event->possibleActions(),
                                          event->mimeData(),
-                                         event->mouseButtons(),
-                                         event->keyboardModifiers(),
+                                         event->buttons(),
+                                         event->modifiers(),
                                          event->type());
 
         emit dropOnTabSelector(newEvent);

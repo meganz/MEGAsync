@@ -14,7 +14,6 @@
 #include <QScreen>
 #include <QSet>
 #include <QVariantMap>
-#include <QX11Info>
 #include <sys/statvfs.h>
 
 #include <libintl.h>
@@ -154,107 +153,6 @@ bool PlatformImplementation::isTilingWindowManager()
     }
 
     return tiling_wms.contains(getWindowManagerName());
-}
-
-namespace
-{
-// Value of a -platform / --platform command-line switch if present (handles
-// both "-platform xcb" and "-platform=xcb"), else empty. Read from
-// /proc/self/cmdline because this can run before QApplication exists, so
-// QCoreApplication::arguments() is unavailable — and the switch overrides
-// QT_QPA_PLATFORM, so it must be honoured.
-QString platformFromCommandLine()
-{
-    QFile cmdline(QString::fromUtf8("/proc/self/cmdline"));
-    if (!cmdline.open(QIODevice::ReadOnly))
-    {
-        return {};
-    }
-
-    const QList<QByteArray> args = cmdline.readAll().split('\0');
-    for (int i = 0; i < args.size(); ++i)
-    {
-        const QString arg = QString::fromUtf8(args.at(i));
-        if (arg == QString::fromUtf8("-platform") || arg == QString::fromUtf8("--platform"))
-        {
-            return (i + 1 < args.size()) ? QString::fromUtf8(args.at(i + 1)) : QString();
-        }
-        if (arg.startsWith(QString::fromUtf8("-platform=")) ||
-            arg.startsWith(QString::fromUtf8("--platform=")))
-        {
-            return arg.section(QLatin1Char('='), 1);
-        }
-    }
-    return {};
-}
-
-// Pre-QApplication Wayland detection from the environment, mirroring Qt's
-// platform-selection precedence: -platform switch, then QT_QPA_PLATFORM, then
-// the session type.
-bool isWaylandFromEnvironment()
-{
-    QString platform = platformFromCommandLine();
-    if (platform.isEmpty())
-    {
-        platform = qEnvironmentVariable("QT_QPA_PLATFORM");
-    }
-
-    if (!platform.isEmpty())
-    {
-        // May be a fallback list ("wayland;xcb") or carry plugin options
-        // ("wayland:..."); the first entry is the one Qt tries first.
-        return platform.section(QLatin1Char(';'), 0, 0).startsWith(QString::fromUtf8("wayland"));
-    }
-    return qEnvironmentVariable("XDG_SESSION_TYPE") == QString::fromUtf8("wayland");
-}
-} // namespace
-
-bool PlatformImplementation::isWayland()
-{
-    // Once the GUI application exists, the platform plugin name is
-    // authoritative (base behaviour).
-    if (!QGuiApplication::platformName().isEmpty())
-    {
-        return AbstractPlatform::isWayland();
-    }
-
-    // Called before the QApplication exists (e.g. the scale-factor setup):
-    // detect from the environment instead.
-    return isWaylandFromEnvironment();
-}
-
-QPoint PlatformImplementation::initialDialogPosition(const QSize& dialogSize) const
-{
-    auto primaryScreen = QGuiApplication::primaryScreen();
-    if (!primaryScreen)
-    {
-        return QPoint();
-    }
-
-    const auto primaryGeometry = primaryScreen->geometry();
-
-    constexpr double CENTERING_FACTOR(0.5);
-    int xPos(primaryGeometry.x() + static_cast<int>(primaryGeometry.width() * CENTERING_FACTOR -
-                                                    dialogSize.width() * CENTERING_FACTOR));
-    int yPos(primaryGeometry.y() + static_cast<int>(primaryGeometry.height() * CENTERING_FACTOR -
-                                                    dialogSize.height() * CENTERING_FACTOR));
-    return QPoint(xPos, yPos);
-}
-
-QPoint PlatformImplementation::initialDialogPosition(const QSize& dialogSize,
-                                                     const QRect& parentGeometry) const
-{
-    if (!parentGeometry.isValid())
-    {
-        return initialDialogPosition(dialogSize);
-    }
-
-    constexpr double CENTERING_FACTOR(0.5);
-    int xPos(parentGeometry.x() + static_cast<int>(parentGeometry.width() * CENTERING_FACTOR -
-                                                   dialogSize.width() * CENTERING_FACTOR));
-    int yPos(parentGeometry.y() + static_cast<int>(parentGeometry.height() * CENTERING_FACTOR -
-                                                   dialogSize.height() * CENTERING_FACTOR));
-    return QPoint(xPos, yPos);
 }
 
 void PlatformImplementation::moveDialog(QWidget* dialog, const QPoint& pos, QWindow* visualParent)
@@ -423,7 +321,6 @@ bool PlatformImplementation::loadThemeResource(const QString& theme)
     QStringList rccFiles =
         QStringList() << execPath + QString::fromUtf8("/Resources_common.rcc")
                       << execPath + QString::fromUtf8("/Resources_qml.rcc")
-                      << execPath + QString::fromUtf8("/qml.rcc")
                       << execPath + QString::fromUtf8("/Resources_%1.rcc").arg(theme.toLower());
 
     bool allLoaded = loadRccResources(rccFiles);
@@ -539,69 +436,13 @@ QString PlatformImplementation::getWindowManagerName()
 
     if (!cached)
     {
-        if (QX11Info::isPlatformX11())
-        {
-            const int maxLen = 1024;
-            const auto connection = QX11Info::connection();
-            const auto appRootWindow = static_cast<xcb_window_t>(QX11Info::appRootWindow());
-
-            if (connection != nullptr)
-            {
-                auto wmCheckAtom = getAtom(connection, "_NET_SUPPORTING_WM_CHECK");
-                // Get window manager
-                auto reply = xcb_get_property_reply(connection,
-                                                    xcb_get_property(connection,
-                                                                     false,
-                                                                     appRootWindow,
-                                                                     wmCheckAtom,
-                                                                     XCB_ATOM_WINDOW,
-                                                                     0,
-                                                                     maxLen),
-                                                    nullptr);
-
-                if (reply && reply->format == 32 && reply->type == XCB_ATOM_WINDOW &&
-                    xcb_get_property_value_length(reply) >= static_cast<int>(sizeof(xcb_window_t)))
-                {
-                    // Get window manager name
-                    const xcb_window_t windowManager =
-                        *(static_cast<xcb_window_t*>(xcb_get_property_value(reply)));
-
-                    if (windowManager != XCB_WINDOW_NONE)
-                    {
-                        const auto utf8StringAtom = getAtom(connection, "UTF8_STRING");
-                        const auto wmNameAtom = getAtom(connection, "_NET_WM_NAME");
-
-                        auto wmReply = xcb_get_property_reply(connection,
-                                                              xcb_get_property(connection,
-                                                                               false,
-                                                                               windowManager,
-                                                                               wmNameAtom,
-                                                                               utf8StringAtom,
-                                                                               0,
-                                                                               maxLen),
-                                                              nullptr);
-                        if (wmReply && wmReply->format == 8 && wmReply->type == utf8StringAtom)
-                        {
-                            wmName = QString::fromUtf8(
-                                static_cast<const char*>(xcb_get_property_value(wmReply)),
-                                xcb_get_property_value_length(wmReply));
-                        }
-                        free(wmReply);
-                    }
-                }
-                free(reply);
-                cached = true;
-            }
-        }
-    }
-
-    if (!cached)
-    {
-        // The previous method failed. We are most probably on Wayland.
-        // Try to get info from environment.
+        // Only the environment is used: Qt 6 has no QX11Info, and the X server round-trips
+        // (_NET_WM_NAME) crashed in the xcb plugin on degraded connections. The tiling WMs
+        // isTilingWindowManager() looks for are detected from their own variables first.
         wmName = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
         cached = !wmName.isEmpty();
     }
+
     return wmName;
 }
 
@@ -709,22 +550,6 @@ QString PlatformImplementation::getGfxProviderPath()
     return QCoreApplication::applicationDirPath() + QLatin1String("/mega-desktop-app-gfxworker");
 }
 #endif
-
-xcb_atom_t PlatformImplementation::getAtom(xcb_connection_t * const connection, const char *name)
-{
-    xcb_intern_atom_cookie_t cookie =
-      xcb_intern_atom(connection, 0, static_cast<uint16_t>(strlen(name)), name);
-    xcb_intern_atom_reply_t *reply =
-      xcb_intern_atom_reply(connection, cookie, nullptr);
-
-    if (!reply)
-        return XCB_ATOM_NONE;
-
-    xcb_atom_t result = reply->atom;
-    free(reply);
-
-    return result;
-}
 
 bool PlatformImplementation::validateSystemTrayIntegration()
 {
@@ -1015,8 +840,6 @@ bool PlatformImplementation::verifyAndEnableAppIndicatorExtension()
 
 void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, int* posx, int* posy)
 {
-    int xSign = 1;
-    int ySign = 1;
     QPoint position;
     QRect screenGeometry;
 
@@ -1048,20 +871,8 @@ void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, i
 
             logInfoDialogCoordinates("screenGeometry 2", screenGeometry, otherInfo);
         }
-        else
-        {
-            if (screenGeometry.y() < 0)
-            {
-                ySign = -1;
-            }
 
-            if (screenGeometry.x() < 0)
-            {
-                xSign = -1;
-            }
-        }
-
-        if (position.x() * xSign > (screenGeometry.right() / 2) * xSign)
+        if (position.x() > screenGeometry.center().x())
         {
             *posx = screenGeometry.right() - rect.width() - 2;
         }
@@ -1070,7 +881,7 @@ void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, i
             *posx = screenGeometry.left() + 2;
         }
 
-        if (position.y() * ySign > (screenGeometry.bottom() / 2) * ySign)
+        if (position.y() > screenGeometry.center().y())
         {
             *posy = screenGeometry.bottom() - rect.height() - 2;
         }

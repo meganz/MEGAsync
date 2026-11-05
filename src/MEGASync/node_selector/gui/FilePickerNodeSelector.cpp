@@ -315,7 +315,7 @@ QList<NodeSelectorBreadcrumbSegment> FilePickerNodeSelector::breadcrumbSegmentsF
     // remaining (top) components fall back to INVALID_HANDLE.
     QList<NodeSelectorBreadcrumbSegment> nodeSegments;
     std::shared_ptr<mega::MegaNode> current = node;
-    for (int i = names.size() - 1; i >= 0; --i)
+    for (int i = static_cast<int>(names.size()) - 1; i >= 0; --i)
     {
         const auto handle = current ? current->getHandle() : mega::INVALID_HANDLE;
         nodeSegments.prepend({handle, names.at(i)});

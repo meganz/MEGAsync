@@ -1,1 +1,6 @@
 *.sh text eol=lf
+
+# Qt upstream patch files must stay byte-identical to what Qt publishes
+# (build-qt.ps1 verifies them against hard-coded SHA256 hashes, and git apply
+# is sensitive to line endings). Do not let core.autocrlf mangle them.
+contrib/build_qt/patches/** -text
