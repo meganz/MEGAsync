@@ -7540,7 +7540,7 @@ Do you want to delete it anyway?</source>
     <message>
         <source>Back up your screenshots to the cloud automatically and access them across your devices.</source>
         <translatorcomment>Description of the dialog asking the user to enable automatic screenshot uploads. SNC-6699</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translation>قم بنسخ لقطات الشاشة احتياطيًا إلى السحابة تلقائيًا وتمكن من الوصول إليها عبر أجهزتك.</translation>
     </message>
     <message>
         <source>Enable screenshots</source>

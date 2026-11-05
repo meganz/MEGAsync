@@ -31,7 +31,7 @@
     <message>
         <source>Of that, size taken up by file versions:</source>
         <translatorcomment>Label to indicate the amount of size occupied by file versions.</translatorcomment>
-        <translation>Không gian sử dụng cho lịch sử phiên bản tệp tin</translation>
+        <translation>Không gian chiếm bởi lịch&#xa0;sử phiên&#xa0;bản tệp&#xa0;tin</translation>
     </message>
     <message>
         <source>Rubbish bin</source>
@@ -41,7 +41,7 @@
     <message>
         <source>Storage</source>
         <translatorcomment>Label to indicate the section of used storage of the current account.</translatorcomment>
-        <translation>Lưu Trữ</translation>
+        <translation>Lưu trữ</translation>
     </message>
     <message>
         <source>Transfer</source>
@@ -62,7 +62,7 @@
     <message>
         <source>Your account has been disabled by your administrator. Please contact your business account administrator for further details.</source>
         <translatorcomment>Warning shown to the user when the administrator of a business account disables him. SNC-4122</translatorcomment>
-        <translation>Tài khoản của bạn đã bị đình chỉ bởi quản trị viên. Xin liên hệ với người quản lý tài khoản Doanh Nghiệp của bạn để tìm hiểu lý do.</translation>
+        <translation>Tài khoản của bạn đã bị đình chỉ bởi quản&#xa0;trị viên. Xin liên&#xa0;hệ với người quản&#xa0;lý tài&#xa0;khoản Doanh&#xa0;Nghiệp của bạn để tìm hiểu lý&#xa0;do.</translation>
     </message>
 </context>
 <context>
@@ -70,12 +70,12 @@
     <message>
         <source>All notifications</source>
         <translatorcomment>Label to indicate that the application is showing all types of notifications</translatorcomment>
-        <translation>Tất cả thông báo</translation>
+        <translation>Tất cả thông&#xa0;báo</translation>
     </message>
     <message>
         <source>Contacts</source>
         <translatorcomment>Label to indicate that the application is showing only contact notifications</translatorcomment>
-        <translation>Sổ liên lạc</translation>
+        <translation>Sổ liên&#xa0;lạc</translation>
     </message>
     <message>
         <source>Incoming Shares</source>
@@ -93,17 +93,17 @@
     <message>
         <source>Access to shared folder was removed</source>
         <translatorcomment>Label to indicate that the access to a shared folder has been removed by the owner</translatorcomment>
-        <translation>Khi quyền truy cập vào thư mục chia sẻ đã bị tước bỏ</translation>
+        <translation>Khi quyền truy&#xa0;cập vào thư&#xa0;mục chia&#xa0;sẻ đã bị tước&#xa0;bỏ</translation>
     </message>
     <message>
         <source>Access to shared folder was removed by [A]</source>
         <translatorcomment>Label to indicate that the access for a shared folder has been removed by [A]. Keep placeholder. It will be replaced at runtime with specific email.</translatorcomment>
-        <translation>Quyền truy cập vào thư mục chia sẻ đã bị xóa bởi [A]</translation>
+        <translation>Quyền truy&#xa0;cập vào thư&#xa0;mục chia&#xa0;sẻ đã tước&#xa0;bỏ bởi [A]</translation>
     </message>
     <message>
         <source>Contact Accepted</source>
         <translatorcomment>Notification label that indicates that the user has accepted a contact request</translatorcomment>
-        <translation>Lời mời thêm tên liên lạc đã chấp nhận</translation>
+        <translation>Lời mời thêm tên liên&#xa0;lạc đã chấp&#xa0;nhận</translation>
     </message>
     <message>
         <source>Contact Blocked</source>
@@ -118,12 +118,12 @@
     <message>
         <source>Contact Denied</source>
         <translatorcomment>Notification label that indicates that the user has denied a contact request</translatorcomment>
-        <translation>Lời mời thêm tên liên lạc bị từ chối</translation>
+        <translation>Lời mời thêm tên liên lạc bị từ&#xa0;chối</translation>
     </message>
     <message>
         <source>Contact Established</source>
         <translatorcomment>Notification label that indicates the user has established a new contact relationship</translatorcomment>
-        <translation>Tên liên lạc đã được thiết lập</translation>
+        <translation>Trao đổi tên liên&#xa0;lạc đã được tiếp nhận</translation>
     </message>
     <message>
         <source>Contact Updated</source>
@@ -178,7 +178,7 @@
     <message>
         <source>Shared Folder Activity</source>
         <translatorcomment>Generic label to indicate that there is activity in a shared folder but the name of the shared folder is not available.</translatorcomment>
-        <translation>Hoạt động thư mục chia sẻ</translation>
+        <translation>Hoạt động thư&#xa0;mục chia&#xa0;sẻ</translation>
     </message>
     <message>
         <source>Shared folder updated</source>
@@ -1082,7 +1082,7 @@
     <message>
         <source>Shared Folder Removed</source>
         <translatorcomment>Title of the notification when a shared folder has been removed</translatorcomment>
-        <translation>Thư mục chia sẻ bị xoá</translation>
+        <translation>Thư&#xa0;mục chia&#xa0;sẻ bị xoá</translation>
     </message>
     <message>
         <source>Shared Folder Updated</source>
@@ -1764,7 +1764,7 @@
     <message>
         <source>Remove this exclusion?</source>
         <translatorcomment>Title for confirmation dialog before removing sync exclusion rule.SAT-449</translatorcomment>
-        <translation>Bỏ loại trừ này?</translation>
+        <translation>Bỏ quy&#xa0;tắc loại&#xa0;trừ này?</translation>
     </message>
     <message>
         <source>Restore defaults</source>
@@ -1933,7 +1933,7 @@
     <message>
         <source>All notifications</source>
         <translatorcomment>Label to indicate that all types of notifications will be shown.</translatorcomment>
-        <translation>Tất cả thông báo</translation>
+        <translation>Tất cả thông&#xa0;báo</translation>
     </message>
     <message>
         <source>Contacts</source>
@@ -2285,27 +2285,27 @@ Kiểm&#xa0;tra hộp thư email của bạn để xem hướng&#xa0;dẫn mở 
     <message>
         <source>No notifications</source>
         <translatorcomment>Label to indicate that there aren&apos;t notifications available at this moment.</translatorcomment>
-        <translation>Không có thông báo mới</translation>
+        <translation>Không có thông&#xa0;báo mới</translation>
     </message>
     <message>
         <source>No notifications for contacts</source>
         <translatorcomment>Label to indicate that there aren&apos;t notifications of contacts</translatorcomment>
-        <translation>Không có thông báo mới về tên liên lạc</translation>
+        <translation>Không có thông&#xa0;báo mới về các tên liên&#xa0;lạc</translation>
     </message>
     <message>
         <source>No notifications for incoming shares</source>
         <translatorcomment>Label to indicate that there aren&apos;t notifications of incoming shares</translatorcomment>
-        <translation>Không có thông báo liên quan tới chia sẻ thư mục</translation>
+        <translation>Không có thông&#xa0;báo liên&#xa0;quan tới chia&#xa0;sẻ thư&#xa0;mục</translation>
     </message>
     <message>
         <source>No notifications for payments</source>
         <translatorcomment>Label to indicate that there aren&apos;t notifications of payments</translatorcomment>
-        <translation>Không có thông báo liên quan tới thanh toán</translation>
+        <translation>Không có thông&#xa0;báo liên&#xa0;quan tới thanh&#xa0;toán</translation>
     </message>
     <message>
         <source>Notifications</source>
         <translatorcomment>Label to open notifications section at main dialog</translatorcomment>
-        <translation>Thông Báo</translation>
+        <translation>Thông báo</translation>
     </message>
     <message>
         <source>One or more backups have been disabled</source>
@@ -2416,7 +2416,7 @@ Kiểm&#xa0;tra hộp thư email của bạn để xem hướng&#xa0;dẫn mở 
         <source>We have contacted you by email to [A] on [B] but you still have %n file taking up [D] in your MEGA account, which requires you to have [E].</source>
         <translatorcomment>Informative label about account status regarding over quota storage. Placeholders will be replaced: [A] - user email, [B] - localized date list of emails sent to inform the user about the situation,  %n - amount of files in the current account, [D] - amount of storage used and [E] - min PRO plan needed to fix the situation.</translatorcomment>
         <translation>
-            <numerusform>Chúng tôi đã gửi thông báo vào địa chỉ e-mail [A]của quý khách vào ngày [B] nhưng quý khách vẫn còn %n tệp tin chiếm tới [D] trong tài khoản MEGA, quý khách cần phải nâng câp lên [E]để đáp ứng dung lượng.</numerusform>
+            <numerusform>Chúng&#xa0;tôi đã gửi thông&#xa0;báo vào địa chỉ e-mail [A]của quý&#xa0;khách vào ngày [B] nhưng quý&#xa0;khách vẫn còn %n tệp&#xa0;tin chiếm tới [D] trong tài&#xa0;khoản MEGA, quý&#xa0;khách cần phải nâng&#xa0;cấp lên [E] để đáp&#xa0;ứng.</numerusform>
         </translation>
     </message>
     <message>
@@ -3174,7 +3174,7 @@ Hãy chờ cho phiên tải lên được hoàn&#xa0;tất.</translation>
     <message>
         <source>Import from another cloud</source>
         <translatorcomment>Menu action to open the cloud-to-MEGA migration tool. SNC-6703</translatorcomment>
-        <translation>Nhập từ một dịch&#xa0;vụ đám&#xa0;mây khác</translation>
+        <translation>Nhập từ dịch&#xa0;vụ đám&#xa0;mây khác</translation>
     </message>
     <message>
         <source>Install update</source>
@@ -4476,17 +4476,17 @@ Làm mới danh sách.</translation>
     <message>
         <source>Remove duplicates</source>
         <translatorcomment>Button to solve a name conflict sync stall by removing duplicated items.SNC-2565</translatorcomment>
-        <translation>Xóa các mục trùng lặp</translation>
+        <translation>Xóa các mục trùng&#xa0;lặp</translation>
     </message>
     <message>
         <source>Remove duplicates and rename the rest</source>
         <translatorcomment>Merge folder action description for a name conflict sync stall.SNC-2565</translatorcomment>
-        <translation>Xóa các mục trùng lặp và đổi tên những cái còn lại</translation>
+        <translation>Xóa các mục trùng&#xa0;lặp và đổi tên những mục còn lại</translation>
     </message>
     <message>
         <source>Remove duplicates, merge folders and rename the rest</source>
         <translatorcomment>Merge folder action description for a name conflict sync stall.SNC-2565</translatorcomment>
-        <translation>Xóa mục trùng lặp, hợp nhất thư mục và đổi tên những cái còn lại</translation>
+        <translation>Xóa các mục trùng&#xa0;lặp, hợp nhất thư&#xa0;mục và đổi tên những mục còn lại</translation>
     </message>
     <message>
         <source>Rename all items</source>
@@ -5728,7 +5728,7 @@ Nhập một tên khác.</translation>
     <message>
         <source>Import from another cloud</source>
         <translatorcomment>Onboarding button title to open the cloud migration tool. SNC-6703</translatorcomment>
-        <translation>Chuyển nhập từ đám&#xa0;mây khác</translation>
+        <translation>Nhập từ dịch&#xa0;vụ đám&#xa0;mây khác</translation>
     </message>
     <message>
         <source>Incorrect 2FA code</source>
@@ -6940,7 +6940,7 @@ Bạn có vẫn muốn xóa nó đi không?</translation>
     <message>
         <source>Delete folder permanently</source>
         <translatorcomment>Radio button option text</translatorcomment>
-        <translation>Xóa thư mục khỏi MEGA</translation>
+        <translation>Xóa thư&#xa0;mục khỏi MEGA</translation>
     </message>
     <message>
         <source>Folder will be deleted from MEGA. It won&apos;t be deleted from your computer. [B]This action cannot be undone.[/B]</source>
@@ -6960,7 +6960,7 @@ Bạn có vẫn muốn xóa nó đi không?</translation>
     <message>
         <source>Move this folder from backups to another location in your cloud drive to get full access to your data. This folder will stop being backed up.</source>
         <translatorcomment>Radio button description</translatorcomment>
-        <translation>Di chuyển thư mục này vào Ổ Mây của bạn để có được toàn quyền truy cập vào dữ liệu của mình nhưng thư mục sẽ không còn được sao lưu.</translation>
+        <translation>Di&#xa0;chuyển thư&#xa0;mục này vào Ổ&#xa0;Mây để bạn có được quyền truy&#xa0;cập toàn&#xa0;diện vào dữ&#xa0;liệu của&#xa0;mình nhưng thư&#xa0;mục sẽ không còn được sao&#xa0;lưu.</translation>
     </message>
     <message>
         <source>Move this folder to your Cloud drive to get full access to your data. It will no longer be backed up.</source>
@@ -6975,7 +6975,7 @@ Bạn có vẫn muốn xóa nó đi không?</translation>
     <message>
         <source>Stop backing up folder?</source>
         <translatorcomment>Backup removal dialog title</translatorcomment>
-        <translation>Chấm dứt sao lưu thư mục?</translation>
+        <translation>Chấm dứt sao lưu thư&#xa0;mục?</translation>
     </message>
     <message>
         <source>Stop backup</source>
@@ -7509,7 +7509,7 @@ Bạn có vẫn muốn xóa nó đi không?</translation>
     <message>
         <source>Notifications</source>
         <translatorcomment>Title for the Settings -&gt; Notifications pane tab button. Keep as short as possible.</translatorcomment>
-        <translation>Thông Báo</translation>
+        <translation>Thông báo</translation>
     </message>
     <message>
         <source>Number of connections per transfer</source>
@@ -7686,7 +7686,7 @@ Bạn có vẫn muốn xóa nó đi không?</translation>
     <message>
         <source>You are about to permanently remove all file versions. Would you like to proceed?</source>
         <translatorcomment>Informative text asking for confirmation when user is trying to remove all file versions of the current account.</translatorcomment>
-        <translation>Thao&#xa0;tác này sẽ xóa đi tất cả các phiên&#xa0;bản tệp&#xa0;tin hiện đang có. Bạn có muốn tiến&#xa0;hành không?</translation>
+        <translation>Thao&#xa0;tác này sẽ xóa đi tất&#xa0;cả các phiên&#xa0;bản tệp&#xa0;tin hiện đang có. Bạn có muốn tiến&#xa0;hành không?</translation>
     </message>
     <message>
         <source>You don&apos;t have write permissions in this local folder.</source>
@@ -9290,7 +9290,7 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
     <message>
         <source>Remove sync</source>
         <translatorcomment>MessageBox button title to delete the current sync with error. SNC-6404</translatorcomment>
-        <translation>Xóa đồng·bộ</translation>
+        <translation>Xóa đồng&#xa0;bộ</translation>
     </message>
 </context>
 <context>
@@ -9412,7 +9412,7 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
     <message>
         <source>Remove synced folder</source>
         <translatorcomment>Context menu option that removes the sync.SNC-2565</translatorcomment>
-        <translation>Loại bỏ thư mục đồng bộ</translation>
+        <translation>Loại bỏ thư&#xa0;mục đồng&#xa0;bộ</translation>
     </message>
     <message>
         <source>Rescan</source>
@@ -10112,22 +10112,22 @@ Please delete the folder sync from settings to cancel them.</source>
     <message>
         <source>Cancel and clear all archives</source>
         <translatorcomment>Tooltip for cancel button when the user is in the archives category and there are completed transfers</translatorcomment>
-        <translation>Hủy và dọn dẹp tất cả các mục nén</translation>
+        <translation>Hủy và dọn tất cả mục nén</translation>
     </message>
     <message>
         <source>Cancel and clear all audios</source>
         <translatorcomment>Tooltip for cancel button when the user is in the audios category and there are completed transfers</translatorcomment>
-        <translation>Hủy và dọn dẹp tất cả các mục âm thanh</translation>
+        <translation>Hủy và dọn tất cả mục âm&#xa0;thanh</translation>
     </message>
     <message>
         <source>Cancel and clear all documents</source>
         <translatorcomment>Tooltip for cancel button when the user is in the documents category and there are completed transfers</translatorcomment>
-        <translation>Hủy và dọn dẹp tất cả các mục tài liệu</translation>
+        <translation>Hủy và dọn tất cả mục tài&#xa0;liệu</translation>
     </message>
     <message>
         <source>Cancel and clear all images</source>
         <translatorcomment>Tooltip for cancel button when the user is in the images category and there are completed transfers</translatorcomment>
-        <translation>Hủy và dọn dẹp tất cả các mục hình ảnh</translation>
+        <translation>Hủy và dọn tất cả mục hình&#xa0;ảnh</translation>
     </message>
     <message>
         <source>Cancel and clear all search results</source>
@@ -10137,12 +10137,12 @@ Please delete the folder sync from settings to cancel them.</source>
     <message>
         <source>Cancel and clear all transfers</source>
         <translatorcomment>Tooltip for cancel button when the user is in the all transfers category and there are completed transfers</translatorcomment>
-        <translation>Hủy và dọn dẹp tất cả các phiên truyền tải</translation>
+        <translation>Hủy và dọn tất&#xa0;cả các phiên truyền&#xa0;tải</translation>
     </message>
     <message>
         <source>Cancel and clear all videos</source>
         <translatorcomment>Tooltip for cancel button when the user is in the videos category and there are completed transfers</translatorcomment>
-        <translation>Hủy và dọn dẹp tất cả các mục video</translation>
+        <translation>Hủy và dọn tất cả mục video</translation>
     </message>
     <message>
         <source>Clear all archives</source>
@@ -10785,9 +10785,9 @@ Please delete the folder sync from settings to cancel them.</source>
 
 Do you want to create one?</source>
         <translatorcomment>Warning message shown when there is no valid link in Windows Start Menu. Explain the causes of not having it and let the user to recreate it.</translatorcomment>
-        <translation>%1 không tìm thấy đường liên kết hợp lệ trong Start Menu. Việc không có đường liên kết có thể sẽ làm ảnh hưởng khả năng tương tác với thông báo màn hình desktop.
+        <translation>%1 không tìm thấy đường liên&#xa0;kết hợp&#xa0;lệ trong Start Menu. Việc không có đường liên&#xa0;kết có thể sẽ làm ảnh&#xa0;hưởng khả&#xa0;năng tương&#xa0;tác với thông&#xa0;báo màn&#xa0;hình desktop.
 
-Bạn có muốn tạo đường liên kết không?</translation>
+Bạn có muốn tạo đường liên&#xa0;kết không?</translation>
     </message>
     <message>
         <source>No</source>
