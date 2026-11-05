@@ -2348,7 +2348,7 @@ Acesse o seu email para saber como desbloquear a sua conta e obter informações
     <message>
         <source>Open Settings</source>
         <translatorcomment>Button label to open MEGAsync settings dialog (used for all platforms).</translatorcomment>
-        <translation>Abrir Configurações</translation>
+        <translation>Acessar as configurações</translation>
     </message>
     <message>
         <source>Open Transfer Manager</source>
@@ -3319,7 +3319,7 @@ Espere que o upload seja finalizado.</translation>
     <message>
         <source>Open settings</source>
         <translatorcomment>Button label to open MEGAsync settings dialog.</translatorcomment>
-        <translation>Abrir Configurações</translation>
+        <translation>Acessar as configurações</translation>
     </message>
     <message>
         <source>Paused</source>
@@ -6201,12 +6201,12 @@ Digite um nome diferente.</translation>
     <message>
         <source>Hide password</source>
         <translatorcomment>Password box eye icon tooltip</translatorcomment>
-        <translation>Ocultar senha</translation>
+        <translation>Ocultar a senha</translation>
     </message>
     <message>
         <source>Show password</source>
         <translatorcomment>Password box eye icon tooltip</translatorcomment>
-        <translation>Mostrar senha</translation>
+        <translation>Mostrar a senha</translation>
     </message>
 </context>
 <context>
@@ -10152,7 +10152,7 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
     <message>
         <source>Open settings</source>
         <translatorcomment>Button label to open the Settings dialog</translatorcomment>
-        <translation>Abrir Configurações</translation>
+        <translation>Acessar as configurações</translation>
     </message>
     <message>
         <source>Sync transfers cannot be cancelled individually.

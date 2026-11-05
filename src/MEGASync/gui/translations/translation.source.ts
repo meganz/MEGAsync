@@ -6269,14 +6269,16 @@ Enter a different name.</translation>
 <context>
     <name>Preferences</name>
     <message>
-        <source>- New: capture, annotate and instantly share screenshots straight from your desktop.
-- Changing your password now asks you to confirm before applying the change.
-- Bug fixes and performance improvements.
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
 </source>
-        <translatorcomment>Change log for version 6.7.0. SNC-6928</translatorcomment>
-        <translation>- New: capture, annotate and instantly share screenshots straight from your desktop.
-- Added an extra confirmation step when changing your password.
-- Bug fixes and performance improvements.
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
 </translation>
     </message>
 </context>
