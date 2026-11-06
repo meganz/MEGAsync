@@ -523,6 +523,8 @@ protected:
     bool networkConnectivity;
     int prevVersion;
     bool isPublic;
+    // Windows permissions repair started in initialize(), waited for in cleanAll()
+    QFutureWatcher<void> mInstallationPermissionsRepair;
     bool nodescurrent;
     int businessStatus = -2;
     bool whyamiblockedPeriodicPetition = false;

@@ -25,6 +25,9 @@ namespace
 {
 const char PENDING_CLEANUP_FILE_NAME[] = "megasync.cleanup";
 const int PENDING_CLEANUP_FORMAT_VERSION = 2;
+// The first version whose updaters give the files they install the installation's permissions
+const int FIRST_VERSION_INHERITING_INSTALLATION_PERMISSIONS = 70000;
+const int INSTALLATION_PERMISSIONS_FAILED_SAMPLES = 5;
 
 // Moves a file with a plain rename, which never copies anything (on Windows, MoveFileEx
 // without MOVEFILE_COPY_ALLOWED). Only when that fails because the destination is on another
@@ -566,6 +569,24 @@ bool UpdateTask::performUpdate()
             return false;
         }
 
+#ifdef _WIN32
+        // The moved file keeps the update folder's permissions: give it the installation
+        // folder's, which the Windows 11 context menu needs to load the shell extension
+        const QString installedFile(QDir::toNativeSeparators(appFolder.absoluteFilePath(file)));
+        if (!Platform::getInstance()->inheritParentPermissions(installedFile))
+        {
+            MegaApi::log(MegaApi::LOG_LEVEL_WARNING,
+                         QString::fromUtf8("Unable to reset the permissions of: %1")
+                             .arg(file)
+                             .toUtf8()
+                             .constData());
+        }
+        if (isPublic)
+        {
+            Platform::getInstance()->makePubliclyReadable(installedFile);
+        }
+#endif
+
         MegaApi::log(MegaApi::LOG_LEVEL_INFO, QString::fromUtf8("File installed: %1").arg(file).toUtf8().constData());
     }
 
@@ -921,6 +942,76 @@ void UpdateTask::sweepObsoleteFiles(const QDir& appFolder,
         QString::fromUtf8("Obsolete install file cleanup completed. Files removed: %1, skipped: %2")
             .arg(removedCount)
             .arg(skippedCount));
+}
+
+bool UpdateTask::needsInstallationPermissionsRepair(bool repairedBefore, int previousRunVersion)
+{
+    return !repairedBefore ||
+           (previousRunVersion > 0 &&
+            previousRunVersion < FIRST_VERSION_INHERITING_INSTALLATION_PERMISSIONS);
+}
+
+int UpdateTask::inheritInstallationPermissions(const QString& installationFolder,
+                                               bool isPublic,
+                                               int* failedCount,
+                                               QStringList* failedSamples)
+{
+    int repairedCount = 0;
+    int failed = 0;
+    const QDir installation(installationFolder);
+
+    // Explicit walk, as in sweepObsoleteFiles: QDirIterator(Subdirectories) would follow
+    // junctions and mount points out of the installation
+    QStringList pendingFolders{installationFolder};
+    while (!pendingFolders.isEmpty())
+    {
+        const QString folder(pendingFolders.takeLast());
+        // Checked again before listing it: it may have been replaced by a link since
+        if (folder != installationFolder && isLinkEntry(QFileInfo(folder)))
+        {
+            continue;
+        }
+
+        const QFileInfoList entries = QDir(folder).entryInfoList(
+            QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+        for (const QFileInfo& info: entries)
+        {
+            if (isLinkEntry(info))
+            {
+                continue;
+            }
+
+            const QString item(QDir::toNativeSeparators(info.absoluteFilePath()));
+            if (Platform::getInstance()->inheritParentPermissions(item))
+            {
+                repairedCount++;
+                if (isPublic)
+                {
+                    Platform::getInstance()->makePubliclyReadable(item);
+                }
+            }
+            else
+            {
+                failed++;
+                if (failedSamples &&
+                    failedSamples->size() < INSTALLATION_PERMISSIONS_FAILED_SAMPLES)
+                {
+                    failedSamples->append(installation.relativeFilePath(info.absoluteFilePath()));
+                }
+            }
+
+            if (info.isDir())
+            {
+                pendingFolders.append(info.absoluteFilePath());
+            }
+        }
+    }
+
+    if (failedCount)
+    {
+        *failedCount = failed;
+    }
+    return repairedCount;
 }
 
 void UpdateTask::addToSignature(QString value)

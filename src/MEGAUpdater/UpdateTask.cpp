@@ -246,6 +246,31 @@ int mega_rmdir(const char *path)
     return _wrmdir((LPCWSTR)wpath.data());
 }
 
+// Resets a file's permissions to those it inherits from its folder, as "icacls <path> /reset"
+// does: a moved file keeps the update folder's, which keep the Windows 11 context menu from
+// loading the shell extension. Duplicates the app's Platform::inheritParentPermissions, as
+// src/common/win/README.md asks for helpers.
+bool mega_inherit_parent_permissions(const char* path)
+{
+    ACL emptyAcl;
+    if (!InitializeAcl(&emptyAcl, sizeof(emptyAcl), ACL_REVISION))
+    {
+        return false;
+    }
+
+    string wpath;
+    utf8ToUtf16(path, &wpath);
+    wpath.append("", 1);
+    // Empty and unprotected: only the entries inherited from the parent remain
+    return SetNamedSecurityInfoW((LPWSTR)wpath.data(),
+                                 SE_FILE_OBJECT,
+                                 DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
+                                 NULL,
+                                 NULL,
+                                 &emptyAcl,
+                                 NULL) == ERROR_SUCCESS;
+}
+
 string UpdateTask::getAppDataDir()
 {
     string path;
@@ -927,6 +952,12 @@ bool UpdateTask::performUpdate()
             rollbackUpdate(int(i));
             return false;
         }
+#ifdef _WIN32
+        if (!mega_inherit_parent_permissions(origFile.c_str()))
+        {
+            LOG(LOG_LEVEL_WARNING, "Unable to reset the permissions of %s", origFile.c_str());
+        }
+#endif
         setPermissions(origFile.c_str());
 
 

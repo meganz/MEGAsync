@@ -14,7 +14,9 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 
-#ifndef Q_OS_WINDOWS
+#ifdef Q_OS_WINDOWS
+#include "WindowsAclTestUtils.h"
+#else
 #include <sys/stat.h>
 #endif
 
@@ -411,6 +413,62 @@ TEST_CASE("Windows file-attribute paths convert long UNC paths")
                            QLatin1String("\\file"));
 
     CHECK(WindowsFileAttributePath::prepare(input) == expected);
+}
+
+TEST_CASE_METHOD(PlatformTests,
+                 "inheritParentPermissions() gives a moved file its new folder's entries")
+{
+    using namespace WindowsAclTestUtils;
+    const QString installation(createFolder(QLatin1String("installation")));
+    createFolder(QLatin1String("update"));
+    REQUIRE(grantRead(installation, WinRestrictedCodeSid, SUB_CONTAINERS_AND_OBJECTS_INHERIT));
+
+    // The updaters install a file by moving it, which keeps its old permissions
+    const QString downloaded(createFile(QLatin1String("update/ShellExtX64.dll")));
+    const QString installed(path(QLatin1String("installation/ShellExtX64.dll")));
+    REQUIRE(QFile::rename(downloaded, installed));
+    REQUIRE(aceFlags(installed, WinRestrictedCodeSid).isEmpty());
+
+    CHECK(Platform::getInstance()->inheritParentPermissions(installed));
+
+    CHECK(hasInheritedEntry(installed, WinRestrictedCodeSid));
+}
+
+TEST_CASE_METHOD(PlatformTests,
+                 "inheritParentPermissions() removes the entries a moved file brought along")
+{
+    using namespace WindowsAclTestUtils;
+    createFolder(QLatin1String("installation"));
+    createFolder(QLatin1String("update"));
+    const QString downloaded(createFile(QLatin1String("update/ShellExtX64.dll")));
+    REQUIRE(grantRead(downloaded, WinBuiltinGuestsSid, NO_INHERITANCE));
+    const QString installed(path(QLatin1String("installation/ShellExtX64.dll")));
+    REQUIRE(QFile::rename(downloaded, installed));
+    REQUIRE(hasExplicitEntry(installed, WinBuiltinGuestsSid));
+
+    CHECK(Platform::getInstance()->inheritParentPermissions(installed));
+
+    // Only the inherited entries remain
+    CHECK(aceFlags(installed, WinBuiltinGuestsSid).isEmpty());
+}
+
+TEST_CASE_METHOD(PlatformTests, "inheritParentPermissions() leaves the parent folder as it is")
+{
+    using namespace WindowsAclTestUtils;
+    const QString installation(createFolder(QLatin1String("installation")));
+    REQUIRE(grantRead(installation, WinRestrictedCodeSid, SUB_CONTAINERS_AND_OBJECTS_INHERIT));
+    const QString installed(createFile(QLatin1String("installation/MEGAsync.exe")));
+
+    CHECK(Platform::getInstance()->inheritParentPermissions(installed));
+
+    // The folder keeps its own inheritable entries
+    CHECK(hasExplicitInheritableEntry(installation, WinRestrictedCodeSid));
+}
+
+TEST_CASE_METHOD(PlatformTests, "inheritParentPermissions() on a path that does not exist")
+{
+    CHECK_FALSE(
+        Platform::getInstance()->inheritParentPermissions(path(QLatin1String("missing.dll"))));
 }
 #endif
 

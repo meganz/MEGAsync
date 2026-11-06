@@ -76,6 +76,7 @@
 #include <QNetworkProxy>
 #include <QScreen>
 #include <QSettings>
+#include <QtConcurrent/QtConcurrent>
 #include <QTranslator>
 
 #include <algorithm>
@@ -308,6 +309,16 @@ MegaApplication::MegaApplication(int& argc, char** argv):
     mStatsEventHandler = nullptr;
 
 #ifdef _WIN32
+    // The version that ran before this one, also on per-user installations: main() rewrites the
+    // file once this is constructed
+    QDir dataDir(dataPath);
+    QFile appVersionFile(dataDir.filePath(QString::fromUtf8("megasync.version")));
+    if (appVersionFile.open(QFile::ReadOnly | QFile::Text))
+    {
+        QTextStream in(&appVersionFile);
+        prevVersion = in.readAll().toInt();
+    }
+
     WCHAR commonPath[MAX_PATH + 1];
     if (SHGetSpecialFolderPathW(NULL, commonPath, CSIDL_COMMON_APPDATA, FALSE))
     {
@@ -316,19 +327,6 @@ MegaApplication::MegaApplication(int& argc, char** argv):
             appDirPath.size() > len && appDirPath[len] == u'\\')
         {
             isPublic = true;
-
-            int intVersion = 0;
-            QDir dataDir(dataPath);
-            QString appVersionPath = dataDir.filePath(QString::fromUtf8("megasync.version"));
-            QFile f(appVersionPath);
-            if (f.open(QFile::ReadOnly | QFile::Text))
-            {
-                QTextStream in(&f);
-                QString version = in.readAll();
-                intVersion = version.toInt();
-            }
-
-            prevVersion = intVersion;
         }
     }
 
@@ -763,6 +761,55 @@ void MegaApplication::initialize()
         {
             Platform::getInstance()->makePubliclyReadable(QDir::toNativeSeparators(it.next()));
         }
+    }
+
+    // Updaters before 7.0.0 left the files they installed with the update folder's permissions,
+    // which keep the Windows 11 context menu from loading the shell extension. Repair them,
+    // logged in or not: once, and again whenever one of those versions ran before this one.
+    // Preferences::updated() is only emitted at login, and release candidates share their
+    // version code.
+    if (UpdateTask::needsInstallationPermissionsRepair(
+            preferences->isOneTimeActionDone(
+                Preferences::ONE_TIME_ACTION_INHERIT_INSTALLATION_PERMISSIONS),
+            prevVersion))
+    {
+        // Marked done once the walk has finished: an interrupted repair runs again at next start
+        connect(&mInstallationPermissionsRepair,
+                &QFutureWatcher<void>::finished,
+                this,
+                [this]()
+                {
+                    preferences->setOneTimeActionDone(
+                        Preferences::ONE_TIME_ACTION_INHERIT_INSTALLATION_PERMISSIONS,
+                        true);
+                });
+        const QString installationFolder(appDirPath);
+        const bool publicInstallation(isPublic);
+        mInstallationPermissionsRepair.setFuture(QtConcurrent::run(
+            [installationFolder, publicInstallation]()
+            {
+                int failed = 0;
+                QStringList failedSamples;
+                const int repaired = UpdateTask::inheritInstallationPermissions(installationFolder,
+                                                                                publicInstallation,
+                                                                                &failed,
+                                                                                &failedSamples);
+                MegaApi::log(MegaApi::LOG_LEVEL_INFO,
+                             QString::fromUtf8("Installation permissions repaired: %1 items, "
+                                               "%2 not changed")
+                                 .arg(repaired)
+                                 .arg(failed)
+                                 .toUtf8()
+                                 .constData());
+                if (!failedSamples.isEmpty())
+                {
+                    MegaApi::log(MegaApi::LOG_LEVEL_INFO,
+                                 QString::fromUtf8("Installation permissions not changed for: %1")
+                                     .arg(failedSamples.join(QLatin1String(", ")))
+                                     .toUtf8()
+                                     .constData());
+                }
+            }));
     }
 #endif
 
@@ -2668,6 +2715,8 @@ void MegaApplication::cleanAll()
         mConnectivityMonitor->stop();
     }
     stopUpdateTask();
+    // Uses the Platform, destroyed after the event loop returns
+    mInstallationPermissionsRepair.waitForFinished();
     Platform::getInstance()->stopShellDispatcher();
 
     const auto localSyncedFolders = model->getLocalFolders(SyncInfo::AllHandledSyncTypes);

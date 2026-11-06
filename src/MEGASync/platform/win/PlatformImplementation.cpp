@@ -847,6 +847,25 @@ bool PlatformImplementation::makePubliclyReadable(const QString& fileName)
     return result;
 }
 
+bool PlatformImplementation::inheritParentPermissions(const QString& path)
+{
+    // Empty and unprotected: only the entries inherited from the parent remain
+    ACL emptyAcl;
+    if (!InitializeAcl(&emptyAcl, sizeof(emptyAcl), ACL_REVISION))
+    {
+        return false;
+    }
+
+    std::wstring nativePath(WindowsFileAttributePath::prepare(path).toStdWString());
+    return SetNamedSecurityInfoW(nativePath.data(),
+                                 SE_FILE_OBJECT,
+                                 DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
+                                 nullptr,
+                                 nullptr,
+                                 &emptyAcl,
+                                 nullptr) == ERROR_SUCCESS;
+}
+
 bool PlatformImplementation::setHidden(const QString& path)
 {
     const QString nativePath(WindowsFileAttributePath::prepare(path));

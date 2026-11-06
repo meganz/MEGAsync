@@ -43,8 +43,10 @@ set(UNIT_TEST_FILES
     control/TransferBatchTests.cpp
     control/TransferRemainingTimeTests.cpp
     control/RegistryHiveReaderTests.cpp
+    control/UpdateTaskTests.cpp
     control/UtilitiesTests.cpp
     platform/PlatformTests.cpp
+    platform/WindowsAclTestUtils.h
     syncs/control/MegaIgnoreManagerTests.cpp
     syncs/control/SyncControllerTests.cpp
     gui/user_messages/FakeUserMessages.h

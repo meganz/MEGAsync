@@ -109,6 +109,11 @@ public:
 
     virtual bool makePubliclyReadable(const QString& fileName);
 
+    // Resets the permissions of a file or folder to those it inherits from its parent, as
+    // "icacls <path> /reset" does (a moved file keeps those of its old location). No-op outside
+    // Windows. Returns false on failure.
+    virtual bool inheritParentPermissions(const QString& path);
+
     // Hides a file or folder from the file manager, keeping its other attributes.
     // On macOS and Linux a leading dot in the name is enough, so the base implementation is a
     // no-op that reports success. Returns false when the item could not be hidden.
