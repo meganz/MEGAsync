@@ -16,10 +16,13 @@
     <string>MEGAsync</string>
     <key>CFBundleIdentifier</key>
     <string>mega.mac</string>
+    <!-- The bundle version entries use the dollar-brace form on purpose: Qt 6 first
+         configures this file with @ONLY, where the at-sign form would be replaced by
+         undefined CMake variables (empty) before CMake applies the target properties. -->
     <key>CFBundleShortVersionString</key>
-    <string>@MACOSX_BUNDLE_SHORT_VERSION_STRING@</string>
+    <string>${MACOSX_BUNDLE_SHORT_VERSION_STRING}</string>
     <key>CFBundleVersion</key>
-    <string>@MACOSX_BUNDLE_BUNDLE_VERSION@</string>
+    <string>${MACOSX_BUNDLE_BUNDLE_VERSION}</string>
     <key>LSUIElement</key>
     <string>1</string>
     <key>NSRequiresAquaSystemAppearance</key>
