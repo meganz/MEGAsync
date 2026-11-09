@@ -29,17 +29,6 @@ class QmlDialogWrapper;
 class MessageDialogComponent;
 class MessageDialogData;
 
-#ifdef Q_OS_WINDOWS
-class ExternalDialogOpener : public QWidget
-{
-    Q_OBJECT
-
-public:
-    ExternalDialogOpener();
-    ~ExternalDialogOpener();
-};
-#endif
-
 class DialogBlocker : public QDialog
 {
     Q_OBJECT
@@ -728,10 +717,6 @@ private:
                 initDialog(dialog);
             }
 
-#ifdef Q_OS_WINDOWS
-            ExternalDialogOpener externalOpener;
-#endif
-
             if (!dialog)
             {
                 ::mega::MegaApi::log(
@@ -899,6 +884,10 @@ private:
                 }
             }
 
+#ifdef Q_OS_WINDOWS
+            bringToForeground(dialog);
+#endif
+
             if (dialog->parent())
             {
                 auto parentInfo = findDialogInfo(dialog->parent());
@@ -931,6 +920,48 @@ private:
 
         return nullptr;
     }
+
+#ifdef Q_OS_WINDOWS
+    // Windows lets only the foreground process activate its windows: a dialog requested while
+    // another app is in front (e.g. Add sync from the webclient) opens behind it, and only its
+    // taskbar button flashes. Qt6 forces the activation (AlwaysActivateWindow, see
+    // PlatformImplementation::initialize()) only while it considers the app inactive, which is
+    // no longer the case once one of our windows was activated without becoming the foreground
+    // window. Bring the dialog to the foreground explicitly, which also lets the activations
+    // that follow in showDialogImpl() through.
+    template<class DialogType>
+    static void bringToForeground(QPointer<DialogType> dialog)
+    {
+        QWindow* window = dialog->windowHandle();
+        if (!window)
+        {
+            return;
+        }
+
+        if (window->isVisible())
+        {
+            Platform::getInstance()->raiseToForeground(window);
+            return;
+        }
+
+        // QML dialogs are shown a few ms later on Windows (see QmlDialogWrapperBase::show()).
+        // Once shown, the dialog is the active window: put an open message dialog back on top,
+        // as keepMessageDialogOnTop() already ran in showDialogImpl().
+        QObject::connect(
+            window,
+            &QWindow::visibleChanged,
+            dialog.data(),
+            [dialog, window](bool visible)
+            {
+                if (visible)
+                {
+                    Platform::getInstance()->raiseToForeground(window);
+                    keepMessageDialogOnTop(dialog);
+                }
+            },
+            Qt::SingleShotConnection);
+    }
+#endif
 
     template <class DialogType>
     static void initDialog(QPointer<DialogType> dialog)
