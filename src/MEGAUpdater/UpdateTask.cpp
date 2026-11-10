@@ -87,19 +87,35 @@ fs::path pathFromUtf8(const string& path)
 }
 
 // Moves a file, falling back to copy + remove when the source and destination live on
-// different filesystems (std::filesystem::rename fails with EXDEV in that case). The
-// install folder and the backup folder may be on separate volumes/mounts, so a plain
-// rename cannot be relied on.
+// different filesystems (a plain rename fails with EXDEV / ERROR_NOT_SAME_DEVICE in that
+// case). The install folder and the backup folder may be on separate volumes/mounts, so a
+// plain rename cannot be relied on. Any other rename failure is final: for a file that cannot
+// be moved, e.g. because it is in use, a copy would only be left behind in the backup folder.
 bool moveFileAcrossFilesystems(const fs::path& from, const fs::path& to, std::error_code& ec)
 {
+#ifdef _WIN32
+    // Not std::filesystem::rename: on Windows it passes MOVEFILE_COPY_ALLOWED, which copies
+    // across volumes itself and reports success even when it cannot remove the source.
+    if (MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING))
+    {
+        ec.clear();
+        return true;
+    }
+    ec.assign(static_cast<int>(GetLastError()), std::system_category());
+#else
     fs::rename(from, to, ec);
     if (!ec)
     {
         return true;
     }
+#endif
 
-    // Cross-device (or otherwise unsupported) rename: copy the entry (preserving symlinks)
-    // and then remove the source.
+    if (ec != std::errc::cross_device_link)
+    {
+        return false;
+    }
+
+    // Cross-device rename: copy the entry (preserving symlinks) and then remove the source.
     ec.clear();
     fs::copy(from, to, fs::copy_options::overwrite_existing | fs::copy_options::copy_symlinks, ec);
     if (ec)
@@ -108,7 +124,15 @@ bool moveFileAcrossFilesystems(const fs::path& from, const fs::path& to, std::er
     }
 
     fs::remove(from, ec);
-    return !ec;
+    if (ec)
+    {
+        // The source stays in place: do not keep a duplicate of it in the backup folder.
+        std::error_code ignored;
+        fs::remove(to, ignored);
+        return false;
+    }
+
+    return true;
 }
 
 } // namespace

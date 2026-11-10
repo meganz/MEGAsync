@@ -10,6 +10,12 @@
 #include <QSet>
 
 #include <algorithm>
+#include <cerrno>
+#include <cstdio>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 using namespace mega;
 using namespace std;
@@ -18,6 +24,33 @@ namespace
 {
 const char PENDING_CLEANUP_FILE_NAME[] = "megasync.cleanup";
 const int PENDING_CLEANUP_FORMAT_VERSION = 2;
+
+// Moves a file with a plain rename, which never copies anything (on Windows, MoveFileEx
+// without MOVEFILE_COPY_ALLOWED). Only when that fails because the destination is on another
+// filesystem does it fall back to QFile::rename, which copies the file and then removes the
+// original. QFile::rename (and QDir::rename, which calls it) would fall back to the copy on
+// any failure: for a file that cannot be moved, e.g. because it is in use, the copy would be
+// made only to be deleted again.
+bool moveFile(const QString& from, const QString& to)
+{
+#ifdef _WIN32
+    if (MoveFileExW(reinterpret_cast<const wchar_t*>(QDir::toNativeSeparators(from).utf16()),
+                    reinterpret_cast<const wchar_t*>(QDir::toNativeSeparators(to).utf16()),
+                    0))
+    {
+        return true;
+    }
+    const bool otherFilesystem = GetLastError() == ERROR_NOT_SAME_DEVICE;
+#else
+    if (std::rename(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0)
+    {
+        return true;
+    }
+    const bool otherFilesystem = errno == EXDEV;
+#endif
+
+    return otherFilesystem && QFile::rename(from, to);
+}
 
 QString normalizedManifestPath(const QString& path)
 {
@@ -831,10 +864,8 @@ void UpdateTask::sweepObsoleteFiles(const QDir& appFolder,
                 continue;
             }
 
-            // QFile::rename (unlike QDir::rename) falls back to copy + delete when the
-            // source and destination are on different filesystems, which the install and
-            // backup folders may well be.
-            if (!QFile::rename(info.absoluteFilePath(), backupInfo.absoluteFilePath()))
+            // The install and backup folders may well be on different filesystems.
+            if (!moveFile(info.absoluteFilePath(), backupInfo.absoluteFilePath()))
             {
                 logger(MegaApi::LOG_LEVEL_WARNING,
                        QString::fromUtf8("Error moving obsolete file %1 to backup %2")
