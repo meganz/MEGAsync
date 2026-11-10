@@ -123,4 +123,8 @@ if (WIN32)
     # Pins the shell dispatcher pipe name contract shared with the shell extension
     # (src/common/win). The include dir comes with platform.cmake above.
     target_sources(UnitTests PRIVATE platform/ShellDispatcherPipeTests.cpp)
+    # The shell extension's installation folder permissions, dependency-free, compiled here too
+    target_sources(UnitTests PRIVATE
+        platform/InstallFolderAclTests.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../MEGAShellExt/ModernShellContextMenu/utilities/InstallFolderAcl.cpp)
 endif()

@@ -1,0 +1,30 @@
+#ifndef INSTALL_FOLDER_ACL_H
+#define INSTALL_FOLDER_ACL_H
+
+#include <filesystem>
+
+// Permissions of the MEGAsync installation folder, where the Windows 11 context menu package is
+// registered (its external location). Win32 and the standard library only: also compiled into the
+// unit tests.
+namespace InstallFolderAcl
+{
+// Whether `folder` is a drive root or a known system or shared folder (ProgramData, the user's
+// AppData, the users' profiles, Program Files, Windows...), which must never get its permissions
+// reset. A comparison that fails counts as a match.
+bool isSystemFolder(const std::filesystem::path& folder);
+
+// Whether reset() may change `folder`: a MEGAsync installation (it holds MEGAsync.exe) that is not
+// a link or a system folder, whose DACL a reset can only narrow: not protected, and its own entries
+// are allow entries (plain or conditional), none for OWNER RIGHTS. Removing them then only removes
+// access.
+bool canReset(const std::filesystem::path& folder);
+
+// When canReset() allows it, gives `folder` an empty, unprotected DACL: the folder loses its own
+// entries and keeps what it inherits from its parent, and the items in it compute their inherited
+// entries from it again (their own entries stay; links inside are not followed). Returns false
+// when refused or when the change fails, e.g. when this user may not change the folder's
+// permissions.
+bool reset(const std::filesystem::path& folder);
+}
+
+#endif // INSTALL_FOLDER_ACL_H
