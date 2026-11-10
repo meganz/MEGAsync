@@ -686,25 +686,42 @@ FunctionEnd
 ; all-users installations). Unregistering finds the components by CLSID and the package by name,
 ; wherever the DLL runs from. VIEW: 64 runs the 64-bit regsvr32, 32 the 32-bit one.
 !macro UnregisterShellExt SOURCE NAME VIEW
+  Push $0
   InitPluginsDir
   File "/oname=$PLUGINSDIR\${NAME}" "${SOURCE}"
   !if ${VIEW} == 64
     ${DisableX64FSRedirection}
   !endif
-  ExecWait '"$SYSDIR\regsvr32.exe" /s /u "$PLUGINSDIR\${NAME}"'
+  ClearErrors
+  ExecWait '"$SYSDIR\regsvr32.exe" /s /u "$PLUGINSDIR\${NAME}"' $0
+  ${If} ${Errors}
+  ${OrIf} $0 != 0
+    DetailPrint "Unregistering ${NAME} failed ($0)"
+  ${EndIf}
   !if ${VIEW} == 64
     ${EnableX64FSRedirection}
   !endif
   Delete "$PLUGINSDIR\${NAME}"
   System::Call 'Shell32::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, i 0, i 0)'
+  Pop $0
 !macroend
 
-; Moves an installed shell extension away and deletes it, after a reboot if a process has it loaded
+; Moves an installed shell extension away and deletes it, after a reboot if a process has it loaded.
+; Moved first, so that a deletion pending a reboot does not hit the DLL installed in its place: to the
+; temporary folder, else (another volume) within the installation folder, as UnInstallLib does.
 !macro RemoveShellExt INSTALLED
   Push $0
   GetTempFileName $0
   Delete $0
   Rename "${INSTALLED}" $0
+  ${If} ${FileExists} "${INSTALLED}"
+    GetTempFileName $0 "$INSTDIR"
+    Delete $0
+    Rename "${INSTALLED}" $0
+  ${EndIf}
+  ${If} ${FileExists} "${INSTALLED}"
+    StrCpy $0 "${INSTALLED}"
+  ${EndIf}
   Delete /REBOOTOK $0
   Pop $0
 !macroend
