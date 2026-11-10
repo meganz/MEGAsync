@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstdio>
+#include <system_error>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -30,8 +31,8 @@ const int PENDING_CLEANUP_FORMAT_VERSION = 2;
 // filesystem does it fall back to QFile::rename, which copies the file and then removes the
 // original. QFile::rename (and QDir::rename, which calls it) would fall back to the copy on
 // any failure: for a file that cannot be moved, e.g. because it is in use, the copy would be
-// made only to be deleted again.
-bool moveFile(const QString& from, const QString& to)
+// made only to be deleted again. On failure, error says why.
+bool moveFile(const QString& from, const QString& to, QString& error)
 {
 #ifdef _WIN32
     if (MoveFileExW(reinterpret_cast<const wchar_t*>(QDir::toNativeSeparators(from).utf16()),
@@ -40,16 +41,34 @@ bool moveFile(const QString& from, const QString& to)
     {
         return true;
     }
-    const bool otherFilesystem = GetLastError() == ERROR_NOT_SAME_DEVICE;
+    const std::error_code renameError(static_cast<int>(GetLastError()), std::system_category());
+    const bool otherFilesystem = renameError.value() == ERROR_NOT_SAME_DEVICE;
 #else
     if (std::rename(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0)
     {
         return true;
     }
-    const bool otherFilesystem = errno == EXDEV;
+    const std::error_code renameError(errno, std::generic_category());
+    const bool otherFilesystem = renameError.value() == EXDEV;
 #endif
 
-    return otherFilesystem && QFile::rename(from, to);
+    if (!otherFilesystem)
+    {
+        // The message is localized: keep the code too.
+        error = QString::fromLatin1("%1 (error %2)")
+                    .arg(QString::fromLocal8Bit(renameError.message().c_str()))
+                    .arg(renameError.value());
+        return false;
+    }
+
+    QFile file(from);
+    if (!file.rename(to))
+    {
+        error = file.errorString();
+        return false;
+    }
+
+    return true;
 }
 
 QString normalizedManifestPath(const QString& path)
@@ -865,11 +884,12 @@ void UpdateTask::sweepObsoleteFiles(const QDir& appFolder,
             }
 
             // The install and backup folders may well be on different filesystems.
-            if (!moveFile(info.absoluteFilePath(), backupInfo.absoluteFilePath()))
+            QString moveError;
+            if (!moveFile(info.absoluteFilePath(), backupInfo.absoluteFilePath(), moveError))
             {
                 logger(MegaApi::LOG_LEVEL_WARNING,
-                       QString::fromUtf8("Error moving obsolete file %1 to backup %2")
-                           .arg(info.absoluteFilePath(), backupInfo.absoluteFilePath()));
+                       QString::fromUtf8("Error moving obsolete file %1 to backup %2: %3")
+                           .arg(info.absoluteFilePath(), backupInfo.absoluteFilePath(), moveError));
                 skippedCount++;
                 continue;
             }
