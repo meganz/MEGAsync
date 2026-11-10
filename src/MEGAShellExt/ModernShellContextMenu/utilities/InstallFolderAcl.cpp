@@ -45,6 +45,35 @@ bool isSameFolder(const std::filesystem::path& folder, const std::filesystem::pa
     return same || (error && std::filesystem::exists(systemFolder, existsError));
 }
 
+// The final path of an existing folder, links resolved and names normalized (\\?\C:\...), or an
+// empty string when it cannot be opened
+std::wstring finalPath(const std::filesystem::path& folder)
+{
+    const HANDLE handle = CreateFileW(folder.c_str(),
+                                      FILE_READ_ATTRIBUTES,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                      nullptr,
+                                      OPEN_EXISTING,
+                                      FILE_FLAG_BACKUP_SEMANTICS,
+                                      nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return std::wstring();
+    }
+
+    std::wstring path(MAX_PATH, L'\0');
+    DWORD length = GetFinalPathNameByHandleW(handle, path.data(), DWORD(path.size()), 0);
+    if (length >= path.size())
+    {
+        // Too small: the length needed, terminator included
+        path.resize(length);
+        length = GetFinalPathNameByHandleW(handle, path.data(), DWORD(path.size()), 0);
+    }
+    CloseHandle(handle);
+    path.resize(length < path.size() ? length : 0);
+    return path;
+}
+
 // Whether removing the entry, as a reset does, can only remove access. Inherited entries stay. An
 // explicit entry must be an allow entry, plain or conditional (the package registration adds one
 // that lets only the package's processes read), and not for OWNER RIGHTS: that one limits what the
@@ -149,6 +178,32 @@ bool isSystemFolder(const std::filesystem::path& folder)
     return false;
 }
 
+bool isInProgramData(const std::filesystem::path& folder)
+{
+    PWSTR knownPath(nullptr);
+    const std::wstring programData(
+        SUCCEEDED(
+            SHGetKnownFolderPath(FOLDERID_ProgramData, KF_FLAG_DEFAULT, nullptr, &knownPath)) ?
+            finalPath(knownPath) :
+            std::wstring());
+    // Freed even on failure, as SHGetKnownFolderPath requires
+    CoTaskMemFree(knownPath);
+    const std::wstring path(finalPath(folder));
+    if (programData.empty() || path.empty())
+    {
+        return true;
+    }
+
+    // ProgramData itself or a path below it, compared case-insensitively as the file system does
+    return path.size() >= programData.size() &&
+           (path.size() == programData.size() || path[programData.size()] == L'\\') &&
+           CompareStringOrdinal(path.c_str(),
+                                int(programData.size()),
+                                programData.c_str(),
+                                int(programData.size()),
+                                TRUE) == CSTR_EQUAL;
+}
+
 bool canReset(const std::filesystem::path& folder)
 {
     if (folder.empty() || !folder.is_absolute())
@@ -165,7 +220,7 @@ bool canReset(const std::filesystem::path& folder)
 
     std::error_code error;
     return std::filesystem::is_regular_file(folder / L"MEGAsync.exe", error) &&
-           !isSystemFolder(folder) && canOnlyNarrow(folder);
+           !isSystemFolder(folder) && !isInProgramData(folder) && canOnlyNarrow(folder);
 }
 
 bool reset(const std::filesystem::path& folder)

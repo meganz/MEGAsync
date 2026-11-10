@@ -103,13 +103,24 @@ int ownEntryCount(const QString& itemPath)
 
 // An installation folder holding MEGAsync.exe, with entries of its own like those the Windows 11
 // context menu package registration leaves: NT AUTHORITY\RESTRICTED, and Users for the package's
-// processes only (a conditional entry)
+// processes only (a conditional entry). In the temporary folder unless `base` says otherwise.
 class InstallFolderAclTests
 {
 public:
-    InstallFolderAclTests()
+    explicit InstallFolderAclTests(const QString& base = QDir::tempPath()):
+        mTempDir(base + QLatin1String("/InstallFolderAclTests-XXXXXX"))
     {
+        const bool temporaryFolder(base == QDir::tempPath());
+        if (!temporaryFolder && !mTempDir.isValid())
+        {
+            SKIP("Unable to create a folder in " << base.toStdString());
+        }
         REQUIRE(mTempDir.isValid());
+        // An all-users installation cannot be reset
+        if (temporaryFolder && InstallFolderAcl::isInProgramData(nativePath(mTempDir.path())))
+        {
+            SKIP("The temporary folder is inside ProgramData");
+        }
         // QTemporaryDir is owner-only: give the installation's parent an entry to pass down
         REQUIRE(grantRead(mTempDir.path(), WinBuiltinUsersSid, SUB_CONTAINERS_AND_OBJECTS_INHERIT));
         REQUIRE(QDir(mTempDir.path()).mkpath(QLatin1String("installation")));
@@ -119,7 +130,6 @@ public:
         REQUIRE(ownEntryCount(installation()) == 2);
     }
 
-protected:
     QString installation() const
     {
         return path(QLatin1String("installation"));
@@ -272,6 +282,74 @@ TEST_CASE_METHOD(InstallFolderAclTests,
     CHECK_FALSE(InstallFolderAcl::canReset(nativePath(installation())));
     CHECK_FALSE(InstallFolderAcl::reset(nativePath(installation())));
     CHECK(hasExplicitInheritableEntry(installation(), WinRestrictedCodeSid));
+}
+
+TEST_CASE("InstallFolderAcl::isInProgramData() recognises ProgramData and what it holds")
+{
+    const QString programData(qEnvironmentVariable("ProgramData"));
+    if (programData.isEmpty())
+    {
+        SKIP("Not set: ProgramData");
+    }
+    CHECK(InstallFolderAcl::isInProgramData(nativePath(programData)));
+
+    // A folder directly in ProgramData, as all-users installations are, where any user may create
+    // one, and a folder below it
+    QTemporaryDir inside(programData + QLatin1String("/InstallFolderAclTests-XXXXXX"));
+    if (!inside.isValid())
+    {
+        SKIP("Unable to create a folder in ProgramData");
+    }
+    REQUIRE(QDir(inside.path()).mkpath(QLatin1String("below")));
+    CHECK(InstallFolderAcl::isInProgramData(nativePath(inside.path())));
+    CHECK(InstallFolderAcl::isInProgramData(nativePath(inside.filePath(QLatin1String("below")))));
+    // Another spelling of the same folder
+    CHECK(InstallFolderAcl::isInProgramData(
+        nativePath(inside.path().toUpper() + QLatin1String("\\."))));
+
+    QTemporaryDir outside;
+    REQUIRE(outside.isValid());
+    if (InstallFolderAcl::isInProgramData(nativePath(outside.path())))
+    {
+        SKIP("The temporary folder is inside ProgramData");
+    }
+    // A folder that cannot be opened counts as inside
+    CHECK(
+        InstallFolderAcl::isInProgramData(nativePath(outside.filePath(QLatin1String("missing")))));
+
+    // A link that leads into ProgramData counts as inside
+    const QString junction(outside.filePath(QLatin1String("linked")));
+    if (QProcess::execute(QLatin1String("cmd"),
+                          {QLatin1String("/c"),
+                           QLatin1String("mklink"),
+                           QLatin1String("/J"),
+                           QDir::toNativeSeparators(junction),
+                           QDir::toNativeSeparators(inside.path())}) != 0)
+    {
+        SKIP("Unable to create a junction");
+    }
+    const bool linkedInside(InstallFolderAcl::isInProgramData(nativePath(junction)));
+    // Removes the junction only, before QTemporaryDir cleans up
+    QDir().rmdir(junction);
+    CHECK(linkedInside);
+}
+
+TEST_CASE("InstallFolderAcl::reset() refuses an all-users installation")
+{
+    const QString programData(qEnvironmentVariable("ProgramData"));
+    if (programData.isEmpty())
+    {
+        SKIP("Not set: ProgramData");
+    }
+    // The same installation in the temporary folder and where all-users installations live
+    InstallFolderAclTests perUser;
+    InstallFolderAclTests allUsers(programData);
+
+    CHECK(InstallFolderAcl::canReset(nativePath(perUser.installation())));
+    CHECK(InstallFolderAcl::isInProgramData(nativePath(allUsers.installation())));
+    CHECK_FALSE(InstallFolderAcl::canReset(nativePath(allUsers.installation())));
+    CHECK_FALSE(InstallFolderAcl::reset(nativePath(allUsers.installation())));
+    CHECK(ownEntryCount(allUsers.installation()) == 2);
 }
 
 TEST_CASE_METHOD(InstallFolderAclTests,

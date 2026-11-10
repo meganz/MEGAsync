@@ -13,10 +13,15 @@ namespace InstallFolderAcl
 // reset. A comparison that fails counts as a match.
 bool isSystemFolder(const std::filesystem::path& folder);
 
+// Whether the existing `folder` is ProgramData or inside it, where all-users installations live,
+// links resolved. A folder that cannot be opened counts as inside.
+bool isInProgramData(const std::filesystem::path& folder);
+
 // Whether reset() may change `folder`: a MEGAsync installation (it holds MEGAsync.exe) that is not
 // a link or a system folder, whose DACL a reset can only narrow: not protected, and its own entries
 // are allow entries (plain or conditional), none for OWNER RIGHTS. Removing them then only removes
-// access.
+// access. Never an all-users installation (inside ProgramData): the installer may give its folder
+// entries of its own that unelevated updates rely on, and the updaters repair its files.
 bool canReset(const std::filesystem::path& folder);
 
 // When canReset() allows it, gives `folder` an empty, unprotected DACL: the folder loses its own

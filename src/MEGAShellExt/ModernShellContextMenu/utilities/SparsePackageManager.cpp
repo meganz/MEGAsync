@@ -78,9 +78,8 @@ HRESULT SparsePackageManager::UnregisterSparsePackage()
     // Windows leaves the access entries the package added to its external location, the
     // installation folder: remove them. The items in the folder then inherit its permissions again,
     // including files an update moved in with other permissions, and registering the package adds
-    // the entries again. Only where this user may change the folder's permissions (per-user
-    // installations, elevated installer runs); elsewhere nothing changes. InstallFolderAcl refuses
-    // any folder other than a MEGAsync installation.
+    // the entries again. Not on all-users installations: InstallFolderAcl refuses those, and any
+    // folder other than a MEGAsync installation.
     // If Explorer registers the package between the removal and the reset (its first load in a
     // session, EnsureRegistrationOnCurrentUser), the reset removes those entries too, and they may
     // only come back with a later registration.
