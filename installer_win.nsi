@@ -1114,6 +1114,15 @@ modeselected:
   ; The cleanup below removes $INSTDIR recursively before the new payload is copied.
   SetOutPath "$TEMP"
 
+  ; Only install into a real folder, not into a link to another location. Checked before
+  ; anything below changes the installation folder's files.
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR")i.r0'
+  IntCmp $0 -1 install_dir_not_reparse
+  IntOp $0 $0 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
+  IntCmp $0 0 install_dir_not_reparse
+    !insertmacro ExitWithError ${ERROR_PACKAGE_REJECTED} "The installation folder $INSTDIR is a link to another location. Aborting to avoid changing files outside it."
+  install_dir_not_reparse:
+
 ; UnRegister shell extensions first
   !insertmacro UnregisterInstalledShellExts
 
