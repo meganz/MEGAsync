@@ -1119,6 +1119,17 @@ modeselected:
 
   !insertmacro CleanInstallDirectory
 
+  ; The auto-update runs as the installing user, without elevation, so that user must be able to
+  ; replace or delete any file a later version changes, which the per-file grants below do not
+  ; allow on their own. Granted before any file is installed so that every file and folder
+  ; installed below inherits it, as do the leftovers CleanInstallDirectory could not remove.
+  AccessControl::GrantOnFile "$INSTDIR" "$USERNAME" "GenericRead + GenericWrite + GenericExecute + Delete"
+  Pop $0
+  StrCmp $0 "ok" install_dir_access_done
+    Pop $1
+    DetailPrint "Warning: could not grant $USERNAME access to $INSTDIR ($1). Later updates may fail."
+  install_dir_access_done:
+
 !ifdef BUILD_X64_VERSION
     !insertmacro Install3264DLL "${VcRedist64Path}\vcruntime140.dll" "$INSTDIR\vcruntime140.dll"
     !insertmacro Install3264DLL "${VcRedist64Path}\vcruntime140_1.dll" "$INSTDIR\vcruntime140_1.dll"
@@ -1541,7 +1552,24 @@ Section Uninstall
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6Svg.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6OpenGL.dll"
   
-  ;QT files
+  ;QT plugins (Qt 6, see installer\qt.conf)
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\iconengines\qsvgicon.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qgif.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qicns.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qico.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qjpeg.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qsvg.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qtga.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qtiff.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qwbmp.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qwebp.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\networkinformation\qnetworklistmanager.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\platforms\qwindows.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\styles\qmodernwindowsstyle.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\tls\qcertonlybackend.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\tls\qschannelbackend.dll"
+
+  ;QT plugins installed in $INSTDIR by previous versions (all-users installations auto-updated from 6.x keep them)
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\iconengines\qsvgicon.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qdds.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qgif.dll"
