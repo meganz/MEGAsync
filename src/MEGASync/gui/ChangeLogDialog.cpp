@@ -7,7 +7,6 @@
 #include "ui_ChangeLogDialog.h"
 
 #include <QDesktopServices>
-#include <QScrollBar>
 #include <QString>
 #include <QtConcurrent/QtConcurrent>
 #include <QtCore>
@@ -46,24 +45,6 @@ ChangeLogDialog::ChangeLogDialog(QString version, QString SDKversion, QString ch
 #ifdef Q_OS_LINUX
     setWindowFlags(windowFlags() | Qt::WindowCloseButtonHint);
 #endif
-
-    ui->tChangelog->verticalScrollBar()->setStyleSheet(
-                QString::fromUtf8("QScrollBar:vertical {"
-                           " background: #f6f6f6;"
-                           " width: 15px;"
-                           " border-left: 1px solid #E4E4E4;"
-                          "}"
-                          "QScrollBar::sub-line:vertical, QScrollBar::add-line:vertical {"
-                           " border: none;"
-                           " background: none;"
-                          "}"
-                          "QScrollBar::handle:vertical {"
-                           " background: #c0c0c0;"
-                           " min-height: 20px;"
-                           " border-radius: 4px;"
-                           " margin: 3px 3px 3px 3px;"
-                          "}"
-                 ""));
 
     tweakStrings();
 
