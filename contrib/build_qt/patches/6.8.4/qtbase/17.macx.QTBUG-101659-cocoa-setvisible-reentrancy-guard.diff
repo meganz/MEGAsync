@@ -1,0 +1,107 @@
+Local fix for QTBUG-101659 (open upstream since 2022, unchanged in 6.9-6.11
+and dev as of 2026-11): use-after-free in QCocoaWindow::setVisible().
+
+QWindowPrivate::setVisible() activates a popup before calling
+QCocoaWindow::setVisible(true). There, recreateWindowIfNeeded(),
+handleGeometryChange() and the content view flush deliver queued window
+system events synchronously (flushWindowSystemEvents with
+ExcludeUserInputEvents). A queued ApplicationStateChanged(Inactive) makes
+QApplication close all popups; QWindow::close() then destroys the platform
+window that is still inside setVisible(), and the next access to `this`
+(setGeometry(windowGeometry()) at qcocoawindow.mm:418) crashes with
+EXC_BAD_ACCESS at 0x8. Seen in the field when the main thread is blocked for
+a few seconds and the user switches apps before a context menu is shown.
+
+Guard `this` (and the transient parent) with QPointer and bail out once the
+window is gone. The m_inSetVisible rollback is replaced by a scope guard that
+only resets the flag while the object is still alive, as the rollback
+destructor would otherwise write to freed memory. windowDidMove() and
+windowDidResize() get the same guard, as they also use `this` after
+handleGeometryChange().
+
+--- a/src/plugins/platforms/cocoa/qcocoawindow.mm
++++ b/src/plugins/platforms/cocoa/qcocoawindow.mm
+@@ -17,6 +17,7 @@
+ #include "qnsview.h"
+ #include "qnswindow.h"
+ #include <QtCore/qfileinfo.h>
++#include <QtCore/qscopeguard.h>
+ #include <QtCore/private/qcore_mac_p.h>
+ #include <qwindow.h>
+ #include <private/qwindow_p.h>
+@@ -391,10 +392,25 @@
+         return;
+     }
+ 
+-    QScopedValueRollback<bool> rollback(m_inSetVisible, true);
++    // recreateWindowIfNeeded(), handleGeometryChange() and the explicit flush
++    // below may deliver queued window system events synchronously. One of
++    // them can close this window while it is being shown (for example an
++    // ApplicationDeactivate, which closes all popups, and a popup has already
++    // been activated by QWindowPrivate::setVisible() at this point), and
++    // closing a QWindow destroys its platform window. Bail out if that
++    // happens instead of touching the deleted object (QTBUG-101659).
++    QPointer<QCocoaWindow> guard(this);
++
++    m_inSetVisible = true;
++    const auto resetInSetVisible = qScopeGuard([&] {
++        if (guard)
++            m_inSetVisible = false;
++    });
+ 
+     QMacAutoReleasePool pool;
+-    QCocoaWindow *parentCocoaWindow = nullptr;
++    // Processing window system events below may close and destroy the
++    // transient parent as well, so track it with a guarded pointer.
++    QPointer<QCocoaWindow> parentCocoaWindow;
+     if (window()->transientParent())
+         parentCocoaWindow = static_cast<QCocoaWindow *>(window()->transientParent()->handle());
+ 
+@@ -405,12 +421,16 @@
+     if (visible) {
+         // We need to recreate if the modality has changed as the style mask will need updating
+         recreateWindowIfNeeded();
++        if (!guard)
++            return;
+ 
+         // We didn't send geometry changes during creation, as that would have confused
+         // Qt, which expects a show-event to be sent before any resize events. But now
+         // that the window is made visible, we know that the show-event has been sent
+         // so we can send the geometry change. FIXME: Get rid of this workaround.
+         handleGeometryChange();
++        if (!guard)
++            return;
+ 
+         if (parentCocoaWindow) {
+             // The parent window might have moved while this window was hidden,
+@@ -434,6 +454,8 @@
+ 
+         if (isContentView()) {
+             QWindowSystemInterface::flushWindowSystemEvents(QEventLoop::ExcludeUserInputEvents);
++            if (!guard)
++                return;
+ 
+             // setWindowState might have been called while the window was hidden and
+             // will not change the NSWindow state in that case. Sync up here:
+@@ -1273,7 +1295,10 @@
+     if (!isContentView())
+         return;
+ 
++    QPointer<QCocoaWindow> guard(this);
+     handleGeometryChange();
++    if (!guard)
++        return; // Destroyed while delivering queued events (QTBUG-101659)
+ 
+     // Moving a window might bring it out of maximized state
+     handleWindowStateChanged();
+@@ -1284,7 +1309,10 @@
+     if (!isContentView())
+         return;
+ 
++    QPointer<QCocoaWindow> guard(this);
+     handleGeometryChange();
++    if (!guard)
++        return; // Destroyed while delivering queued events (QTBUG-101659)
+ 
+     if (!m_view.inLiveResize)
+         handleWindowStateChanged();
