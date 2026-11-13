@@ -1911,14 +1911,16 @@ const QString Utilities::getPlatformProps(const QString sourceStyleSheet)
 
 bool Utilities::isIncommingShare(MegaNode *node)
 {
-    if (node && MegaSyncApp->getMegaApi()
-                        ->checkAccessErrorExtended(node, MegaShare::ACCESS_OWNER)
-                        ->getErrorCode() != MegaError::API_OK)
+    if (!node)
     {
-        return true;
+        return false;
     }
 
-    return false;
+    // checkAccessErrorExtended passes the ownership of the error to the caller.
+    std::unique_ptr<MegaError> accessError(
+        MegaSyncApp->getMegaApi()->checkAccessErrorExtended(node, MegaShare::ACCESS_OWNER));
+
+    return accessError && accessError->getErrorCode() != MegaError::API_OK;
 }
 
 bool Utilities::isHeartbeatTimeoutEvent(const MegaEvent* event, bool& isCsChannel)
