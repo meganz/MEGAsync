@@ -712,14 +712,22 @@ QMenu* MegaTransferView::createContextMenu()
                 {
                     containsIncomingShares = true;
                 }
-                //Handles to open
+                // Only the number of distinct parents is read back, to decide whether the
+                // "Open in MEGA" action is offered, so stop asking the SDK for parents once
+                // the limit has been exceeded.
                 if (handlesToOpenByContextMenu.size() <= MAX_ITEMS_FOR_CONTEXT_MENU)
                 {
-
-                    auto parentNode = mParentTransferWidget->getModel()->getParentNodeToOpenByRow(index.row());
-                    if (parentNode && !handlesToOpenByContextMenu.contains(parentNode->getHandle()))
+                    // The node is already at hand: ask for its parent directly instead of
+                    // making the model look the node up again, which also avoids passing a
+                    // proxy row to an API that expects a source row.
+                    std::unique_ptr<mega::MegaNode> parentNode(
+                        MegaSyncApp->getMegaApi()->getParentNode(node.get()));
+                    // Fall back to the node itself when it has no parent, as the model does.
+                    const auto handleToOpen =
+                        parentNode ? parentNode->getHandle() : node->getHandle();
+                    if (!handlesToOpenByContextMenu.contains(handleToOpen))
                     {
-                        handlesToOpenByContextMenu.append(parentNode->getHandle());
+                        handlesToOpenByContextMenu.append(handleToOpen);
                     }
                 }
             }
