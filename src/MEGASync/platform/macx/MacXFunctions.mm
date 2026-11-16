@@ -455,6 +455,13 @@ bool userActive()
     return true;
 }
 
+bool isLeftMouseButtonPressed()
+{
+    // Live hardware state: unlike NSApp.currentEvent it does not depend on which event
+    // AppKit is dispatching, and Qt's own button tracking never sees status bar clicks.
+    return ([NSEvent pressedMouseButtons] & (1 << 0)) != 0;
+}
+
 double uptime()
 {
     struct timeval boottime;

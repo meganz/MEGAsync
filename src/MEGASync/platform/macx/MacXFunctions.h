@@ -24,6 +24,7 @@ void removePathFromPlaces(QString path);
 QString defaultOpenApp(QString extension);
 bool registerUpdateDaemon();
 bool userActive();
+bool isLeftMouseButtonPressed();
 double uptime();
 QString appBundlePath();
 bool revealInFinder(const QString& path);
