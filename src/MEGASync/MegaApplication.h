@@ -328,10 +328,6 @@ public slots:
     void clearDownloadAndPendingLinks();
     void changeState();
     void requestUserDiscounts(bool skipChecks = false);
-
-#ifdef _WIN32
-    void changeDisplay(QScreen *disp);
-#endif
     void showUpdatedMessage(int lastVersion);
     void handleMEGAurl(const QUrl &url);
     void handleLocalPath(const QUrl &url);
