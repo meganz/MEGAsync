@@ -8,11 +8,13 @@
 
 #include <QApplication>
 #include <QDialog>
+#include <QElapsedTimer>
 #include <QMap>
 #include <QMessageBox>
 #include <QPointer>
 #include <QQueue>
 #include <QRect>
+#include <QTimer>
 #include <QWindow>
 
 #include <algorithm>
@@ -73,6 +75,7 @@ private:
         virtual bool isActive() = 0;
         virtual bool isParent(QObject* parent) = 0;
         virtual bool ownsWindow(QWindow* window) const = 0;
+        virtual QWindow* windowHandle() const = 0;
         virtual QRect frameGeometry() const = 0;
         virtual void applyCurrentTheme() = 0;
 
@@ -166,6 +169,11 @@ private:
         bool ownsWindow(QWindow* window) const override
         {
             return mDialog && mDialog->windowHandle() == window;
+        }
+
+        QWindow* windowHandle() const override
+        {
+            return mDialog ? mDialog->windowHandle() : nullptr;
         }
 
         QRect frameGeometry() const override
@@ -307,6 +315,12 @@ public:
     // itself. activate = false only restacks it (see raiseAllDialogs()). The
     // restacking has no effect on Wayland — see the implementation.
     static void keepMessageDialogOnTop(QWidget* justShown = nullptr, bool activate = true);
+
+    // To be called when a request comes from outside the app on behalf of the user (e.g. from
+    // the webclient): another app owns the foreground then, and the dialogs opened shortly
+    // after are allowed to take it (Windows only, see bringToForeground()). Dialogs the app
+    // opens on its own never take the foreground from another app.
+    static void allowForegroundRaise();
 
     template <class ParentType>
     static void closeDialogsByParentClass()
@@ -581,6 +595,14 @@ private:
     static QList<std::shared_ptr<DialogInfoBase>> mOpenedDialogs;
     static QQueue<std::shared_ptr<DialogInfoBase>> mDialogsQueue;
     static QMap<QString, GeometryInfo> mSavedGeometries;
+    static QElapsedTimer mForegroundRaiseAllowed;
+
+#ifdef Q_OS_WINDOWS
+    // True if a dialog being opened may be forced to the foreground: the app already owns the
+    // foreground (the user is interacting with it), or allowForegroundRaise() was called
+    // recently.
+    static bool canTakeForeground();
+#endif
 
     // Before a dialog's window is destroyed or recreated, end any transient
     // child windows (e.g. macOS sheets) while this parent is still alive.
@@ -928,36 +950,86 @@ private:
     // PlatformImplementation::initialize()) only while it considers the app inactive, which is
     // no longer the case once one of our windows was activated without becoming the foreground
     // window. Bring the dialog to the foreground explicitly, which also lets the activations
-    // that follow in showDialogImpl() through.
+    // that follow in showDialogImpl() through. Only for dialogs requested by the user (see
+    // canTakeForeground()): the ones the app opens on its own must not take the keyboard focus
+    // from the app the user is working in.
     template<class DialogType>
     static void bringToForeground(QPointer<DialogType> dialog)
     {
-        QWindow* window = dialog->windowHandle();
-        if (!window)
+        QPointer<QWindow> window = dialog->windowHandle();
+        if (!window || !canTakeForeground())
         {
             return;
+        }
+
+        // The parent first, or it stays behind the other app when the dialog is shown later
+        // (see below): the activations done by showDialogImpl() cannot bring it to the front.
+        if (QWidget* parent = dialog->parentWidget())
+        {
+            const auto parentInfo = findDialogInfo(static_cast<QObject*>(parent));
+            QWindow* parentWindow =
+                parentInfo ? parentInfo->windowHandle() : parent->window()->windowHandle();
+            if (parentWindow && parentWindow != window && parentWindow->isVisible() &&
+                !(parentWindow->windowStates() & Qt::WindowMinimized))
+            {
+                Platform::getInstance()->raiseToForeground(parentWindow);
+            }
         }
 
         if (window->isVisible())
         {
-            Platform::getInstance()->raiseToForeground(window);
+            // Still transparent: the QML dialog is being laid out, and comes to the foreground
+            // by itself once ready (see QmlDialog::readyToBeShow()). Taking the keyboard focus
+            // now would send the keystrokes to a window the user cannot see.
+            if (window->opacity() > 0.0)
+            {
+                Platform::getInstance()->raiseToForeground(window.data());
+            }
             return;
         }
 
-        // QML dialogs are shown a few ms later on Windows (see QmlDialogWrapperBase::show()).
-        // Once shown, the dialog is the active window: put an open message dialog back on top,
-        // as keepMessageDialogOnTop() already ran in showDialogImpl().
+        // QML dialogs are shown a few ms later on Windows (see QmlDialogWrapperBase::show()):
+        // wait for it. A single connection is kept per window, however many times the dialog is
+        // requested in the meantime.
+        static const char* PENDING_RAISE = "pendingForegroundRaise";
+        if (window->property(PENDING_RAISE).toBool())
+        {
+            return;
+        }
+        window->setProperty(PENDING_RAISE, true);
+
         QObject::connect(
-            window,
+            window.data(),
             &QWindow::visibleChanged,
             dialog.data(),
             [dialog, window](bool visible)
             {
-                if (visible)
+                window->setProperty(PENDING_RAISE, QVariant());
+                if (!visible)
                 {
-                    Platform::getInstance()->raiseToForeground(window);
-                    keepMessageDialogOnTop(dialog);
+                    return;
                 }
+
+                // visibleChanged() is emitted before the native window is shown: raise it once
+                // back in the event loop. The permission is checked again, as the dialog may be
+                // shown long after it was requested.
+                QTimer::singleShot(0,
+                                   dialog.data(),
+                                   [dialog, window]()
+                                   {
+                                       // Transparent: see the visible case above.
+                                       if (!window || !window->isVisible() ||
+                                           window->opacity() <= 0.0 || !canTakeForeground())
+                                       {
+                                           return;
+                                       }
+
+                                       Platform::getInstance()->raiseToForeground(window.data());
+                                       // The dialog is now the active window: put an open
+                                       // message dialog back on top, as keepMessageDialogOnTop()
+                                       // already ran in showDialogImpl().
+                                       keepMessageDialogOnTop(dialog);
+                                   });
             },
             Qt::SingleShotConnection);
     }

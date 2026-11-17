@@ -8,9 +8,41 @@
 #include <QQuickWindow>
 #include <QTimer>
 
+#ifdef Q_OS_WINDOWS
+#include <windows.h>
+#endif
+
 QList<std::shared_ptr<DialogOpener::DialogInfoBase>> DialogOpener::mOpenedDialogs = QList<std::shared_ptr<DialogOpener::DialogInfoBase>>();
 QQueue<std::shared_ptr<DialogOpener::DialogInfoBase>> DialogOpener::mDialogsQueue = QQueue<std::shared_ptr<DialogOpener::DialogInfoBase>>();
 QMap<QString, DialogOpener::GeometryInfo> DialogOpener::mSavedGeometries = QMap<QString, DialogOpener::GeometryInfo>();
+QElapsedTimer DialogOpener::mForegroundRaiseAllowed;
+
+void DialogOpener::allowForegroundRaise()
+{
+    mForegroundRaiseAllowed.start();
+}
+
+#ifdef Q_OS_WINDOWS
+namespace
+{
+// How long the dialogs opened after an external request may take the foreground: long enough
+// for the ones opened asynchronously (e.g. once the nodes of a link are fetched) or in a row.
+constexpr qint64 FOREGROUND_RAISE_ALLOWED_MS = 10000;
+}
+
+bool DialogOpener::canTakeForeground()
+{
+    if (mForegroundRaiseAllowed.isValid() &&
+        !mForegroundRaiseAllowed.hasExpired(FOREGROUND_RAISE_ALLOWED_MS))
+    {
+        return true;
+    }
+
+    DWORD foregroundProcess = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &foregroundProcess);
+    return foregroundProcess == GetCurrentProcessId();
+}
+#endif
 
 DialogBlocker::DialogBlocker(QWidget *parent)
     : QDialog(parent)
