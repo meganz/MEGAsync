@@ -1325,9 +1325,10 @@ modeselected:
   ${If} ${RunningX64}
     !define LIBRARY_X64
     DetailPrint "Install ShellExt 64"
-    File "/oname=$INSTDIR\ShellExtX64.msix" "${SRCDIR_MEGASHELLEXT_X64}\MEGAShellExt.msix"
-    AccessControl::SetFileOwner "$INSTDIR\ShellExtX64.msix" "$USERNAME"
-    AccessControl::GrantOnFile "$INSTDIR\ShellExtX64.msix" "$USERNAME" "GenericRead + GenericWrite"
+    ; Not "ShellExtX64.msix": see SparseInstallerName in SparsePackageManager.cpp.
+    File "/oname=$INSTDIR\MEGAShellExtX64.msix" "${SRCDIR_MEGASHELLEXT_X64}\MEGAShellExt.msix"
+    AccessControl::SetFileOwner "$INSTDIR\MEGAShellExtX64.msix" "$USERNAME"
+    AccessControl::GrantOnFile "$INSTDIR\MEGAShellExtX64.msix" "$USERNAME" "GenericRead + GenericWrite"
     !insertmacro InstallLib REGDLL NOTSHARED NOREBOOT_NOTPROTECTED "${SRCDIR_MEGASHELLEXT_X64}\MEGAShellExt.dll" "$INSTDIR\ShellExtX64.dll" "$INSTDIR"
     ${If} ${Errors}
         DetailPrint "Install ShellExt 64 failed"
@@ -1500,6 +1501,7 @@ Section Uninstall
 
   ;Shell extension(s)
   !insertmacro UnregisterInstalledShellExts
+  Delete "$INSTDIR\MEGAShellExtX64.msix"
   Delete "$INSTDIR\ShellExtX64.msix"
   Delete "$INSTDIR\ShellExtX32.msix"
 
