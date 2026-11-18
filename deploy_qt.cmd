@@ -36,6 +36,7 @@ mkdir %MEGA_QT_DEPLOY_DIR%
  --plugindir %MEGA_QT_DEPLOY_DIR%\plugins ^
  --qmldir src\MEGASync\gui\qml\ ^
  build-x64-windows-mega\src\MEGASync\RelWithDebInfo\MEGAsync.exe
+IF ERRORLEVEL 1 exit /b 1
 
 IF EXIST %MEGA_QT_DEPLOY_DIR%\opengl32sw.dll (
 	echo Error: %MEGA_QT_DEPLOY_DIR%\opengl32sw.dll must not be deployed.
@@ -66,6 +67,7 @@ mkdir %MEGA_QT_DEPLOY_DIR%
  --plugindir %MEGA_QT_DEPLOY_DIR%\plugins ^
  --qmldir src\MEGASync\gui\qml\ ^
  build-x86-windows-mega\src\MEGASync\RelWithDebInfo\MEGAsync.exe
+IF ERRORLEVEL 1 exit /b 1
 
 IF EXIST %MEGA_QT_DEPLOY_DIR%\opengl32sw.dll (
 	echo Error: %MEGA_QT_DEPLOY_DIR%\opengl32sw.dll must not be deployed.

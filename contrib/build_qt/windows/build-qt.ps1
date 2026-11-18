@@ -6,7 +6,10 @@
 .DESCRIPTION
     PowerShell port of build-qt.cmd. Downloads the Qt source archive, verifies
     its SHA256, applies the MEGA patch set, then configures/builds/installs the
-    requested architectures and bundles the software OpenGL (opengl32sw.dll).
+    requested architectures.
+
+    Qt's software OpenGL (opengl32sw.dll) is not added to the installed Qt:
+    MEGAsync does not deploy it (see deploy_qt.cmd).
 
     Run from a shell that can locate 7z, patch and cmake on PATH. "patch" ships
     with Git for Windows under <git-install-dir>\usr\bin, but is only added to
@@ -88,9 +91,7 @@ $MegaQtMinVer = '8'
 $MegaQtDotVer = '4'
 $MegaQtVer    = "$MegaQtMajVer.$MegaQtMinVer.$MegaQtDotVer"
 
-$MegaQtBaseUrl      = 'https://download.qt.io'
-$MegaQtOglSwUrl     = "$MegaQtBaseUrl/development_releases/prebuilt/llvmpipe/windows"
-$MegaQtOglSwShaFile = 'sha256sums.txt'
+$MegaQtBaseUrl = 'https://download.qt.io'
 
 # patches live at <this script dir>\..\patches, regardless of the working directory
 $MegaPatchesDir = Join-Path $PSScriptRoot '..\patches'
@@ -258,8 +259,6 @@ function Build-And-Install-Qt {
     param(
         [Parameter(Mandatory)][string]$ArchFolder,
         [Parameter(Mandatory)][string]$ArchTag,
-        # Optional: no software-OpenGL bundle exists for some targets (arm64).
-        [string]$OglSwFile,
         # Extra configure flags, e.g. cross-compilation options.
         [string[]]$ExtraConfigureArgs = @()
     )
@@ -343,23 +342,6 @@ cmake --install . --config Debug >> "$installLog" 2>&1 || exit /b 1
     # working directory.
     Set-WorkingDir $MegaWorkDir
     Remove-Item -LiteralPath $buildDir -Recurse -Force
-
-    # ---- Install opengl32sw.dll -------------------------------------------
-    # Optional: no software-OpenGL bundle exists for some targets (arm64).
-    if ($OglSwFile) {
-        Invoke-WebRequest -Uri "$MegaQtOglSwUrl/$OglSwFile"          -OutFile $OglSwFile
-        Invoke-WebRequest -Uri "$MegaQtOglSwUrl/$MegaQtOglSwShaFile" -OutFile $MegaQtOglSwShaFile
-
-        # The published sums file lists "<hash>  <filename>"; pull our file's hash.
-        $shaLine = Select-String -Path $MegaQtOglSwShaFile -SimpleMatch $OglSwFile | Select-Object -First 1
-        if (-not $shaLine) { throw "No SHA256 entry for $OglSwFile in $MegaQtOglSwShaFile" }
-        $goodSha = (($shaLine.Line -split '\s+') | Where-Object { $_ })[0]
-
-        Test-FileSha256 -Path $OglSwFile -Expected $goodSha
-
-        & 7z x -aoa "-o$(Join-Path $MegaWorkDir "$ArchFolder\bin")" $OglSwFile
-        if ($LASTEXITCODE -ne 0) { throw "7z failed to extract $OglSwFile" }
-    }
 
     # Mark this architecture done so a later run with -SkipCompleted can skip it.
     New-Item -ItemType File -Force -Path (Join-Path $MegaWorkDir "$ArchFolder.done") | Out-Null
@@ -527,21 +509,16 @@ if (Test-Path -LiteralPath $versionPatchDir) {
 $ArchSpecs = [ordered]@{
     'msvc2022_64' = @{
         ArchTag            = 'amd64'
-        OglSwFile          = 'opengl32sw-64-mesa_11_2_2-signed_sha256.7z'
         ExtraConfigureArgs = @()
     }
     'msvc2022_32' = @{
         ArchTag            = 'x86'
-        OglSwFile          = 'opengl32sw-32-mesa_11_2_2-signed_sha256.7z'
         ExtraConfigureArgs = @()
     }
     'arm64' = @{
         ArchTag   = 'amd64_arm64'
         # arm64 is a cross build: use the x64-hosted arm64 toolchain, the
-        # arm64 mkspec and the freshly installed x64 Qt as host. No
-        # opengl32sw bundle is published for arm64 (an arm64 process could
-        # not load an x86 DLL anyway), so OglSwFile stays unset.
-        OglSwFile          = $null
+        # arm64 mkspec and the freshly installed x64 Qt as host.
         ExtraConfigureArgs = @(
             '-platform', 'win32-arm64-msvc'
             '-qt-host-path', (Join-Path $MegaWorkDir 'msvc2022_64')
@@ -575,7 +552,6 @@ foreach ($arch in $ArchSpecs.Keys) {
 
     $spec = $ArchSpecs[$arch]
     $buildArgs = @{ ArchFolder = $arch; ArchTag = $spec.ArchTag }
-    if ($spec.OglSwFile) { $buildArgs.OglSwFile = $spec.OglSwFile }
     if ($spec.ExtraConfigureArgs.Count -gt 0) { $buildArgs.ExtraConfigureArgs = $spec.ExtraConfigureArgs }
 
     Build-And-Install-Qt @buildArgs
