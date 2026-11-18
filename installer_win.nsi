@@ -695,7 +695,8 @@ FunctionEnd
   ClearErrors
   ExecWait '"$SYSDIR\regsvr32.exe" /s /u "$PLUGINSDIR\${NAME}"' $0
   ${If} ${Errors}
-  ${OrIf} $0 != 0
+    DetailPrint "Unregistering ${NAME} failed: regsvr32 could not be run"
+  ${ElseIf} $0 != 0
     DetailPrint "Unregistering ${NAME} failed ($0)"
   ${EndIf}
   !if ${VIEW} == 64
@@ -731,9 +732,11 @@ FunctionEnd
 ; removed, and any 32-bit registration of it points to a missing file, which 32-bit processes skip.
 !macro UnregisterInstalledShellExts
   ${If} ${FileExists} "$INSTDIR\ShellExtX32.dll"
-    DetailPrint "Uninstall old ShellExt 32"
 !ifndef BUILD_X64_VERSION
+    DetailPrint "Uninstall old ShellExt 32"
     !insertmacro UnregisterShellExt "${SRCDIR_MEGASHELLEXT_X32}\MEGAShellExt.dll" "ShellExtX32.dll" 32
+!else
+    DetailPrint "Remove old ShellExt 32"
 !endif
     !insertmacro RemoveShellExt "$INSTDIR\ShellExtX32.dll"
   ${EndIf}
