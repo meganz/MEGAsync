@@ -21,6 +21,7 @@
 #include <QFileInfo>
 #include <QImageReader>
 #include <QPixmapCache>
+#include <QScopeGuard>
 #include <QScreen>
 #include <QTemporaryDir>
 #include <QTemporaryFile>
@@ -1740,8 +1741,22 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
         return caseSensitivity;
     }
     // We remove the probe ourselves below, anchored to a verified descriptor/handle, not via
-    // QTemporaryDir's own destructor/remove(), which only ever deletes by re-resolved path.
+    // QTemporaryDir's own destructor/remove(), which deletes recursively by re-resolved path.
     probeDir.setAutoRemove(false);
+
+    // Whichever way this function returns, the probe is not left behind: once every handle or
+    // descriptor below is closed, it is removed by path if it is still there. This removal is
+    // not recursive, so it can only remove an empty directory or, on Windows, a link itself:
+    // never content, and never what a link points to.
+    const auto removeEmptyProbe = qScopeGuard(
+        [&probeDir]()
+        {
+#ifdef _WIN32
+            RemoveDirectoryW(probeDir.path().toStdWString().c_str());
+#else
+            ::rmdir(QFile::encodeName(probeDir.path()).constData());
+#endif
+        });
 
 #ifdef _WIN32
     // QTemporaryDir::remove() (and plain path-based deletes in general) re-resolve the path
@@ -1762,7 +1777,8 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
     if (probeHandle == INVALID_HANDLE_VALUE)
     {
         // We cannot tell whether this failed for an ordinary reason or because the path was
-        // just replaced, so do NOT fall back to a path-based delete here: leave it untouched.
+        // just replaced, so do NOT fall back to a recursive path-based delete here: only the
+        // non-recursive removal at exit applies.
         return caseSensitivity;
     }
 
@@ -1774,6 +1790,8 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
         !(probeInfo.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
         (probeInfo.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
     {
+        // Nothing is created in it nor deleted from it: only the non-recursive removal at exit
+        // applies.
         CloseHandle(probeHandle);
         return caseSensitivity;
     }
@@ -1833,6 +1851,8 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
     };
     deleteThroughHandle(lowerHandle, "probe file");
     deleteThroughHandle(upperHandle, "probe file");
+    // If a probe file is still held open elsewhere, the directory is not empty yet and this
+    // fails: the non-recursive removal at exit then tries once more.
     deleteThroughHandle(probeHandle, "probe directory");
 #else
     // Same principle on Linux/macOS: open the probe by descriptor with O_NOFOLLOW (refuses if
@@ -1845,7 +1865,8 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
     if (probeFd < 0)
     {
         // As on Windows: we cannot tell an ordinary failure from a changed path here, so do
-        // not fall back to a path-based delete. Leave it untouched.
+        // not fall back to a recursive path-based delete: only the non-recursive removal at
+        // exit applies.
         return caseSensitivity;
     }
 
@@ -1856,7 +1877,8 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
     // different, ordinary directory before open(). Only trust a directory owned by this
     // user with no group/other access: otherwise a child could still be replaced between
     // the identity check and unlinkat(). Do not chmod a suspect directory, since it may
-    // contain data that is not ours.
+    // contain data that is not ours: nothing is created in it nor deleted from it, and the
+    // non-recursive removal at exit only removes it if it is empty.
     if (fstat(probeFd, &probeStat) != 0 || !S_ISDIR(probeStat.st_mode) ||
         probeStat.st_uid != geteuid() || (probeStat.st_mode & (S_IRWXG | S_IRWXO)) != 0)
     {
@@ -1931,7 +1953,8 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
 
     // A directory can only be unlinked by name via its parent. Re-check identity immediately
     // before doing so, so a last-moment change to the probe's name under the parent is not
-    // blindly followed into AT_REMOVEDIR.
+    // blindly followed into AT_REMOVEDIR. Like the removal at exit, AT_REMOVEDIR is not
+    // recursive and never removes a link.
     const QByteArray parentPathUtf8 = QFile::encodeName(folder);
     int parentFd = ::open(parentPathUtf8.constData(), O_DIRECTORY | O_RDONLY);
     if (parentFd >= 0)
