@@ -216,4 +216,31 @@ TEST_CASE_METHOD(InstallationPermissionsTests,
     // Nor made readable by all users
     CHECK_FALSE(hasExplicitEntry(privateFile, WinBuiltinUsersSid));
 }
+
+TEST_CASE_METHOD(InstallationPermissionsTests,
+                 "canRepairInstallationPermissions() recognises the registered installation "
+                 "through a link")
+{
+    const QString linked(path(QLatin1String("linked")));
+    // mklink /J needs no privilege, unlike a symbolic link
+    if (QProcess::execute(QLatin1String("cmd"),
+                          {QLatin1String("/c"),
+                           QLatin1String("mklink"),
+                           QLatin1String("/J"),
+                           QDir::toNativeSeparators(linked),
+                           QDir::toNativeSeparators(installation())}) != 0)
+    {
+        SKIP("Unable to create a junction");
+    }
+
+    const bool runFromLink(UpdateTask::canRepairInstallationPermissions(linked, {installation()}));
+    const bool registeredThroughLink(
+        UpdateTask::canRepairInstallationPermissions(installation(), {linked}));
+
+    // Removes the junction only, before QTemporaryDir cleans up
+    QDir().rmdir(linked);
+
+    CHECK(runFromLink);
+    CHECK(registeredThroughLink);
+}
 #endif

@@ -59,8 +59,9 @@ public:
     static bool needsInstallationPermissionsRepair(bool repairedBefore, int previousRunVersion);
 
     // Whether inheritInstallationPermissions() may walk `installationFolder`: only one of the
-    // folders the installer registered (`registeredFolders`, compared as paths,
-    // case-insensitively). Nothing registered means nothing to repair: a build run from anywhere
+    // folders the installer registered (`registeredFolders`). On Windows, existing folders are
+    // compared by identity, so links and short names make no difference; otherwise as paths,
+    // case-insensitively. Nothing registered means nothing to repair: a build run from anywhere
     // else never resets that tree. `reason` receives why the folder is refused.
     static bool canRepairInstallationPermissions(const QString& installationFolder,
                                                  const QStringList& registeredFolders,

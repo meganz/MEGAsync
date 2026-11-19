@@ -15,6 +15,7 @@
 #include <system_error>
 
 #ifdef _WIN32
+#include <filesystem>
 #include <windows.h>
 #endif
 
@@ -964,8 +965,28 @@ bool UpdateTask::canRepairInstallationPermissions(const QString& installationFol
         return false;
     };
 
-    const QString folder(QDir::cleanPath(installationFolder));
-    if (folder.isEmpty())
+    // Whether two paths name the same folder. On Windows, by identity when they exist (volume and
+    // file ID, as std::filesystem::equivalent compares them), so that a link or a short name in
+    // either path makes no difference: QFileInfo::canonicalFilePath() resolves neither there.
+    // Otherwise as paths, case-insensitively.
+    const auto sameFolder = [](const QString& first, const QString& second)
+    {
+#ifdef _WIN32
+        std::error_code error;
+        const bool same = std::filesystem::equivalent(std::filesystem::path(first.toStdWString()),
+                                                      std::filesystem::path(second.toStdWString()),
+                                                      error);
+        if (!error)
+        {
+            return same;
+        }
+#endif
+        return QString::compare(QDir::cleanPath(first),
+                                QDir::cleanPath(second),
+                                Qt::CaseInsensitive) == 0;
+    };
+
+    if (installationFolder.isEmpty())
     {
         return refused("no folder");
     }
@@ -977,11 +998,9 @@ bool UpdateTask::canRepairInstallationPermissions(const QString& installationFol
     const bool registered =
         std::any_of(registeredFolders.cbegin(),
                     registeredFolders.cend(),
-                    [&folder](const QString& registeredFolder)
+                    [&installationFolder, &sameFolder](const QString& registeredFolder)
                     {
-                        return QString::compare(QDir::cleanPath(registeredFolder),
-                                                folder,
-                                                Qt::CaseInsensitive) == 0;
+                        return sameFolder(installationFolder, registeredFolder);
                     });
     return registered || refused("not the registered installation");
 }
