@@ -181,6 +181,9 @@ TEST_CASE("InstallFolderAcl::isSystemFolder() recognises system and shared folde
         GetVolumeNameForVolumeMountPointW(systemRoot.toStdWString().c_str(), volumeName, MAX_PATH));
     const QString volumeRoot(QString::fromWCharArray(volumeName));
     CHECK(InstallFolderAcl::isSystemFolder(nativePath(volumeRoot)));
+    // Other spellings of the drive root
+    CHECK(InstallFolderAcl::isSystemFolder(nativePath(systemRoot + QLatin1String("."))));
+    CHECK(InstallFolderAcl::isSystemFolder(nativePath(systemRoot + QLatin1String("Windows\\.."))));
 
     QTemporaryDir tempDir;
     REQUIRE(tempDir.isValid());

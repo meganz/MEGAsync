@@ -237,29 +237,17 @@ bool isSystemFolder(const std::filesystem::path& folder)
         return true;
     }
 
-    // The root of a volume named another way: a folder a volume is mounted in, a volume GUID path.
-    // The volume path of a root is the root itself. It is never longer than `folder` with a
-    // backslash added, unless `folder` is relative.
-    std::wstring path(folder.native());
-    if (path.back() != L'\\')
-    {
-        path += L'\\';
-    }
-    std::wstring volumePath(std::max<size_t>(MAX_PATH, path.size() + 1), L'\0');
+    // The root of a volume named another way: a folder a volume is mounted in, a volume GUID path,
+    // any other spelling or a link to it. The volume path of a root is the root itself, compared
+    // as the known folders are. It is never longer than `folder` with a backslash added, unless
+    // `folder` is relative.
+    std::wstring volumePath(std::max<size_t>(MAX_PATH, folder.native().size() + 2), L'\0');
     if (!GetVolumePathNameW(folder.c_str(), volumePath.data(), DWORD(volumePath.size())))
     {
         return true;
     }
     volumePath.resize(wcslen(volumePath.c_str()));
-    if (volumePath.empty() || volumePath.back() != L'\\')
-    {
-        volumePath += L'\\';
-    }
-    if (CompareStringOrdinal(path.c_str(),
-                             int(path.size()),
-                             volumePath.c_str(),
-                             int(volumePath.size()),
-                             TRUE) == CSTR_EQUAL)
+    if (isSameFolder(folder, volumePath))
     {
         return true;
     }
