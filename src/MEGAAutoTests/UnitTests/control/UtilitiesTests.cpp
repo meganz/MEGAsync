@@ -10,6 +10,10 @@
 #include <QScopeGuard>
 #include <QTemporaryDir>
 
+#ifdef Q_OS_MACOS
+#include <unistd.h>
+#endif
+
 class UtilitiesTests
 {
 protected:
@@ -255,6 +259,11 @@ TEST_CASE_METHOD(LocalFolderWritableTests, "isCaseSensitive() leaves nothing beh
     CHECK(caseSensitivity == Qt::CaseInsensitive);
 #elif defined(Q_OS_LINUX)
     CHECK(caseSensitivity == Qt::CaseSensitive);
+#elif defined(Q_OS_MACOS)
+    // Either, by volume: _PC_CASE_SENSITIVE is 1 on a case-sensitive one, 0 otherwise
+    const long sensitiveVolume(pathconf(QFile::encodeName(root()).constData(), _PC_CASE_SENSITIVE));
+    REQUIRE(sensitiveVolume >= 0);
+    CHECK(caseSensitivity == (sensitiveVolume ? Qt::CaseSensitive : Qt::CaseInsensitive));
 #else
     Q_UNUSED(caseSensitivity)
 #endif

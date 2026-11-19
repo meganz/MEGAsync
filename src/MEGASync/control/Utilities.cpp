@@ -1735,9 +1735,23 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
     // than the fixed ".case_sensitive" name: a predictable name could already exist with
     // user data, and the cleanup below must only ever delete a directory we just created
     // ourselves, never something that was already there.
+    // Every refusal below falls back to the default answer. Say why: a sync whose ignore
+    // rules match with the wrong case sensitivity must be traceable to its cause in the log.
+    const auto logRefusal = [&folder](const QString& reason)
+    {
+        MegaApi::log(
+            MegaApi::LOG_LEVEL_WARNING,
+            QString::fromUtf8("isCaseSensitive: %1 in %2: assuming a case-insensitive folder")
+                .arg(reason, folder)
+                .toUtf8()
+                .constData());
+    };
+
     QTemporaryDir probeDir(folder + QDir::separator() + QLatin1String(".case_sensitive-XXXXXX"));
     if (!probeDir.isValid())
     {
+        logRefusal(
+            QString::fromUtf8("cannot create the probe folder (%1)").arg(probeDir.errorString()));
         return caseSensitivity;
     }
     // We remove the probe ourselves below, anchored to a verified descriptor/handle, not via
@@ -1779,6 +1793,8 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
         // We cannot tell whether this failed for an ordinary reason or because the path was
         // just replaced, so do NOT fall back to a recursive path-based delete here: only the
         // non-recursive removal at exit applies.
+        logRefusal(
+            QString::fromUtf8("cannot open the probe folder (error %1)").arg(GetLastError()));
         return caseSensitivity;
     }
 
@@ -1792,6 +1808,7 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
     {
         // Nothing is created in it nor deleted from it: only the non-recursive removal at exit
         // applies.
+        logRefusal(QString::fromUtf8("the probe folder is not a plain directory"));
         CloseHandle(probeHandle);
         return caseSensitivity;
     }
@@ -1867,49 +1884,36 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
         // As on Windows: we cannot tell an ordinary failure from a changed path here, so do
         // not fall back to a recursive path-based delete: only the non-recursive removal at
         // exit applies.
+        const int openError = errno;
+        logRefusal(QString::fromUtf8("cannot open the probe folder (error %1)").arg(openError));
         return caseSensitivity;
     }
 
     struct stat probeStat
     {};
 
-    // Opening with O_NOFOLLOW rejects links, but the probe path could have resolved to a
-    // different, ordinary directory before open(). Only trust a directory owned by this
-    // user with no group/other access: otherwise a child could still be replaced between
-    // the identity check and unlinkat(). Do not chmod a suspect directory, since it may
-    // contain data that is not ours: nothing is created in it nor deleted from it, and the
-    // non-recursive removal at exit only removes it if it is empty.
-    if (fstat(probeFd, &probeStat) != 0 || !S_ISDIR(probeStat.st_mode) ||
-        probeStat.st_uid != geteuid() || (probeStat.st_mode & (S_IRWXG | S_IRWXO)) != 0)
+    // Opening with O_NOFOLLOW rejects links, so this is the directory QTemporaryDir just
+    // created or, at worst, an ordinary directory put at that name meanwhile. Nothing below
+    // trusts the name again: the probe files are created with O_EXCL (never an existing
+    // entry), unlinked only while their name still resolves to the inode each create
+    // returned, and the directory is removed only after its identity is checked again under
+    // the parent, non-recursively. Its owner and mode are deliberately not required to be
+    // this user's and 0700: filesystems mounted with a fixed owner or mode (CIFS, NFS with
+    // squashing, FAT, exFAT, NTFS) report neither as requested, and the answer must still be
+    // probed there.
+    if (fstat(probeFd, &probeStat) != 0)
     {
+        const int statError = errno;
+        logRefusal(QString::fromUtf8("cannot inspect the probe folder (error %1)").arg(statError));
         ::close(probeFd);
         return caseSensitivity;
     }
-
-#if defined(Q_OS_MACOS)
-    // macOS ACLs can grant access independently of the mode bits. Reject extended ACLs
-    // and inspection failures rather than assume a mode-0700 directory is private.
-    filesec_t probeSecurity = filesec_init();
-    if (!probeSecurity)
+    if (!S_ISDIR(probeStat.st_mode))
     {
+        logRefusal(QString::fromUtf8("the probe folder is not a directory"));
         ::close(probeFd);
         return caseSensitivity;
     }
-
-    struct stat securityStat
-    {};
-
-    int hasAcl = 0;
-    const bool privateAccess = fstatx_np(probeFd, &securityStat, probeSecurity) == 0 &&
-                               filesec_query_property(probeSecurity, FILESEC_ACL, &hasAcl) == 0 &&
-                               !hasAcl;
-    filesec_free(probeSecurity);
-    if (!privateAccess)
-    {
-        ::close(probeFd);
-        return caseSensitivity;
-    }
-#endif
 
     Platform::getInstance()->setHidden(probeDir.path());
 
