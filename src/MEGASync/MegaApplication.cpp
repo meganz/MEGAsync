@@ -768,10 +768,26 @@ void MegaApplication::initialize()
     // logged in or not: once, and again whenever one of those versions ran before this one.
     // Preferences::updated() is only emitted at login, and release candidates share their
     // version code.
-    if (UpdateTask::needsInstallationPermissionsRepair(
-            preferences->isOneTimeActionDone(
-                Preferences::ONE_TIME_ACTION_INHERIT_INSTALLATION_PERMISSIONS),
-            prevVersion))
+    const bool repairNeeded = UpdateTask::needsInstallationPermissionsRepair(
+        preferences->isOneTimeActionDone(
+            Preferences::ONE_TIME_ACTION_INHERIT_INSTALLATION_PERMISSIONS),
+        prevVersion);
+    // Only the installation the installer registered: the walk resets every item below, so a
+    // build run from anywhere else must not start it. Left for a later start from the registered
+    // installation.
+    QString repairRefusal;
+    if (repairNeeded && !UpdateTask::canRepairInstallationPermissions(
+                            appDirPath,
+                            Platform::getInstance()->registeredInstallationFolders(),
+                            &repairRefusal))
+    {
+        MegaApi::log(MegaApi::LOG_LEVEL_INFO,
+                     QString::fromUtf8("Installation permissions not repaired: %1 is %2")
+                         .arg(appDirPath, repairRefusal)
+                         .toUtf8()
+                         .constData());
+    }
+    else if (repairNeeded)
     {
         // Marked done once the walk has finished: an interrupted repair runs again at next start
         connect(&mInstallationPermissionsRepair,

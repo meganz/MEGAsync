@@ -11,6 +11,7 @@
 #include <QRect>
 #include <QSize>
 #include <QString>
+#include <QStringList>
 #include <QWindow>
 
 #include <string>
@@ -116,6 +117,10 @@ public:
     // `path` is refused, not followed: the item it leads to is never changed. No-op outside
     // Windows. Returns false on failure.
     virtual bool inheritParentPermissions(const QString& path);
+
+    // The installation folders the installer registered, for this user and for the machine: the
+    // folders of their uninstaller entries. Empty when none is registered, and outside Windows.
+    virtual QStringList registeredInstallationFolders();
 
     // Hides a file or folder from the file manager, keeping its other attributes.
     // On macOS and Linux a leading dot in the name is enough, so the base implementation is a

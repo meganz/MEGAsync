@@ -27,6 +27,43 @@ TEST_CASE("needsInstallationPermissionsRepair() repairs once, and after an older
     }
 }
 
+TEST_CASE("canRepairInstallationPermissions() walks only the registered installation")
+{
+    const QString installation(QLatin1String("C:/Users/me/AppData/Local/MEGAsync"));
+    QString reason;
+
+    SECTION("the registered installation, however it is spelled")
+    {
+        CHECK(UpdateTask::canRepairInstallationPermissions(
+            installation,
+            {QLatin1String("c:/users/ME/AppData/Local/MEGAsync/")},
+            &reason));
+        CHECK(reason.isEmpty());
+    }
+
+    SECTION("another folder than the registered ones")
+    {
+        CHECK_FALSE(UpdateTask::canRepairInstallationPermissions(
+            installation,
+            {QLatin1String("C:/ProgramData/MEGAsync"), QLatin1String("D:/MEGAsync")},
+            &reason));
+        CHECK(reason == QLatin1String("not the registered installation"));
+    }
+
+    SECTION("nothing registered: a copy run from elsewhere, or a development build")
+    {
+        CHECK_FALSE(UpdateTask::canRepairInstallationPermissions(installation, {}, &reason));
+        CHECK(reason == QLatin1String("not registered by the installer"));
+    }
+
+    SECTION("no folder")
+    {
+        CHECK_FALSE(
+            UpdateTask::canRepairInstallationPermissions(QString(), {installation}, &reason));
+        CHECK(reason == QLatin1String("no folder"));
+    }
+}
+
 #ifdef Q_OS_WINDOWS
 #include "platform/WindowsAclTestUtils.h"
 

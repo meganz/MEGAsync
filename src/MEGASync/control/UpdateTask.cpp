@@ -951,6 +951,41 @@ bool UpdateTask::needsInstallationPermissionsRepair(bool repairedBefore, int pre
             previousRunVersion < FIRST_VERSION_INHERITING_INSTALLATION_PERMISSIONS);
 }
 
+bool UpdateTask::canRepairInstallationPermissions(const QString& installationFolder,
+                                                  const QStringList& registeredFolders,
+                                                  QString* reason)
+{
+    const auto refused = [reason](const char* why)
+    {
+        if (reason)
+        {
+            *reason = QString::fromUtf8(why);
+        }
+        return false;
+    };
+
+    const QString folder(QDir::cleanPath(installationFolder));
+    if (folder.isEmpty())
+    {
+        return refused("no folder");
+    }
+    if (registeredFolders.isEmpty())
+    {
+        return refused("not registered by the installer");
+    }
+
+    const bool registered =
+        std::any_of(registeredFolders.cbegin(),
+                    registeredFolders.cend(),
+                    [&folder](const QString& registeredFolder)
+                    {
+                        return QString::compare(QDir::cleanPath(registeredFolder),
+                                                folder,
+                                                Qt::CaseInsensitive) == 0;
+                    });
+    return registered || refused("not the registered installation");
+}
+
 int UpdateTask::inheritInstallationPermissions(const QString& installationFolder,
                                                bool isPublic,
                                                int* failedCount,
