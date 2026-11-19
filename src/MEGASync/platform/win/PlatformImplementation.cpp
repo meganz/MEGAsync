@@ -58,6 +58,35 @@ constexpr HRESULT kTaskFolderAlreadyExists =
 // watched or resolved (see getScreenshotsLocation()). Slow on purpose: the
 // lock that defers it lasts for as long as the Snipping Tool runs.
 constexpr int SCREENSHOTS_LOCATION_RETRY_MS = 30000;
+
+// Opens a file or folder to read and change its permissions. A link at `nativePath` (junction,
+// symbolic link, mount point) is refused, not followed: the change can then never reach an
+// item outside the folder being repaired, even one that replaced the path after the caller
+// looked at it. INVALID_HANDLE_VALUE when the item cannot be opened for that or is a link.
+HANDLE openForPermissionChange(const std::wstring& nativePath)
+{
+    const HANDLE handle = CreateFileW(nativePath.c_str(),
+                                      READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                      nullptr,
+                                      OPEN_EXISTING,
+                                      FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+                                      nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return handle;
+    }
+
+    FILE_ATTRIBUTE_TAG_INFO tagInfo{};
+    if (!GetFileInformationByHandleEx(handle, FileAttributeTagInfo, &tagInfo, sizeof(tagInfo)) ||
+        (tagInfo.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+    {
+        CloseHandle(handle);
+        return INVALID_HANDLE_VALUE;
+    }
+    return handle;
+}
+
 // Right after the Snipping Tool exits, the hive it held is released within
 // moments, though not always by the time the exit is signalled. Asked again at
 // this pace for a few seconds before falling back to the slow retry.
@@ -809,7 +838,13 @@ void PlatformImplementation::disableContextMenu(bool isDisabled)
 
 bool PlatformImplementation::makePubliclyReadable(const QString& fileName)
 {
-    auto winFilename = (LPTSTR)fileName.utf16();
+    const std::wstring nativePath(WindowsFileAttributePath::prepare(fileName).toStdWString());
+    const HANDLE handle = openForPermissionChange(nativePath);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return false;
+    }
+
     bool result = false;
     PACL pOldDACL = NULL, pNewDACL = NULL;
     PSECURITY_DESCRIPTOR pSD = NULL;
@@ -822,12 +857,24 @@ bool PlatformImplementation::makePubliclyReadable(const QString& fileName)
     ea.grfInheritance = NO_INHERITANCE;
     ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
     ea.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
-    if (winFilename
-            && (GetNamedSecurityInfo(winFilename, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, &pOldDACL, NULL, &pSD) == ERROR_SUCCESS)
-            && (ea.Trustee.ptstrName = (LPWSTR)LocalAlloc(LMEM_FIXED, sidSize))
-            && CreateWellKnownSid(WinBuiltinUsersSid, NULL, ea.Trustee.ptstrName, &sidSize)
-            && (SetEntriesInAcl(1, &ea, pOldDACL, &pNewDACL) == ERROR_SUCCESS)
-            && (SetNamedSecurityInfo(winFilename, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, pNewDACL, NULL) == ERROR_SUCCESS))
+    if ((GetSecurityInfo(handle,
+                         SE_FILE_OBJECT,
+                         DACL_SECURITY_INFORMATION,
+                         NULL,
+                         NULL,
+                         &pOldDACL,
+                         NULL,
+                         &pSD) == ERROR_SUCCESS) &&
+        (ea.Trustee.ptstrName = (LPWSTR)LocalAlloc(LMEM_FIXED, sidSize)) &&
+        CreateWellKnownSid(WinBuiltinUsersSid, NULL, ea.Trustee.ptstrName, &sidSize) &&
+        (SetEntriesInAcl(1, &ea, pOldDACL, &pNewDACL) == ERROR_SUCCESS) &&
+        (SetSecurityInfo(handle,
+                         SE_FILE_OBJECT,
+                         DACL_SECURITY_INFORMATION,
+                         NULL,
+                         NULL,
+                         pNewDACL,
+                         NULL) == ERROR_SUCCESS))
     {
         result = true;
     }
@@ -844,7 +891,86 @@ bool PlatformImplementation::makePubliclyReadable(const QString& fileName)
     {
         LocalFree((HLOCAL) pNewDACL);
     }
+    CloseHandle(handle);
     return result;
+}
+
+bool PlatformImplementation::inheritParentPermissions(const QString& path)
+{
+    // Empty and unprotected: only the entries inherited from the parent remain
+    ACL emptyAcl;
+    if (!InitializeAcl(&emptyAcl, sizeof(emptyAcl), ACL_REVISION))
+    {
+        return false;
+    }
+
+    const std::wstring nativePath(WindowsFileAttributePath::prepare(path).toStdWString());
+    const HANDLE handle = openForPermissionChange(nativePath);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return false;
+    }
+
+    const bool reset =
+        SetSecurityInfo(handle,
+                        SE_FILE_OBJECT,
+                        DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
+                        nullptr,
+                        nullptr,
+                        &emptyAcl,
+                        nullptr) == ERROR_SUCCESS;
+    CloseHandle(handle);
+    return reset;
+}
+
+QStringList PlatformImplementation::registeredInstallationFolders()
+{
+    // The installer writes UninstallString as "<installation>\<uninstaller>": under the user's
+    // key for a per-user installation, under the machine's for an all-users one. It is a 32-bit
+    // program, so on 64-bit Windows the machine's entry lives in the 32-bit view: both are read.
+    // RegGetValueW only reads: QSettings would create the key where it is missing.
+    const std::wstring subKey(QString(kWindowsUninstallRegSubKey).toStdWString());
+    QStringList folders;
+    const auto addFolderOf = [&folders, &subKey](HKEY root, DWORD view)
+    {
+        const DWORD flags = RRF_RT_REG_SZ | view;
+        DWORD size = 0;
+        if (RegGetValueW(root,
+                         subKey.c_str(),
+                         L"UninstallString",
+                         flags,
+                         nullptr,
+                         nullptr,
+                         &size) != ERROR_SUCCESS ||
+            size < sizeof(wchar_t))
+        {
+            return;
+        }
+        std::wstring value(size / sizeof(wchar_t), L'\0');
+        if (RegGetValueW(root,
+                         subKey.c_str(),
+                         L"UninstallString",
+                         flags,
+                         nullptr,
+                         value.data(),
+                         &size) != ERROR_SUCCESS)
+        {
+            return;
+        }
+        // Up to the terminator, which the size includes
+        value.resize(wcsnlen(value.c_str(), value.size()));
+
+        QString uninstaller(QString::fromStdWString(value));
+        uninstaller.remove(QLatin1Char('"'));
+        if (!uninstaller.isEmpty())
+        {
+            folders.append(QFileInfo(uninstaller).absolutePath());
+        }
+    };
+    addFolderOf(HKEY_CURRENT_USER, 0);
+    addFolderOf(HKEY_LOCAL_MACHINE, RRF_SUBKEY_WOW6432KEY);
+    addFolderOf(HKEY_LOCAL_MACHINE, RRF_SUBKEY_WOW6464KEY);
+    return folders;
 }
 
 bool PlatformImplementation::setHidden(const QString& path)

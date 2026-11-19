@@ -11,10 +11,13 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 
-#ifndef Q_OS_WINDOWS
+#ifdef Q_OS_WINDOWS
+#include "WindowsAclTestUtils.h"
+#else
 #include <sys/stat.h>
 #endif
 
@@ -411,6 +414,95 @@ TEST_CASE("Windows file-attribute paths convert long UNC paths")
                            QLatin1String("\\file"));
 
     CHECK(WindowsFileAttributePath::prepare(input) == expected);
+}
+
+TEST_CASE_METHOD(PlatformTests,
+                 "inheritParentPermissions() gives a moved file its new folder's entries")
+{
+    using namespace WindowsAclTestUtils;
+    const QString installation(createFolder(QLatin1String("installation")));
+    createFolder(QLatin1String("update"));
+    REQUIRE(grantRead(installation, WinRestrictedCodeSid, SUB_CONTAINERS_AND_OBJECTS_INHERIT));
+
+    // The updaters install a file by moving it, which keeps its old permissions
+    const QString downloaded(createFile(QLatin1String("update/ShellExtX64.dll")));
+    const QString installed(path(QLatin1String("installation/ShellExtX64.dll")));
+    REQUIRE(QFile::rename(downloaded, installed));
+    REQUIRE(aceFlags(installed, WinRestrictedCodeSid).isEmpty());
+
+    CHECK(Platform::getInstance()->inheritParentPermissions(installed));
+
+    CHECK(hasInheritedEntry(installed, WinRestrictedCodeSid));
+}
+
+TEST_CASE_METHOD(PlatformTests,
+                 "inheritParentPermissions() removes the entries a moved file brought along")
+{
+    using namespace WindowsAclTestUtils;
+    createFolder(QLatin1String("installation"));
+    createFolder(QLatin1String("update"));
+    const QString downloaded(createFile(QLatin1String("update/ShellExtX64.dll")));
+    REQUIRE(grantRead(downloaded, WinBuiltinGuestsSid, NO_INHERITANCE));
+    const QString installed(path(QLatin1String("installation/ShellExtX64.dll")));
+    REQUIRE(QFile::rename(downloaded, installed));
+    REQUIRE(hasExplicitEntry(installed, WinBuiltinGuestsSid));
+
+    CHECK(Platform::getInstance()->inheritParentPermissions(installed));
+
+    // Only the inherited entries remain
+    CHECK(aceFlags(installed, WinBuiltinGuestsSid).isEmpty());
+}
+
+TEST_CASE_METHOD(PlatformTests, "inheritParentPermissions() leaves the parent folder as it is")
+{
+    using namespace WindowsAclTestUtils;
+    const QString installation(createFolder(QLatin1String("installation")));
+    REQUIRE(grantRead(installation, WinRestrictedCodeSid, SUB_CONTAINERS_AND_OBJECTS_INHERIT));
+    const QString installed(createFile(QLatin1String("installation/MEGAsync.exe")));
+
+    CHECK(Platform::getInstance()->inheritParentPermissions(installed));
+
+    // The folder keeps its own inheritable entries
+    CHECK(hasExplicitInheritableEntry(installation, WinRestrictedCodeSid));
+}
+
+TEST_CASE_METHOD(PlatformTests, "inheritParentPermissions() on a path that does not exist")
+{
+    CHECK_FALSE(
+        Platform::getInstance()->inheritParentPermissions(path(QLatin1String("missing.dll"))));
+}
+
+TEST_CASE_METHOD(PlatformTests,
+                 "Permission changes refuse a junction at the path instead of reaching its target")
+{
+    using namespace WindowsAclTestUtils;
+    // User data elsewhere, with an entry of its own that a reset through the link would remove
+    const QString userData(createFolder(QLatin1String("user-data")));
+    REQUIRE(grantRead(userData, WinBuiltinGuestsSid, SUB_CONTAINERS_AND_OBJECTS_INHERIT));
+    createFolder(QLatin1String("installation"));
+
+    // A junction that appeared in the installation after the repair looked at the path
+    const QString junction(path(QLatin1String("installation/linked")));
+    // mklink /J needs no privilege, unlike a symbolic link
+    if (QProcess::execute(QLatin1String("cmd"),
+                          {QLatin1String("/c"),
+                           QLatin1String("mklink"),
+                           QLatin1String("/J"),
+                           QDir::toNativeSeparators(junction),
+                           QDir::toNativeSeparators(userData)}) != 0)
+    {
+        SKIP("Unable to create a junction");
+    }
+
+    const bool reset(Platform::getInstance()->inheritParentPermissions(junction));
+    const bool shared(Platform::getInstance()->makePubliclyReadable(junction));
+    // Removes the junction only, before QTemporaryDir cleans up
+    QDir().rmdir(junction);
+
+    CHECK_FALSE(reset);
+    CHECK_FALSE(shared);
+    CHECK(hasExplicitInheritableEntry(userData, WinBuiltinGuestsSid));
+    CHECK_FALSE(hasExplicitEntry(userData, WinBuiltinUsersSid));
 }
 #endif
 
