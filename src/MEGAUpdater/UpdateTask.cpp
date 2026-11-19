@@ -246,6 +246,38 @@ int mega_rmdir(const char *path)
     return _wrmdir((LPCWSTR)wpath.data());
 }
 
+// Opens a file or folder to read and change its permissions. A link at `path` (junction,
+// symbolic link, mount point) is refused, not followed, so the change can never reach an item
+// outside the installation. INVALID_HANDLE_VALUE when it cannot be opened for that or is a link.
+// Duplicates the app's helper of the same shape, as src/common/win/README.md asks for helpers.
+HANDLE mega_open_for_permission_change(const char* path)
+{
+    string wpath;
+    utf8ToUtf16(path, &wpath);
+    wpath.append("", 1);
+
+    HANDLE handle = CreateFileW((LPCWSTR)wpath.data(),
+                                READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                NULL,
+                                OPEN_EXISTING,
+                                FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+                                NULL);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return handle;
+    }
+
+    FILE_ATTRIBUTE_TAG_INFO tagInfo = {0};
+    if (!GetFileInformationByHandleEx(handle, FileAttributeTagInfo, &tagInfo, sizeof(tagInfo)) ||
+        (tagInfo.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+    {
+        CloseHandle(handle);
+        return INVALID_HANDLE_VALUE;
+    }
+    return handle;
+}
+
 // Resets a file's permissions to those it inherits from its folder, as "icacls <path> /reset"
 // does: a moved file keeps the update folder's, which keep the Windows 11 context menu from
 // loading the shell extension. Duplicates the app's Platform::inheritParentPermissions, as
@@ -258,17 +290,22 @@ bool mega_inherit_parent_permissions(const char* path)
         return false;
     }
 
-    string wpath;
-    utf8ToUtf16(path, &wpath);
-    wpath.append("", 1);
+    HANDLE handle = mega_open_for_permission_change(path);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return false;
+    }
+
     // Empty and unprotected: only the entries inherited from the parent remain
-    return SetNamedSecurityInfoW((LPWSTR)wpath.data(),
+    bool reset = SetSecurityInfo(handle,
                                  SE_FILE_OBJECT,
                                  DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
                                  NULL,
                                  NULL,
                                  &emptyAcl,
                                  NULL) == ERROR_SUCCESS;
+    CloseHandle(handle);
+    return reset;
 }
 
 string UpdateTask::getAppDataDir()
@@ -1264,9 +1301,11 @@ bool UpdateTask::setPermissions(const char *path)
         return true;
     }
 
-    string wfileName;
-    utf8ToUtf16(path, &wfileName);
-    wfileName.append("", 1);
+    HANDLE handle = mega_open_for_permission_change(path);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return false;
+    }
 
     bool result = false;
     PACL pOldDACL = NULL, pNewDACL = NULL;
@@ -1280,11 +1319,24 @@ bool UpdateTask::setPermissions(const char *path)
     ea.grfInheritance = NO_INHERITANCE;
     ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
     ea.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
-    if ((GetNamedSecurityInfo((LPCWSTR)wfileName.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, &pOldDACL, NULL, &pSD) == ERROR_SUCCESS)
-            && (ea.Trustee.ptstrName = (LPWSTR)LocalAlloc(LMEM_FIXED, sidSize))
-            && CreateWellKnownSid(WinBuiltinUsersSid, NULL, ea.Trustee.ptstrName, &sidSize)
-            && (SetEntriesInAcl(1, &ea, pOldDACL, &pNewDACL) == ERROR_SUCCESS)
-            && (SetNamedSecurityInfo((LPWSTR)wfileName.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, pNewDACL, NULL) == ERROR_SUCCESS))
+    if ((GetSecurityInfo(handle,
+                         SE_FILE_OBJECT,
+                         DACL_SECURITY_INFORMATION,
+                         NULL,
+                         NULL,
+                         &pOldDACL,
+                         NULL,
+                         &pSD) == ERROR_SUCCESS) &&
+        (ea.Trustee.ptstrName = (LPWSTR)LocalAlloc(LMEM_FIXED, sidSize)) &&
+        CreateWellKnownSid(WinBuiltinUsersSid, NULL, ea.Trustee.ptstrName, &sidSize) &&
+        (SetEntriesInAcl(1, &ea, pOldDACL, &pNewDACL) == ERROR_SUCCESS) &&
+        (SetSecurityInfo(handle,
+                         SE_FILE_OBJECT,
+                         DACL_SECURITY_INFORMATION,
+                         NULL,
+                         NULL,
+                         pNewDACL,
+                         NULL) == ERROR_SUCCESS))
     {
         result = true;
         LOG(LOG_LEVEL_INFO, "Permissions updated");
@@ -1302,6 +1354,7 @@ bool UpdateTask::setPermissions(const char *path)
     {
         LocalFree((HLOCAL) pNewDACL);
     }
+    CloseHandle(handle);
     return result;
 #endif
 }

@@ -22,13 +22,14 @@ bool isInProgramData(const std::filesystem::path& folder);
 // are allow entries (plain or conditional), none for OWNER RIGHTS. Removing them then only removes
 // access. Never an all-users installation (inside ProgramData): the installer may give its folder
 // entries of its own that unelevated updates rely on, and the updaters repair its files.
+// Also false when this user may not change the folder's permissions.
 bool canReset(const std::filesystem::path& folder);
 
 // When canReset() allows it, gives `folder` an empty, unprotected DACL: the folder loses its own
 // entries and keeps what it inherits from its parent, and the items in it compute their inherited
-// entries from it again (their own entries stay; links inside are not followed). Returns false
-// when refused or when the change fails, e.g. when this user may not change the folder's
-// permissions.
+// entries from it again (their own entries stay; links inside are not followed). The folder is
+// opened once, without following a link at its path, and both the checks and the change act on
+// that one object. Returns false when refused or when the change fails.
 bool reset(const std::filesystem::path& folder);
 }
 

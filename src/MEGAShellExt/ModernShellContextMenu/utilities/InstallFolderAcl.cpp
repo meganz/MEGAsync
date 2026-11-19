@@ -45,8 +45,24 @@ bool isSameFolder(const std::filesystem::path& folder, const std::filesystem::pa
     return same || (error && std::filesystem::exists(systemFolder, existsError));
 }
 
-// The final path of an existing folder, links resolved and names normalized (\\?\C:\...), or an
-// empty string when it cannot be opened
+// The final path of an open folder, names normalized (\\?\C:\...), or an empty string when it
+// cannot be read
+std::wstring finalPathOf(HANDLE handle)
+{
+    std::wstring path(MAX_PATH, L'\0');
+    DWORD length = GetFinalPathNameByHandleW(handle, path.data(), DWORD(path.size()), 0);
+    if (length >= path.size())
+    {
+        // Too small: the length needed, terminator included
+        path.resize(length);
+        length = GetFinalPathNameByHandleW(handle, path.data(), DWORD(path.size()), 0);
+    }
+    path.resize(length < path.size() ? length : 0);
+    return path;
+}
+
+// The final path of an existing folder, links resolved, or an empty string when it cannot be
+// opened
 std::wstring finalPath(const std::filesystem::path& folder)
 {
     const HANDLE handle = CreateFileW(folder.c_str(),
@@ -61,17 +77,50 @@ std::wstring finalPath(const std::filesystem::path& folder)
         return std::wstring();
     }
 
-    std::wstring path(MAX_PATH, L'\0');
-    DWORD length = GetFinalPathNameByHandleW(handle, path.data(), DWORD(path.size()), 0);
-    if (length >= path.size())
-    {
-        // Too small: the length needed, terminator included
-        path.resize(length);
-        length = GetFinalPathNameByHandleW(handle, path.data(), DWORD(path.size()), 0);
-    }
+    const std::wstring path(finalPathOf(handle));
     CloseHandle(handle);
-    path.resize(length < path.size() ? length : 0);
     return path;
+}
+
+// Opens `folder` to read and change its permissions, and gives its final path in `resolved`.
+// A link at `folder` is refused, not followed, and so is anything but a folder. The checks and
+// the reset then act on this one object, whatever replaces the path afterwards.
+// INVALID_HANDLE_VALUE when refused or when it cannot be opened for that.
+HANDLE openFolder(const std::filesystem::path& folder, std::wstring& resolved)
+{
+    if (folder.empty() || !folder.is_absolute())
+    {
+        return INVALID_HANDLE_VALUE;
+    }
+
+    const HANDLE handle = CreateFileW(folder.c_str(),
+                                      READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                      nullptr,
+                                      OPEN_EXISTING,
+                                      FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+                                      nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return handle;
+    }
+
+    FILE_ATTRIBUTE_TAG_INFO tagInfo{};
+    if (!GetFileInformationByHandleEx(handle, FileAttributeTagInfo, &tagInfo, sizeof(tagInfo)) ||
+        !(tagInfo.FileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        (tagInfo.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+    {
+        CloseHandle(handle);
+        return INVALID_HANDLE_VALUE;
+    }
+
+    resolved = finalPathOf(handle);
+    if (resolved.empty())
+    {
+        CloseHandle(handle);
+        return INVALID_HANDLE_VALUE;
+    }
+    return handle;
 }
 
 // Whether removing the entry, as a reset does, can only remove access. Inherited entries stay. An
@@ -96,7 +145,7 @@ bool canRemoveOnlyAccess(const ACE_HEADER* ace, PSID ownerRights)
 }
 
 // Not protected, and only entries whose removal can only remove access
-bool canOnlyNarrow(const std::filesystem::path& folder)
+bool canOnlyNarrow(HANDLE folder)
 {
     BYTE ownerRights[SECURITY_MAX_SID_SIZE];
     DWORD ownerRightsSize(sizeof(ownerRights));
@@ -107,14 +156,14 @@ bool canOnlyNarrow(const std::filesystem::path& folder)
 
     PACL dacl(nullptr);
     PSECURITY_DESCRIPTOR securityDescriptor(nullptr);
-    if (GetNamedSecurityInfoW(folder.c_str(),
-                              SE_FILE_OBJECT,
-                              DACL_SECURITY_INFORMATION,
-                              nullptr,
-                              nullptr,
-                              &dacl,
-                              nullptr,
-                              &securityDescriptor) != ERROR_SUCCESS)
+    if (GetSecurityInfo(folder,
+                        SE_FILE_OBJECT,
+                        DACL_SECURITY_INFORMATION,
+                        nullptr,
+                        nullptr,
+                        &dacl,
+                        nullptr,
+                        &securityDescriptor) != ERROR_SUCCESS)
     {
         return false;
     }
@@ -133,6 +182,15 @@ bool canOnlyNarrow(const std::filesystem::path& folder)
 
     LocalFree(securityDescriptor);
     return narrowsOnly;
+}
+
+// Whether the open folder, named by its final path, is a MEGAsync installation that may be reset
+bool mayReset(HANDLE handle, const std::filesystem::path& resolved)
+{
+    std::error_code error;
+    return std::filesystem::is_regular_file(resolved / L"MEGAsync.exe", error) &&
+           !InstallFolderAcl::isSystemFolder(resolved) &&
+           !InstallFolderAcl::isInProgramData(resolved) && canOnlyNarrow(handle);
 }
 }
 
@@ -206,43 +264,38 @@ bool isInProgramData(const std::filesystem::path& folder)
 
 bool canReset(const std::filesystem::path& folder)
 {
-    if (folder.empty() || !folder.is_absolute())
+    std::wstring resolved;
+    const HANDLE handle = openFolder(folder, resolved);
+    if (handle == INVALID_HANDLE_VALUE)
     {
         return false;
     }
 
-    const DWORD attributes = GetFileAttributesW(folder.c_str());
-    if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_DIRECTORY) ||
-        (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
-    {
-        return false;
-    }
-
-    std::error_code error;
-    return std::filesystem::is_regular_file(folder / L"MEGAsync.exe", error) &&
-           !isSystemFolder(folder) && !isInProgramData(folder) && canOnlyNarrow(folder);
+    const bool allowed = mayReset(handle, resolved);
+    CloseHandle(handle);
+    return allowed;
 }
 
 bool reset(const std::filesystem::path& folder)
 {
-    if (!canReset(folder))
+    std::wstring resolved;
+    const HANDLE handle = openFolder(folder, resolved);
+    if (handle == INVALID_HANDLE_VALUE)
     {
         return false;
     }
 
     ACL emptyAcl;
-    if (!InitializeAcl(&emptyAcl, sizeof(emptyAcl), ACL_REVISION))
-    {
-        return false;
-    }
-
-    std::wstring nativePath(folder.wstring());
-    return SetNamedSecurityInfoW(nativePath.data(),
-                                 SE_FILE_OBJECT,
-                                 DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
-                                 nullptr,
-                                 nullptr,
-                                 &emptyAcl,
-                                 nullptr) == ERROR_SUCCESS;
+    const bool done =
+        mayReset(handle, resolved) && InitializeAcl(&emptyAcl, sizeof(emptyAcl), ACL_REVISION) &&
+        SetSecurityInfo(handle,
+                        SE_FILE_OBJECT,
+                        DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
+                        nullptr,
+                        nullptr,
+                        &emptyAcl,
+                        nullptr) == ERROR_SUCCESS;
+    CloseHandle(handle);
+    return done;
 }
 }

@@ -107,10 +107,13 @@ public:
 
     virtual void disableContextMenu(bool isDisabled) {}
 
+    // Grants all users read access to a file or folder (all-users installations). A link at
+    // `fileName` is refused, not followed. Returns false on failure.
     virtual bool makePubliclyReadable(const QString& fileName);
 
     // Resets the permissions of a file or folder to those it inherits from its parent, as
-    // "icacls <path> /reset" does (a moved file keeps those of its old location). No-op outside
+    // "icacls <path> /reset" does (a moved file keeps those of its old location). A link at
+    // `path` is refused, not followed: the item it leads to is never changed. No-op outside
     // Windows. Returns false on failure.
     virtual bool inheritParentPermissions(const QString& path);
 

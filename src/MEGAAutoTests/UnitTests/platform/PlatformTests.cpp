@@ -11,6 +11,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 
@@ -469,6 +470,39 @@ TEST_CASE_METHOD(PlatformTests, "inheritParentPermissions() on a path that does 
 {
     CHECK_FALSE(
         Platform::getInstance()->inheritParentPermissions(path(QLatin1String("missing.dll"))));
+}
+
+TEST_CASE_METHOD(PlatformTests,
+                 "Permission changes refuse a junction at the path instead of reaching its target")
+{
+    using namespace WindowsAclTestUtils;
+    // User data elsewhere, with an entry of its own that a reset through the link would remove
+    const QString userData(createFolder(QLatin1String("user-data")));
+    REQUIRE(grantRead(userData, WinBuiltinGuestsSid, SUB_CONTAINERS_AND_OBJECTS_INHERIT));
+    createFolder(QLatin1String("installation"));
+
+    // A junction that appeared in the installation after the repair looked at the path
+    const QString junction(path(QLatin1String("installation/linked")));
+    // mklink /J needs no privilege, unlike a symbolic link
+    if (QProcess::execute(QLatin1String("cmd"),
+                          {QLatin1String("/c"),
+                           QLatin1String("mklink"),
+                           QLatin1String("/J"),
+                           QDir::toNativeSeparators(junction),
+                           QDir::toNativeSeparators(userData)}) != 0)
+    {
+        SKIP("Unable to create a junction");
+    }
+
+    const bool reset(Platform::getInstance()->inheritParentPermissions(junction));
+    const bool shared(Platform::getInstance()->makePubliclyReadable(junction));
+    // Removes the junction only, before QTemporaryDir cleans up
+    QDir().rmdir(junction);
+
+    CHECK_FALSE(reset);
+    CHECK_FALSE(shared);
+    CHECK(hasExplicitInheritableEntry(userData, WinBuiltinGuestsSid));
+    CHECK_FALSE(hasExplicitEntry(userData, WinBuiltinUsersSid));
 }
 #endif
 
