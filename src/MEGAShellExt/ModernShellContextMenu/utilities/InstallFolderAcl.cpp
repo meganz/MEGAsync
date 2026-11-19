@@ -1,6 +1,7 @@
 #include "InstallFolderAcl.h"
 
 #include <aclapi.h>
+#include <algorithm>
 #include <shlobj.h>
 #include <string>
 #include <system_error>
@@ -69,16 +70,16 @@ std::filesystem::path withoutFinalPathPrefix(const std::filesystem::path& folder
 }
 
 // The final path of an open folder, names normalized (\\?\C:\...), or an empty string when it
-// cannot be read
-std::wstring finalPathOf(HANDLE handle)
+// cannot be read. `flags` chooses how the volume is written: as a drive unless told otherwise.
+std::wstring finalPathOf(HANDLE handle, DWORD flags = VOLUME_NAME_DOS)
 {
     std::wstring path(MAX_PATH, L'\0');
-    DWORD length = GetFinalPathNameByHandleW(handle, path.data(), DWORD(path.size()), 0);
+    DWORD length = GetFinalPathNameByHandleW(handle, path.data(), DWORD(path.size()), flags);
     if (length >= path.size())
     {
         // Too small: the length needed, terminator included
         path.resize(length);
-        length = GetFinalPathNameByHandleW(handle, path.data(), DWORD(path.size()), 0);
+        length = GetFinalPathNameByHandleW(handle, path.data(), DWORD(path.size()), flags);
     }
     path.resize(length < path.size() ? length : 0);
     return path;
@@ -207,12 +208,21 @@ bool canOnlyNarrow(HANDLE folder)
     return narrowsOnly;
 }
 
+// Whether the open folder is the root of its volume: its path without the volume is a lone
+// backslash, whatever names the volume and wherever it is mounted. A path that cannot be read
+// counts as a root.
+bool isVolumeRoot(HANDLE handle)
+{
+    const std::wstring path(finalPathOf(handle, VOLUME_NAME_NONE));
+    return path.empty() || path == L"\\";
+}
+
 // Whether the open folder, named by its final path, is a MEGAsync installation that may be reset
 bool mayReset(HANDLE handle, const std::filesystem::path& resolved)
 {
     std::error_code error;
     return std::filesystem::is_regular_file(resolved / L"MEGAsync.exe", error) &&
-           !InstallFolderAcl::isSystemFolder(resolved) &&
+           !isVolumeRoot(handle) && !InstallFolderAcl::isSystemFolder(resolved) &&
            !InstallFolderAcl::isInProgramData(resolved) && canOnlyNarrow(handle);
 }
 }
@@ -223,6 +233,33 @@ bool isSystemFolder(const std::filesystem::path& folder)
 {
     // A drive root, also as reset() sees it: the final path of the open folder
     if (!withoutFinalPathPrefix(folder).has_relative_path())
+    {
+        return true;
+    }
+
+    // The root of a volume named another way: a folder a volume is mounted in, a volume GUID path.
+    // The volume path of a root is the root itself. It is never longer than `folder` with a
+    // backslash added, unless `folder` is relative.
+    std::wstring path(folder.native());
+    if (path.back() != L'\\')
+    {
+        path += L'\\';
+    }
+    std::wstring volumePath(std::max<size_t>(MAX_PATH, path.size() + 1), L'\0');
+    if (!GetVolumePathNameW(folder.c_str(), volumePath.data(), DWORD(volumePath.size())))
+    {
+        return true;
+    }
+    volumePath.resize(wcslen(volumePath.c_str()));
+    if (volumePath.empty() || volumePath.back() != L'\\')
+    {
+        volumePath += L'\\';
+    }
+    if (CompareStringOrdinal(path.c_str(),
+                             int(path.size()),
+                             volumePath.c_str(),
+                             int(volumePath.size()),
+                             TRUE) == CSTR_EQUAL)
     {
         return true;
     }

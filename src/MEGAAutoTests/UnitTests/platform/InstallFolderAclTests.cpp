@@ -174,12 +174,26 @@ TEST_CASE("InstallFolderAcl::isSystemFolder() recognises system and shared folde
     // Another spelling of the same folder
     CHECK(InstallFolderAcl::isSystemFolder(
         nativePath(qEnvironmentVariable("ProgramData").toUpper() + QLatin1String("\\."))));
+    // The drive root named by its volume (a volume GUID path)
+    const QString systemRoot(qEnvironmentVariable("SystemDrive") + QLatin1String("\\"));
+    wchar_t volumeName[MAX_PATH] = {0};
+    REQUIRE(
+        GetVolumeNameForVolumeMountPointW(systemRoot.toStdWString().c_str(), volumeName, MAX_PATH));
+    const QString volumeRoot(QString::fromWCharArray(volumeName));
+    CHECK(InstallFolderAcl::isSystemFolder(nativePath(volumeRoot)));
 
     QTemporaryDir tempDir;
     REQUIRE(tempDir.isValid());
     CHECK_FALSE(InstallFolderAcl::isSystemFolder(nativePath(tempDir.path())));
     CHECK_FALSE(
         InstallFolderAcl::isSystemFolder(nativePath(QLatin1String("\\\\?\\") + tempDir.path())));
+    // A folder below the root stays an ordinary one when its volume names it
+    const QString nativeTempDir(QDir::toNativeSeparators(tempDir.path()));
+    if (nativeTempDir.startsWith(systemRoot, Qt::CaseInsensitive))
+    {
+        CHECK_FALSE(InstallFolderAcl::isSystemFolder(
+            nativePath(volumeRoot + nativeTempDir.mid(systemRoot.size()))));
+    }
 }
 
 TEST_CASE_METHOD(InstallFolderAclTests,

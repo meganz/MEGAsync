@@ -8,7 +8,8 @@
 // unit tests.
 namespace InstallFolderAcl
 {
-// Whether `folder` is a drive root or a known system or shared folder (ProgramData, the user's
+// Whether `folder` is the root of a volume, however it is named (a drive, a folder a volume is
+// mounted in, a volume GUID path), or a known system or shared folder (ProgramData, the user's
 // AppData, the users' profiles, Program Files, Windows...), which must never get its permissions
 // reset. A comparison that fails counts as a match. `folder` may be a final path (\\?\C:\...).
 bool isSystemFolder(const std::filesystem::path& folder);
@@ -18,11 +19,12 @@ bool isSystemFolder(const std::filesystem::path& folder);
 bool isInProgramData(const std::filesystem::path& folder);
 
 // Whether reset() may change `folder`: a MEGAsync installation (it holds MEGAsync.exe) that is not
-// a link or a system folder, whose DACL a reset can only narrow: not protected, and its own entries
-// are allow entries (plain or conditional), none for OWNER RIGHTS. Removing them then only removes
-// access. Never an all-users installation (inside ProgramData): the installer may give its folder
-// entries of its own that unelevated updates rely on, and the updaters repair its files.
-// Also false when this user may not change the folder's permissions.
+// a link, the root of a volume or a system folder, whose DACL a reset can only narrow: not
+// protected, and its own entries are allow entries (plain or conditional), none for OWNER RIGHTS.
+// Removing them then only removes access. The root of a volume is told from the open folder
+// itself, whatever path leads to it. Never an all-users installation (inside ProgramData): the
+// installer may give its folder entries of its own that unelevated updates rely on, and the
+// updaters repair its files. Also false when this user may not change the folder's permissions.
 bool canReset(const std::filesystem::path& folder);
 
 // When canReset() allows it, gives `folder` an empty, unprotected DACL: the folder loses its own
