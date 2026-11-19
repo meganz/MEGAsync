@@ -680,6 +680,74 @@ FunctionEnd
     AccessControl::GrantOnFile ${target} "$USERNAME" "GenericRead + GenericWrite"
 !macroend
 
+; Unregisters the shell extension of an installation with this build's copy of it, SOURCE, run
+; from the plugins folder, never with the installed one: 6.x ones reset the permissions of the
+; installation folder's parent when they remove the Windows 11 menu package (C:\ProgramData for
+; all-users installations). Unregistering finds the components by CLSID and the package by name,
+; wherever the DLL runs from. VIEW: 64 runs the 64-bit regsvr32, 32 the 32-bit one.
+!macro UnregisterShellExt SOURCE NAME VIEW
+  Push $0
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\${NAME}" "${SOURCE}"
+  !if ${VIEW} == 64
+    ${DisableX64FSRedirection}
+  !endif
+  ClearErrors
+  ExecWait '"$SYSDIR\regsvr32.exe" /s /u "$PLUGINSDIR\${NAME}"' $0
+  ${If} ${Errors}
+    DetailPrint "Unregistering ${NAME} failed: regsvr32 could not be run"
+  ${ElseIf} $0 != 0
+    DetailPrint "Unregistering ${NAME} failed ($0)"
+  ${EndIf}
+  !if ${VIEW} == 64
+    ${EnableX64FSRedirection}
+  !endif
+  Delete "$PLUGINSDIR\${NAME}"
+  System::Call 'Shell32::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, i 0, i 0)'
+  Pop $0
+!macroend
+
+; Moves an installed shell extension away and deletes it, after a reboot if a process has it loaded.
+; Moved first, so that a deletion pending a reboot does not hit the DLL installed in its place: to the
+; temporary folder, else (another volume) within the installation folder, as UnInstallLib does.
+!macro RemoveShellExt INSTALLED
+  Push $0
+  GetTempFileName $0
+  Delete $0
+  Rename "${INSTALLED}" $0
+  ${If} ${FileExists} "${INSTALLED}"
+    GetTempFileName $0 "$INSTDIR"
+    Delete $0
+    Rename "${INSTALLED}" $0
+  ${EndIf}
+  ${If} ${FileExists} "${INSTALLED}"
+    StrCpy $0 "${INSTALLED}"
+  ${EndIf}
+  Delete /REBOOTOK $0
+  Pop $0
+!macroend
+
+; The shell extensions of the installation, unregistered with UnregisterShellExt, then removed.
+; x64 builds carry no 32-bit shell extension: one left by an older or an x86 installation is only
+; removed, and any 32-bit registration of it points to a missing file, which 32-bit processes skip.
+!macro UnregisterInstalledShellExts
+  ${If} ${FileExists} "$INSTDIR\ShellExtX32.dll"
+!ifndef BUILD_X64_VERSION
+    DetailPrint "Uninstall old ShellExt 32"
+    !insertmacro UnregisterShellExt "${SRCDIR_MEGASHELLEXT_X32}\MEGAShellExt.dll" "ShellExtX32.dll" 32
+!else
+    DetailPrint "Remove old ShellExt 32"
+!endif
+    !insertmacro RemoveShellExt "$INSTDIR\ShellExtX32.dll"
+  ${EndIf}
+  ${If} ${RunningX64}
+  ${AndIf} ${FileExists} "$INSTDIR\ShellExtX64.dll"
+    DetailPrint "Uninstall old ShellExt 64"
+    !insertmacro UnregisterShellExt "${SRCDIR_MEGASHELLEXT_X64}\MEGAShellExt.dll" "ShellExtX64.dll" 64
+    !insertmacro RemoveShellExt "$INSTDIR\ShellExtX64.dll"
+  ${EndIf}
+!macroend
+
 !ifndef BUILD_UNINSTALLER
 Var CLEAN_OBSOLETE_DIR
 Var CLEAN_LEFTOVERS
@@ -1047,36 +1115,7 @@ modeselected:
   SetOutPath "$TEMP"
 
 ; UnRegister shell extensions first
-  !define LIBRARY_COM
-  !define LIBRARY_SHELL_EXTENSION
-  !define LIBRARY_IGNORE_VERSION
-
-  IfFileExists "$INSTDIR\ShellExtX32.dll" 0 new_installation_x32
-  DetailPrint "Uninstall old ShellExt 32"
-  !insertmacro UnInstallLib REGDLL NOTSHARED REBOOT_NOTPROTECTED "$INSTDIR\ShellExtX32.dll"
-  GetTempFileName $0
-  Delete $0
-  Rename "$INSTDIR\ShellExtX32.dll" $0
-  Delete /REBOOTOK $0
-
-  new_installation_x32:
-  ${If} ${RunningX64}
-    IfFileExists "$INSTDIR\ShellExtX64.dll" 0 new_installation_x64
-    !define LIBRARY_X64
-    DetailPrint "Uninstall old ShellExt 64"
-    !insertmacro UnInstallLib REGDLL NOTSHARED REBOOT_NOTPROTECTED "$INSTDIR\ShellExtX64.dll"
-    GetTempFileName $0
-    Delete $0
-    Rename "$INSTDIR\ShellExtX64.dll" $0
-    Delete /REBOOTOK $0
-    !undef LIBRARY_X64
-
-    new_installation_x64:
-  ${EndIf}
-
-  !undef LIBRARY_COM
-  !undef LIBRARY_SHELL_EXTENSION
-  !undef LIBRARY_IGNORE_VERSION
+  !insertmacro UnregisterInstalledShellExts
 
   !insertmacro CleanInstallDirectory
 
@@ -1440,16 +1479,7 @@ Section Uninstall
   Delete "$INSTDIR\${PRODUCT_NAME}.url"
 
   ;Shell extension(s)
-  !define LIBRARY_COM
-  !define LIBRARY_SHELL_EXTENSION
-  !insertmacro UnInstallLib REGDLL NOTSHARED REBOOT_NOTPROTECTED "$INSTDIR\ShellExtX32.dll"
-  ${If} ${RunningX64}
-    !define LIBRARY_X64
-    !insertmacro UnInstallLib REGDLL NOTSHARED REBOOT_NOTPROTECTED "$INSTDIR\ShellExtX64.dll"
-    !undef LIBRARY_X64
-  ${EndIf}
-  !undef LIBRARY_COM
-  !undef LIBRARY_SHELL_EXTENSION
+  !insertmacro UnregisterInstalledShellExts
   Delete "$INSTDIR\ShellExtX64.msix"
   Delete "$INSTDIR\ShellExtX32.msix"
 
