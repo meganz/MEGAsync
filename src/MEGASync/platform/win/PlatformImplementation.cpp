@@ -928,22 +928,48 @@ QStringList PlatformImplementation::registeredInstallationFolders()
     // The installer writes UninstallString as "<installation>\<uninstaller>": under the user's
     // key for a per-user installation, under the machine's for an all-users one. It is a 32-bit
     // program, so on 64-bit Windows the machine's entry lives in the 32-bit view: both are read.
-    const QString key(
-        QLatin1String("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\MEGAsync"));
+    // RegGetValueW only reads: QSettings would create the key where it is missing.
+    const std::wstring subKey(QString(kWindowsUninstallRegSubKey).toStdWString());
     QStringList folders;
-    const auto addFolderOf = [&folders, &key](const QString& root, QSettings::Format format)
+    const auto addFolderOf = [&folders, &subKey](HKEY root, DWORD view)
     {
-        QSettings entry(root + key, format);
-        QString uninstaller(entry.value(QLatin1String("UninstallString")).toString());
+        const DWORD flags = RRF_RT_REG_SZ | view;
+        DWORD size = 0;
+        if (RegGetValueW(root,
+                         subKey.c_str(),
+                         L"UninstallString",
+                         flags,
+                         nullptr,
+                         nullptr,
+                         &size) != ERROR_SUCCESS ||
+            size < sizeof(wchar_t))
+        {
+            return;
+        }
+        std::wstring value(size / sizeof(wchar_t), L'\0');
+        if (RegGetValueW(root,
+                         subKey.c_str(),
+                         L"UninstallString",
+                         flags,
+                         nullptr,
+                         value.data(),
+                         &size) != ERROR_SUCCESS)
+        {
+            return;
+        }
+        // Up to the terminator, which the size includes
+        value.resize(wcsnlen(value.c_str(), value.size()));
+
+        QString uninstaller(QString::fromStdWString(value));
         uninstaller.remove(QLatin1Char('"'));
         if (!uninstaller.isEmpty())
         {
             folders.append(QFileInfo(uninstaller).absolutePath());
         }
     };
-    addFolderOf(QLatin1String("HKEY_CURRENT_USER\\"), QSettings::NativeFormat);
-    addFolderOf(QLatin1String("HKEY_LOCAL_MACHINE\\"), QSettings::Registry32Format);
-    addFolderOf(QLatin1String("HKEY_LOCAL_MACHINE\\"), QSettings::Registry64Format);
+    addFolderOf(HKEY_CURRENT_USER, 0);
+    addFolderOf(HKEY_LOCAL_MACHINE, RRF_SUBKEY_WOW6432KEY);
+    addFolderOf(HKEY_LOCAL_MACHINE, RRF_SUBKEY_WOW6464KEY);
     return folders;
 }
 
