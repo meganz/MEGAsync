@@ -854,10 +854,14 @@ FunctionEnd
 ; junctions and deletes their target - dangerous for any tree under a user-writable parent
 ; such as the "MEGAsync.obsolete.*" sweep under %ProgramData%). Defined via a macro so the
 ; installer (RemoveTreeNoFollow) and the uninstaller (un.RemoveTreeNoFollow) share one
-; implementation; UN prefixes the function name, UNL the labels (kept distinct so both
+; implementation; UN prefixes the function name, UNL the labels (kept distinct so the
 ; instantiations can be compiled together without colliding).
-!macro DEF_RemoveTreeNoFollow UN UNL
-Function ${UN}RemoveTreeNoFollow
+; REBOOTOK is "/REBOOTOK", or "" for the variant that schedules nothing (NAME then differs):
+; a deletion on reboot is made by path, so it is only for trees under a name that no later
+; installation uses, such as "MEGAsync.obsolete.*". Without it, locked entries are left in
+; place, as "RMDir /r" leaves them.
+!macro DEF_RemoveTreeNoFollow UN NAME UNL REBOOTOK
+Function ${UN}${NAME}
   Push $R1
   Push $R2
   Push $R3
@@ -869,8 +873,8 @@ Function ${UN}RemoveTreeNoFollow
   IntOp $R4 $R4 & 0x400
   IntCmp $R4 0 ${UNL}rtnf_scan ${UNL}rtnf_scan ${UNL}rtnf_root_reparse
   ${UNL}rtnf_root_reparse:
-    RMDir /REBOOTOK "$R0"
-    Delete /REBOOTOK "$R0"
+    RMDir ${REBOOTOK} "$R0"
+    Delete ${REBOOTOK} "$R0"
     Goto ${UNL}rtnf_exit
 
   ${UNL}rtnf_scan:
@@ -890,23 +894,23 @@ Function ${UN}RemoveTreeNoFollow
     IfFileExists "$R3\*.*" 0 ${UNL}rtnf_file
       Push $R0
       StrCpy $R0 $R3
-      Call ${UN}RemoveTreeNoFollow
+      Call ${UN}${NAME}
       Pop $R0
-      RMDir /REBOOTOK "$R3" ; remove the now-empty subdir
+      RMDir ${REBOOTOK} "$R3" ; remove the now-empty subdir
       Goto ${UNL}rtnf_next
   ${UNL}rtnf_reparse:
     ; Junction/symlink: drop the link, never recurse into the target.
-    RMDir /REBOOTOK "$R3"
-    Delete /REBOOTOK "$R3"
+    RMDir ${REBOOTOK} "$R3"
+    Delete ${REBOOTOK} "$R3"
     Goto ${UNL}rtnf_next
   ${UNL}rtnf_file:
-    Delete /REBOOTOK "$R3"
+    Delete ${REBOOTOK} "$R3"
   ${UNL}rtnf_next:
     FindNext $R1 $R2
     Goto ${UNL}rtnf_loop
   ${UNL}rtnf_done:
   FindClose $R1
-  RMDir /REBOOTOK "$R0" ; remove the emptied root dir
+  RMDir ${REBOOTOK} "$R0" ; remove the emptied root dir
   ${UNL}rtnf_exit:
   Pop $R4
   Pop $R3
@@ -916,9 +920,12 @@ FunctionEnd
 !macroend
 
 !ifndef BUILD_UNINSTALLER
-!insertmacro DEF_RemoveTreeNoFollow "" ""
+!insertmacro DEF_RemoveTreeNoFollow "" "RemoveTreeNoFollow" "" "/REBOOTOK"
 !endif
-!insertmacro DEF_RemoveTreeNoFollow "un." "un_"
+!insertmacro DEF_RemoveTreeNoFollow "un." "RemoveTreeNoFollow" "un_" "/REBOOTOK"
+; For the installation folder itself: a deletion left for the next reboot would apply to the
+; file a later installation puts at the same path.
+!insertmacro DEF_RemoveTreeNoFollow "un." "RemoveTreeNoFollowNow" "un_now_" ""
 
 !macro CleanInstallDirectory
 !ifndef BUILD_UNINSTALLER
@@ -1461,9 +1468,10 @@ cleanup_retry:
 cleanup_done:
     ; Reparse-safe delete: $INSTDIR's parent can be user-writable, so an entry under it
     ; is not guaranteed to be a plain directory. Never follow it with raw RMDir /r.
+    ; Nothing is left for the next reboot: what is still in use stays in place.
     Push $R0
     StrCpy $R0 "$INSTDIR"
-    Call un.RemoveTreeNoFollow
+    Call un.RemoveTreeNoFollowNow
     Pop $R0
     Quit
   ${EndIf}
@@ -1759,10 +1767,11 @@ continueRemoving:
   un_obsolete_sweep_done:
 
   ; Try to remove what is possible from the main uninstaller process. Reparse-safe: never
-  ; follow a junction under $INSTDIR's (possibly user-writable) parent.
+  ; follow a junction under $INSTDIR's (possibly user-writable) parent. Nothing is left for
+  ; the next reboot: what is still in use stays in place.
   Push $R0
   StrCpy $R0 "$INSTDIR"
-  Call un.RemoveTreeNoFollow
+  Call un.RemoveTreeNoFollowNow
   Pop $R0
 
   ; Run a temporary copy only for the final cleanup once this process exits
