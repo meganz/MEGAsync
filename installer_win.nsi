@@ -1114,10 +1114,30 @@ modeselected:
   ; The cleanup below removes $INSTDIR recursively before the new payload is copied.
   SetOutPath "$TEMP"
 
+  ; Only install into a real folder, not into a link to another location. Checked before
+  ; anything below changes the installation folder's files.
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR")i.r0'
+  IntCmp $0 -1 install_dir_not_reparse
+  IntOp $0 $0 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
+  IntCmp $0 0 install_dir_not_reparse
+    !insertmacro ExitWithError ${ERROR_PACKAGE_REJECTED} "The installation folder $INSTDIR is a link to another location. Aborting to avoid changing files outside it."
+  install_dir_not_reparse:
+
 ; UnRegister shell extensions first
   !insertmacro UnregisterInstalledShellExts
 
   !insertmacro CleanInstallDirectory
+
+  ; The auto-update runs as the installing user, without elevation, so that user must be able to
+  ; replace or delete any file a later version changes, which the per-file grants below do not
+  ; allow on their own. Granted before any file is installed so that every file and folder
+  ; installed below inherits it, as do the leftovers CleanInstallDirectory could not remove.
+  AccessControl::GrantOnFile "$INSTDIR" "$USERNAME" "GenericRead + GenericWrite + GenericExecute + Delete"
+  Pop $0
+  StrCmp $0 "ok" install_dir_access_done
+    Pop $1
+    DetailPrint "Warning: could not grant $USERNAME access to $INSTDIR ($1). Later updates may fail."
+  install_dir_access_done:
 
 !ifdef BUILD_X64_VERSION
     !insertmacro Install3264DLL "${VcRedist64Path}\vcruntime140.dll" "$INSTDIR\vcruntime140.dll"
@@ -1305,9 +1325,10 @@ modeselected:
   ${If} ${RunningX64}
     !define LIBRARY_X64
     DetailPrint "Install ShellExt 64"
-    File "/oname=$INSTDIR\ShellExtX64.msix" "${SRCDIR_MEGASHELLEXT_X64}\MEGAShellExt.msix"
-    AccessControl::SetFileOwner "$INSTDIR\ShellExtX64.msix" "$USERNAME"
-    AccessControl::GrantOnFile "$INSTDIR\ShellExtX64.msix" "$USERNAME" "GenericRead + GenericWrite"
+    ; Not "ShellExtX64.msix": see SparseInstallerName in SparsePackageManager.cpp.
+    File "/oname=$INSTDIR\MEGAShellExtX64.msix" "${SRCDIR_MEGASHELLEXT_X64}\MEGAShellExt.msix"
+    AccessControl::SetFileOwner "$INSTDIR\MEGAShellExtX64.msix" "$USERNAME"
+    AccessControl::GrantOnFile "$INSTDIR\MEGAShellExtX64.msix" "$USERNAME" "GenericRead + GenericWrite"
     !insertmacro InstallLib REGDLL NOTSHARED NOREBOOT_NOTPROTECTED "${SRCDIR_MEGASHELLEXT_X64}\MEGAShellExt.dll" "$INSTDIR\ShellExtX64.dll" "$INSTDIR"
     ${If} ${Errors}
         DetailPrint "Install ShellExt 64 failed"
@@ -1480,6 +1501,7 @@ Section Uninstall
 
   ;Shell extension(s)
   !insertmacro UnregisterInstalledShellExts
+  Delete "$INSTDIR\MEGAShellExtX64.msix"
   Delete "$INSTDIR\ShellExtX64.msix"
   Delete "$INSTDIR\ShellExtX32.msix"
 
@@ -1541,7 +1563,24 @@ Section Uninstall
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6Svg.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6OpenGL.dll"
   
-  ;QT files
+  ;QT plugins (Qt 6, see installer\qt.conf)
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\iconengines\qsvgicon.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qgif.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qicns.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qico.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qjpeg.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qsvg.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qtga.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qtiff.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qwbmp.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qwebp.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\networkinformation\qnetworklistmanager.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\platforms\qwindows.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\styles\qmodernwindowsstyle.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\tls\qcertonlybackend.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\tls\qschannelbackend.dll"
+
+  ;QT plugins installed in $INSTDIR by previous versions (all-users installations auto-updated from 6.x keep them)
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\iconengines\qsvgicon.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qdds.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qgif.dll"

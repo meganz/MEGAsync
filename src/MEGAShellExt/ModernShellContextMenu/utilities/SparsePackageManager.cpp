@@ -8,9 +8,12 @@ using namespace winrt::Windows::Foundation::Collections;
 extern HMODULE g_hInst;
 
 const std::wstring SparsePackageName = L"MEGASyncShellSparse";
+// Not "ShellExtX64.msix", its name up to 6.x: the installers of 5.11 to 5.15 left that file
+// owned by Administrators, so the unelevated auto-update of an all-users installation made
+// with one of them cannot replace it. Keep in sync with installer_win.nsi.
 #if _WIN32 || _WIN64
 #if _WIN64
-const std::wstring SparseInstallerName = L"\\ShellExtX64.msix";
+const std::wstring SparseInstallerName = L"\\MEGAShellExtX64.msix";
 #else
 const std::wstring SparseInstallerName = L"\\ShellExtX32.msix";
 #endif

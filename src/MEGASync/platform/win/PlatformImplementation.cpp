@@ -640,6 +640,9 @@ void PlatformImplementation::raiseToForeground(QWindow* window)
 
 void PlatformImplementation::setRenderingBackend() const
 {
+    // No Qt::AA_ShareOpenGLContexts: it only matters when Qt Quick renders with OpenGL (Direct3D 11
+    // by default here), and it makes Qt create an OpenGL context at every start, which loads the
+    // OpenGL driver, or opengl32sw.dll where there is none.
     auto qtOpengl = qEnvironmentVariable("QT_OPENGL");
     if (!qtOpengl.isEmpty())
     {
@@ -648,11 +651,6 @@ void PlatformImplementation::setRenderingBackend() const
                          .arg(qtOpengl)
                          .toUtf8()
                          .constData());
-    }
-    else
-    {
-        // Improve QtQuickWidget compatibility
-        QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     }
 }
 
