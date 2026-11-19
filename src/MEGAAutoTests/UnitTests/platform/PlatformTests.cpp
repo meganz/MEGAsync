@@ -504,6 +504,47 @@ TEST_CASE_METHOD(PlatformTests,
     CHECK(hasExplicitInheritableEntry(userData, WinBuiltinGuestsSid));
     CHECK_FALSE(hasExplicitEntry(userData, WinBuiltinUsersSid));
 }
+
+namespace
+{
+// Whether the key can be opened for reading, in the given registry view
+bool registryKeyExists(HKEY root, const wchar_t* subKey, REGSAM view)
+{
+    HKEY key(nullptr);
+    if (RegOpenKeyExW(root, subKey, 0, KEY_READ | view, &key) != ERROR_SUCCESS)
+    {
+        return false;
+    }
+    RegCloseKey(key);
+    return true;
+}
+}
+
+TEST_CASE("registeredInstallationFolders() only reads the registry")
+{
+    ensurePlatformCreated();
+    // The installer's uninstaller entries, which may or may not exist on this machine
+    const wchar_t* const uninstallKey(
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\MEGAsync");
+    const bool userKey(registryKeyExists(HKEY_CURRENT_USER, uninstallKey, 0));
+    const bool machineKey32(registryKeyExists(HKEY_LOCAL_MACHINE, uninstallKey, KEY_WOW64_32KEY));
+    const bool machineKey64(registryKeyExists(HKEY_LOCAL_MACHINE, uninstallKey, KEY_WOW64_64KEY));
+
+    const QStringList folders(Platform::getInstance()->registeredInstallationFolders());
+
+    // A missing key is not created
+    CHECK(registryKeyExists(HKEY_CURRENT_USER, uninstallKey, 0) == userKey);
+    CHECK(registryKeyExists(HKEY_LOCAL_MACHINE, uninstallKey, KEY_WOW64_32KEY) == machineKey32);
+    CHECK(registryKeyExists(HKEY_LOCAL_MACHINE, uninstallKey, KEY_WOW64_64KEY) == machineKey64);
+    // At most one folder per existing key
+    CHECK(folders.size() <= int(userKey) + int(machineKey32) + int(machineKey64));
+    for (const QString& folder: folders)
+    {
+        INFO(folder.toStdString());
+        CHECK(QDir::isAbsolutePath(folder));
+        CHECK_FALSE(folder.contains(QLatin1Char('"')));
+    }
+}
 #endif
 
 #ifdef Q_OS_LINUX

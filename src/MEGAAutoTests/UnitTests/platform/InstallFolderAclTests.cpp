@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QFile>
 #include <QProcess>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 
 #include <sddl.h>
@@ -270,6 +271,54 @@ TEST_CASE_METHOD(InstallFolderAclTests,
     CHECK_FALSE(InstallFolderAcl::canReset(nativePath(installation())));
     CHECK_FALSE(InstallFolderAcl::reset(nativePath(installation())));
     CHECK(hasExplicitInheritableEntry(installation(), WinRestrictedCodeSid));
+}
+
+TEST_CASE_METHOD(InstallFolderAclTests,
+                 "InstallFolderAcl::reset() refuses what is not an absolute folder")
+{
+    // An entry of its own, which a reset of the file would remove
+    const QString megasync(installation() + QLatin1String("/MEGAsync.exe"));
+    REQUIRE(grantRead(megasync, WinBuiltinGuestsSid, NO_INHERITANCE));
+
+    const auto checkRefused = [](const std::filesystem::path& refused)
+    {
+        CHECK_FALSE(InstallFolderAcl::canReset(refused));
+        CHECK_FALSE(InstallFolderAcl::reset(refused));
+    };
+
+    SECTION("an empty path")
+    {
+        checkRefused(std::filesystem::path());
+    }
+
+    SECTION("a relative path")
+    {
+        // Relative to the working directory, made the installation's parent meanwhile
+        const QString previousCurrent(QDir::currentPath());
+        REQUIRE(QDir::setCurrent(path(QLatin1String("."))));
+        const auto restoreCurrent(qScopeGuard(
+            [&previousCurrent]()
+            {
+                QDir::setCurrent(previousCurrent);
+            }));
+        REQUIRE(QFileInfo(QLatin1String("installation/MEGAsync.exe")).isFile());
+
+        checkRefused(std::filesystem::path(L"installation"));
+    }
+
+    SECTION("a file")
+    {
+        checkRefused(nativePath(megasync));
+    }
+
+    SECTION("a missing folder")
+    {
+        checkRefused(nativePath(path(QLatin1String("missing"))));
+    }
+
+    CHECK(ownEntryCount(installation()) == 2);
+    CHECK(hasExplicitInheritableEntry(installation(), WinRestrictedCodeSid));
+    CHECK(hasExplicitEntry(megasync, WinBuiltinGuestsSid));
 }
 
 TEST_CASE_METHOD(InstallFolderAclTests, "InstallFolderAcl::reset() refuses a protected folder")
