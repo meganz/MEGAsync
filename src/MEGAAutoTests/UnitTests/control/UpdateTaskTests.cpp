@@ -244,3 +244,116 @@ TEST_CASE_METHOD(InstallationPermissionsTests,
     CHECK(registeredThroughLink);
 }
 #endif
+
+#ifdef Q_OS_WINDOWS
+namespace
+{
+// Two installations of the running version, each with a file its keep-list does not name, and
+// the data folder the cleanup request is read from
+class PendingObsoleteCleanupTests
+{
+public:
+    PendingObsoleteCleanupTests()
+    {
+        REQUIRE(mTempDir.isValid());
+        REQUIRE(QDir(mTempDir.path()).mkpath(QLatin1String("data")));
+        for (const QString& folder: {installation(), otherInstallation()})
+        {
+            REQUIRE(QDir(folder).mkpath(QLatin1String(".")));
+            createFile(folder + QLatin1String("/MEGAsync.exe"));
+            createFile(folder + QLatin1String("/obsolete.dll"));
+        }
+    }
+
+protected:
+    QString installation() const
+    {
+        return mTempDir.filePath(QLatin1String("installation"));
+    }
+
+    QString otherInstallation() const
+    {
+        return mTempDir.filePath(QLatin1String("other"));
+    }
+
+    QString path(const QString& name) const
+    {
+        return mTempDir.filePath(name);
+    }
+
+    // Requests the sweep of the folder as an update to the running version schedules it,
+    // keeping the application binary only, then starts from the given executable
+    void runCleanup(const QString& scheduledFolder, const QString& runningExecutable) const
+    {
+        QFile request(path(QLatin1String("data/megasync.cleanup")));
+        REQUIRE(request.open(QIODevice::WriteOnly));
+        request.write("2\n");
+        request.write(QByteArray::number(Preferences::VERSION_CODE) + '\n');
+        request.write(QDir(scheduledFolder).absolutePath().toUtf8() + '\n');
+        request.write("MEGAsync.exe\nMEGAsync.exe\n");
+        request.close();
+
+        UpdateTask::runPendingObsoleteCleanup(path(QLatin1String("data")),
+                                              runningExecutable,
+                                              [](int, const QString&) {});
+    }
+
+private:
+    static void createFile(const QString& filePath)
+    {
+        QFile file(filePath);
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        file.close();
+    }
+
+    QTemporaryDir mTempDir;
+};
+} // namespace
+
+TEST_CASE_METHOD(PendingObsoleteCleanupTests,
+                 "runPendingObsoleteCleanup() sweeps the installation it runs from, also when "
+                 "started through a link")
+{
+    const QString linked(path(QLatin1String("linked")));
+    // mklink /J needs no privilege, unlike a symbolic link
+    if (QProcess::execute(QLatin1String("cmd"),
+                          {QLatin1String("/c"),
+                           QLatin1String("mklink"),
+                           QLatin1String("/J"),
+                           QDir::toNativeSeparators(linked),
+                           QDir::toNativeSeparators(installation())}) != 0)
+    {
+        SKIP("Unable to create a junction");
+    }
+
+    runCleanup(installation(), linked + QLatin1String("/MEGAsync.exe"));
+
+    // Removes the junction only, before QTemporaryDir cleans up
+    QDir().rmdir(linked);
+
+    CHECK_FALSE(QFile::exists(installation() + QLatin1String("/obsolete.dll")));
+    CHECK(QFile::exists(installation() + QLatin1String("/MEGAsync.exe")));
+}
+
+TEST_CASE_METHOD(PendingObsoleteCleanupTests,
+                 "runPendingObsoleteCleanup() leaves an installation it does not run from")
+{
+    SECTION("another installation of the same version")
+    {
+        runCleanup(otherInstallation(), installation() + QLatin1String("/MEGAsync.exe"));
+    }
+
+    SECTION("unknown running executable")
+    {
+        runCleanup(otherInstallation(), QString());
+    }
+
+    SECTION("running executable that does not exist")
+    {
+        runCleanup(otherInstallation(), path(QLatin1String("missing/MEGAsync.exe")));
+    }
+
+    CHECK(QFile::exists(otherInstallation() + QLatin1String("/obsolete.dll")));
+    CHECK(QFile::exists(otherInstallation() + QLatin1String("/MEGAsync.exe")));
+}
+#endif
