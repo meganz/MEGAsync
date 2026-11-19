@@ -727,9 +727,13 @@ FunctionEnd
       Rename "${INSTALLED}" $0
     ${EndIf}
     ${If} ${FileExists} "${INSTALLED}"
-      StrCpy $0 "${INSTALLED}"
+      ; Neither move succeeded: left in place, as the tree removal leaves what is still in
+      ; use. A deletion left for the next reboot is made by path and would apply to the file
+      ; a later installation puts at this name.
+      DetailPrint "Cannot move ${INSTALLED} away: left in place"
+    ${Else}
+      Delete /REBOOTOK $0
     ${EndIf}
-    Delete /REBOOTOK $0
   ${EndIf}
   Pop $0
 !macroend
@@ -1603,6 +1607,14 @@ Section Uninstall
 
 
 
+  ; The libraries below are removed with UnInstallLib in REBOOT_NOTPROTECTED mode, the one
+  ; place where a deletion may still be left for the next reboot by path within $INSTDIR.
+  ; NSIS first moves a library that is in use to a temporary name and schedules that copy,
+  ; which no later installation reuses; only when it cannot be moved either does it schedule
+  ; the original path, which would then apply to the file a later installation puts at that
+  ; name. MEGAsync and MEGAupdater are killed above, so these libraries are normally not in
+  ; use at this point; if that exception is ever hit, NOREBOOT_NOTPROTECTED leaves the file
+  ; in place instead, as the tree removal at the end does.
   ;QT5 files
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt5Core.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt5Gui.dll"
@@ -1851,8 +1863,9 @@ continueRemoving:
   un_obsolete_sweep_done:
 
   ; Try to remove what is possible from the main uninstaller process. Reparse-safe: never
-  ; follow a junction under $INSTDIR's (possibly user-writable) parent. Nothing is left for
-  ; the next reboot: what is still in use stays in place.
+  ; follow a junction under $INSTDIR's (possibly user-writable) parent. This removal leaves
+  ; nothing for the next reboot: what is still in use stays in place. The UnInstallLib calls
+  ; above are the documented exception.
   Push $R0
   StrCpy $R0 "$INSTDIR"
   Call un.RemoveTreeNoFollowNow
