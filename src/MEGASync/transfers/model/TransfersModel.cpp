@@ -1458,7 +1458,12 @@ void TransfersModel::getLinks(const QList<int> &rows)
 
         for (auto row : rows)
         {
+            // The row may no longer exist: transfers are removed while the caller holds rows
             auto d (getTransfer(row));
+            if (!d)
+            {
+                continue;
+            }
 
             std::unique_ptr<MegaNode> node(getNodeToOpenByRow(row));
 
