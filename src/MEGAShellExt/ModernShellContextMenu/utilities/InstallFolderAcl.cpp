@@ -45,6 +45,29 @@ bool isSameFolder(const std::filesystem::path& folder, const std::filesystem::pa
     return same || (error && std::filesystem::exists(systemFolder, existsError));
 }
 
+// `folder` without the \\?\ prefix of a final path (\\?\UNC\server\share becomes
+// \\server\share): the standard library would read the prefix as a root name of its own, and
+// \\?\C:\ as a path below it rather than a drive root
+std::filesystem::path withoutFinalPathPrefix(const std::filesystem::path& folder)
+{
+    const std::wstring& path(folder.native());
+    const std::wstring uncPrefix(L"\\\\?\\UNC\\");
+    const std::wstring prefix(L"\\\\?\\");
+    if (path.size() >= uncPrefix.size() && CompareStringOrdinal(path.c_str(),
+                                                                int(uncPrefix.size()),
+                                                                uncPrefix.c_str(),
+                                                                int(uncPrefix.size()),
+                                                                TRUE) == CSTR_EQUAL)
+    {
+        return std::filesystem::path(L"\\\\" + path.substr(uncPrefix.size()));
+    }
+    if (path.compare(0, prefix.size(), prefix) == 0)
+    {
+        return std::filesystem::path(path.substr(prefix.size()));
+    }
+    return folder;
+}
+
 // The final path of an open folder, names normalized (\\?\C:\...), or an empty string when it
 // cannot be read
 std::wstring finalPathOf(HANDLE handle)
@@ -198,7 +221,8 @@ namespace InstallFolderAcl
 {
 bool isSystemFolder(const std::filesystem::path& folder)
 {
-    if (!folder.has_relative_path())
+    // A drive root, also as reset() sees it: the final path of the open folder
+    if (!withoutFinalPathPrefix(folder).has_relative_path())
     {
         return true;
     }

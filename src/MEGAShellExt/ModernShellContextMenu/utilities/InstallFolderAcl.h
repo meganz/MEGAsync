@@ -10,7 +10,7 @@ namespace InstallFolderAcl
 {
 // Whether `folder` is a drive root or a known system or shared folder (ProgramData, the user's
 // AppData, the users' profiles, Program Files, Windows...), which must never get its permissions
-// reset. A comparison that fails counts as a match.
+// reset. A comparison that fails counts as a match. `folder` may be a final path (\\?\C:\...).
 bool isSystemFolder(const std::filesystem::path& folder);
 
 // Whether the existing `folder` is ProgramData or inside it, where all-users installations live,

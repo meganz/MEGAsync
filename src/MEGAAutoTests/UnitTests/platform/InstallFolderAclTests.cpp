@@ -168,6 +168,9 @@ TEST_CASE("InstallFolderAcl::isSystemFolder() recognises system and shared folde
     }
     CHECK(InstallFolderAcl::isSystemFolder(
         nativePath(qEnvironmentVariable("SystemDrive") + QLatin1String("\\"))));
+    // The drive root as reset() checks it: the final path of the open folder
+    CHECK(InstallFolderAcl::isSystemFolder(nativePath(
+        QLatin1String("\\\\?\\") + qEnvironmentVariable("SystemDrive") + QLatin1String("\\"))));
     // Another spelling of the same folder
     CHECK(InstallFolderAcl::isSystemFolder(
         nativePath(qEnvironmentVariable("ProgramData").toUpper() + QLatin1String("\\."))));
@@ -175,6 +178,8 @@ TEST_CASE("InstallFolderAcl::isSystemFolder() recognises system and shared folde
     QTemporaryDir tempDir;
     REQUIRE(tempDir.isValid());
     CHECK_FALSE(InstallFolderAcl::isSystemFolder(nativePath(tempDir.path())));
+    CHECK_FALSE(
+        InstallFolderAcl::isSystemFolder(nativePath(QLatin1String("\\\\?\\") + tempDir.path())));
 }
 
 TEST_CASE_METHOD(InstallFolderAclTests,
