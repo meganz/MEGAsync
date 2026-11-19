@@ -710,20 +710,27 @@ FunctionEnd
 ; Moves an installed shell extension away and deletes it, after a reboot if a process has it loaded.
 ; Moved first, so that a deletion pending a reboot does not hit the DLL installed in its place: to the
 ; temporary folder, else (another volume) within the installation folder, as UnInstallLib does.
+; Only from a real installation folder: nothing is moved or deleted through a link to another
+; location (0x400, FILE_ATTRIBUTE_REPARSE_POINT, is also set in the value returned when there is
+; no such folder).
 !macro RemoveShellExt INSTALLED
   Push $0
-  GetTempFileName $0
-  Delete $0
-  Rename "${INSTALLED}" $0
-  ${If} ${FileExists} "${INSTALLED}"
-    GetTempFileName $0 "$INSTDIR"
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR")i.r0'
+  IntOp $0 $0 & 0x400
+  ${If} $0 = 0
+    GetTempFileName $0
     Delete $0
     Rename "${INSTALLED}" $0
+    ${If} ${FileExists} "${INSTALLED}"
+      GetTempFileName $0 "$INSTDIR"
+      Delete $0
+      Rename "${INSTALLED}" $0
+    ${EndIf}
+    ${If} ${FileExists} "${INSTALLED}"
+      StrCpy $0 "${INSTALLED}"
+    ${EndIf}
+    Delete /REBOOTOK $0
   ${EndIf}
-  ${If} ${FileExists} "${INSTALLED}"
-    StrCpy $0 "${INSTALLED}"
-  ${EndIf}
-  Delete /REBOOTOK $0
   Pop $0
 !macroend
 
@@ -926,6 +933,56 @@ FunctionEnd
 ; For the installation folder itself: a deletion left for the next reboot would apply to the
 ; file a later installation puts at the same path.
 !insertmacro DEF_RemoveTreeNoFollow "un." "RemoveTreeNoFollowNow" "un_now_" ""
+
+; Removes every link (junction, symbolic link, mount point) found in the tree in $R0, at any
+; depth: the link itself, without listing or changing what it points to. Files and real
+; folders are left in place. A root that is itself a link is neither listed nor removed.
+Function un.RemoveLinksNoFollow
+  Push $R1
+  Push $R2
+  Push $R3
+  Push $R4
+
+  System::Call 'kernel32::GetFileAttributesW(w "$R0")i.R4'
+  IntCmp $R4 -1 un_rlnf_exit ; invalid/gone: nothing to do
+  IntOp $R4 $R4 & 0x400
+  IntCmp $R4 0 un_rlnf_scan un_rlnf_scan un_rlnf_exit
+
+  un_rlnf_scan:
+  ClearErrors
+  FindFirst $R1 $R2 "$R0\*"
+  IfErrors un_rlnf_exit
+  un_rlnf_loop:
+    StrCmp $R2 "" un_rlnf_done
+    StrCmp $R2 "." un_rlnf_next
+    StrCmp $R2 ".." un_rlnf_next
+    StrCpy $R3 "$R0\$R2"
+    System::Call 'kernel32::GetFileAttributesW(w "$R3")i.R4'
+    IntCmp $R4 -1 un_rlnf_next
+    IntOp $R4 $R4 & 0x400
+    IntCmp $R4 0 un_rlnf_child un_rlnf_child un_rlnf_link
+  un_rlnf_child:
+    IfFileExists "$R3\*.*" 0 un_rlnf_next
+      Push $R0
+      StrCpy $R0 $R3
+      Call un.RemoveLinksNoFollow
+      Pop $R0
+      Goto un_rlnf_next
+  un_rlnf_link:
+    ; Neither is recursive: a link to a folder is removed by RMDir, one to a file by Delete.
+    RMDir "$R3"
+    Delete "$R3"
+  un_rlnf_next:
+    FindNext $R1 $R2
+    Goto un_rlnf_loop
+  un_rlnf_done:
+  FindClose $R1
+  un_rlnf_exit:
+  Pop $R4
+  Pop $R3
+  Pop $R2
+  Pop $R1
+FunctionEnd
 
 !macro CleanInstallDirectory
 !ifndef BUILD_UNINSTALLER
@@ -1459,6 +1516,12 @@ Function un.onInit
     StrCpy $0 0
 cleanup_wait:
     Sleep 1000
+    ; Nothing is deleted through an installation folder that is a link to another location:
+    ; only the link is removed, below.
+    System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR")i.R1'
+    IntCmp $R1 -1 cleanup_done
+    IntOp $R1 $R1 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
+    IntCmp $R1 0 0 0 cleanup_done
     ClearErrors
     Delete "$INSTDIR\${UNINSTALLER_NAME}"
     IfErrors cleanup_retry cleanup_done
@@ -1510,10 +1573,30 @@ Section Uninstall
   Sleep 3000
 
   !insertmacro MUI_STARTMENU_GETFOLDER "Application" $ICONS_GROUP
-  Delete "$INSTDIR\${PRODUCT_NAME}.url"
 
-  ;Shell extension(s)
+  ; The files below are removed by name, from the installation folder and from subfolders of
+  ; it, so none of these folders may be a link to another location. The links found in the
+  ; installation folder are removed first, as links: what they point to is left untouched.
+  Push $R0
+  StrCpy $R0 "$INSTDIR"
+  Call un.RemoveLinksNoFollow
+  Pop $R0
+
+  ;Shell extension(s): unregistered in any case, their files removed from a real folder only
   !insertmacro UnregisterInstalledShellExts
+
+  ; When the installation folder itself is a link, nothing is deleted through it: only the
+  ; link is removed, by un.RemoveTreeNoFollowNow below, and the rest (registry, shortcuts...)
+  ; is uninstalled as usual.
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR")i.r0'
+  IntCmp $0 -1 un_install_dir_not_reparse
+  IntOp $0 $0 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
+  IntCmp $0 0 un_install_dir_not_reparse
+    DetailPrint "The installation folder $INSTDIR is a link to another location: only the link is removed"
+    Goto un_install_dir_files_done
+  un_install_dir_not_reparse:
+
+  Delete "$INSTDIR\${PRODUCT_NAME}.url"
   Delete "$INSTDIR\MEGAShellExtX64.msix"
   Delete "$INSTDIR\ShellExtX64.msix"
   Delete "$INSTDIR\ShellExtX32.msix"
@@ -1722,6 +1805,7 @@ Section Uninstall
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\libssl-3.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\libcrypto-3.dll"
 
+  un_install_dir_files_done:
   !insertmacro GetUninstalledAppMode
   !insertmacro CheckHKLMUninstallInfo
   
