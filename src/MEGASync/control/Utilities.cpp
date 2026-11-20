@@ -1790,11 +1790,11 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
                                      nullptr);
     if (probeHandle == INVALID_HANDLE_VALUE)
     {
+        const DWORD openError = GetLastError();
         // We cannot tell whether this failed for an ordinary reason or because the path was
         // just replaced, so do NOT fall back to a recursive path-based delete here: only the
         // non-recursive removal at exit applies.
-        logRefusal(
-            QString::fromUtf8("cannot open the probe folder (error %1)").arg(GetLastError()));
+        logRefusal(QString::fromUtf8("cannot open the probe folder (error %1)").arg(openError));
         return caseSensitivity;
     }
 
@@ -1928,8 +1928,7 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
     caseSensitivity = (lowerFd >= 0 && upperFd >= 0) ? Qt::CaseSensitive : Qt::CaseInsensitive;
 
     // Unlink only the names we just exclusively created ourselves, and only if the name still
-    // resolves to the exact inode our descriptor refers to, matching the ownership and access
-    // checks already verified above.
+    // resolves to the exact inode our descriptor refers to.
     auto unlinkOwned = [probeFd](int createdFd, const char* name)
     {
         if (createdFd < 0)

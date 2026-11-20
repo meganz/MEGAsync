@@ -1613,8 +1613,8 @@ Section Uninstall
   ; which no later installation reuses; only when it cannot be moved either does it schedule
   ; the original path, which would then apply to the file a later installation puts at that
   ; name. MEGAsync and MEGAupdater are killed above, so these libraries are normally not in
-  ; use at this point; if that exception is ever hit, NOREBOOT_NOTPROTECTED leaves the file
-  ; in place instead, as the tree removal at the end does.
+  ; use at this point. NOREBOOT_NOTPROTECTED would leave such a file in place instead, as the
+  ; tree removal at the end does.
   ;QT5 files
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt5Core.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt5Gui.dll"
