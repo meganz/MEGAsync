@@ -475,7 +475,6 @@ FunctionEnd
 Function un.RemoveMegaShortcuts
   Delete "$SMPROGRAMS\$ICONS_GROUP\Uninstall.lnk"
   Delete "$SMPROGRAMS\$ICONS_GROUP\MEGA Website.lnk"
-  Delete "$INSTDIR\MEGA Website.url"
   Delete "$DESKTOP\MEGAsync.lnk"
   Delete "$SMPROGRAMS\$ICONS_GROUP\MEGAsync.lnk"
   System::Call 'shell32::SHGetSpecialFolderPath(i $HWNDPARENT, t .r1, i ${CSIDL_STARTUP}, i0)i.r0'
@@ -1601,6 +1600,8 @@ Section Uninstall
   un_install_dir_not_reparse:
 
   Delete "$INSTDIR\${PRODUCT_NAME}.url"
+  ; The website shortcut the Start menu entry opens, kept in the installation folder
+  Delete "$INSTDIR\MEGA Website.url"
   Delete "$INSTDIR\MEGAShellExtX64.msix"
   Delete "$INSTDIR\ShellExtX64.msix"
   Delete "$INSTDIR\ShellExtX32.msix"
