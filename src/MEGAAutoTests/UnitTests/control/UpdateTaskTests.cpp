@@ -222,6 +222,51 @@ TEST_CASE_METHOD(InstallationPermissionsTests,
 }
 
 TEST_CASE_METHOD(InstallationPermissionsTests,
+                 "makeInstallationPubliclyReadable() makes the installation readable by all users, "
+                 "not what a junction in it points to")
+{
+    const QString dll(installFromUpdate(QLatin1String("ShellExtX64.dll")));
+    const QString qmlFile(installFromUpdate(QLatin1String("qml/Main.qml")));
+
+    // User data that a junction in the installation points to
+    const QString userData(path(QLatin1String("user-data")));
+    REQUIRE(QDir(userData).mkpath(QLatin1String("deeper")));
+    const QString privateFile(userData + QLatin1String("/deeper/private.txt"));
+    QFile file(privateFile);
+    REQUIRE(file.open(QIODevice::WriteOnly));
+    file.close();
+
+    const QString junction(path(QLatin1String("installation/linked")));
+    // mklink /J needs no privilege, unlike a symbolic link
+    if (QProcess::execute(QLatin1String("cmd"),
+                          {QLatin1String("/c"),
+                           QLatin1String("mklink"),
+                           QLatin1String("/J"),
+                           QDir::toNativeSeparators(junction),
+                           QDir::toNativeSeparators(userData)}) != 0)
+    {
+        SKIP("Unable to create a junction");
+    }
+    // Removes the junction only, before QTemporaryDir cleans up
+    const auto removeJunction(qScopeGuard(
+        [&junction]()
+        {
+            QDir().rmdir(junction);
+        }));
+
+    // ShellExtX64.dll, qml and qml/Main.qml
+    CHECK(UpdateTask::makeInstallationPubliclyReadable(installation()) == 3);
+
+    CHECK(hasExplicitEntry(dll, WinBuiltinUsersSid));
+    CHECK(hasExplicitEntry(path(QLatin1String("installation/qml")), WinBuiltinUsersSid));
+    CHECK(hasExplicitEntry(qmlFile, WinBuiltinUsersSid));
+    // Nothing behind the junction, at any depth
+    CHECK_FALSE(hasExplicitEntry(userData, WinBuiltinUsersSid));
+    CHECK_FALSE(hasExplicitEntry(userData + QLatin1String("/deeper"), WinBuiltinUsersSid));
+    CHECK_FALSE(hasExplicitEntry(privateFile, WinBuiltinUsersSid));
+}
+
+TEST_CASE_METHOD(InstallationPermissionsTests,
                  "canRepairInstallationPermissions() recognises the registered installation "
                  "through a link")
 {

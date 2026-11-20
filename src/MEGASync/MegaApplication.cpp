@@ -756,11 +756,9 @@ void MegaApplication::initialize()
     if (isPublic && prevVersion <= 3104 && preferences->canUpdate(appPath))
     {
         megaApi->log(MegaApi::LOG_LEVEL_INFO, QString::fromUtf8("Fixing permissions for other users in the computer").toUtf8().constData());
-        QDirIterator it (appDirPath, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
-        while (it.hasNext())
-        {
-            Platform::getInstance()->makePubliclyReadable(QDir::toNativeSeparators(it.next()));
-        }
+        // Not through a link in the installation folder: what it points to is not the
+        // installation's
+        UpdateTask::makeInstallationPubliclyReadable(appDirPath);
     }
 
     // Updaters before 7.0.0 left the files they installed with the update folder's permissions,

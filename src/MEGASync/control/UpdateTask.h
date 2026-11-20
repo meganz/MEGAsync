@@ -53,6 +53,11 @@ public:
                                               int* failedCount,
                                               QStringList* failedSamples = nullptr);
 
+    // Makes every item under `installationFolder`, not the folder itself, readable by all users.
+    // Links are skipped, as by inheritInstallationPermissions(). Returns the number of items
+    // changed.
+    static int makeInstallationPubliclyReadable(const QString& installationFolder);
+
     // Whether to run inheritInstallationPermissions() at this start: if it never ran, and after
     // a version whose updater left the permissions it found (back to it, then updated again).
     // `previousRunVersion` is the version that ran before this one, 0 if unknown.

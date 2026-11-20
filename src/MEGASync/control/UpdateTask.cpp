@@ -154,6 +154,41 @@ bool samePath(const QString& first, const QString& second)
            0;
 }
 
+// Visits every item under `installationFolder`, not the folder itself, without visiting or
+// entering links: what they point to is outside the installation. An explicit walk, as in
+// sweepObsoleteFiles: QDirIterator(Subdirectories) would follow junctions and mount points out
+// of the installation.
+void forEachInstallationItem(const QString& installationFolder,
+                             const std::function<void(const QFileInfo&)>& visit)
+{
+    QStringList pendingFolders{installationFolder};
+    while (!pendingFolders.isEmpty())
+    {
+        const QString folder(pendingFolders.takeLast());
+        // Checked again before listing it: it may have been replaced by a link since
+        if (folder != installationFolder && isLinkEntry(QFileInfo(folder)))
+        {
+            continue;
+        }
+
+        const QFileInfoList entries = QDir(folder).entryInfoList(
+            QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+        for (const QFileInfo& info: entries)
+        {
+            if (isLinkEntry(info))
+            {
+                continue;
+            }
+
+            visit(info);
+            if (info.isDir())
+            {
+                pendingFolders.append(info.absoluteFilePath());
+            }
+        }
+    }
+}
+
 // Single owner of the backup-folder naming scheme: initialCleanup() prunes these
 // folders by prefix, so the creation sites must never drift from the constants.
 QString timestampedFolderName(const QString& prefix)
@@ -1037,27 +1072,10 @@ int UpdateTask::inheritInstallationPermissions(const QString& installationFolder
     int failed = 0;
     const QDir installation(installationFolder);
 
-    // Explicit walk, as in sweepObsoleteFiles: QDirIterator(Subdirectories) would follow
-    // junctions and mount points out of the installation
-    QStringList pendingFolders{installationFolder};
-    while (!pendingFolders.isEmpty())
-    {
-        const QString folder(pendingFolders.takeLast());
-        // Checked again before listing it: it may have been replaced by a link since
-        if (folder != installationFolder && isLinkEntry(QFileInfo(folder)))
+    forEachInstallationItem(
+        installationFolder,
+        [&](const QFileInfo& info)
         {
-            continue;
-        }
-
-        const QFileInfoList entries = QDir(folder).entryInfoList(
-            QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
-        for (const QFileInfo& info: entries)
-        {
-            if (isLinkEntry(info))
-            {
-                continue;
-            }
-
             const QString item(QDir::toNativeSeparators(info.absoluteFilePath()));
             if (Platform::getInstance()->inheritParentPermissions(item))
             {
@@ -1076,19 +1094,28 @@ int UpdateTask::inheritInstallationPermissions(const QString& installationFolder
                     failedSamples->append(installation.relativeFilePath(info.absoluteFilePath()));
                 }
             }
-
-            if (info.isDir())
-            {
-                pendingFolders.append(info.absoluteFilePath());
-            }
-        }
-    }
+        });
 
     if (failedCount)
     {
         *failedCount = failed;
     }
     return repairedCount;
+}
+
+int UpdateTask::makeInstallationPubliclyReadable(const QString& installationFolder)
+{
+    int changedCount = 0;
+    forEachInstallationItem(installationFolder,
+                            [&changedCount](const QFileInfo& info)
+                            {
+                                if (Platform::getInstance()->makePubliclyReadable(
+                                        QDir::toNativeSeparators(info.absoluteFilePath())))
+                                {
+                                    changedCount++;
+                                }
+                            });
+    return changedCount;
 }
 
 void UpdateTask::addToSignature(QString value)
