@@ -16,6 +16,7 @@
 
 #ifdef _WIN32
 #include <filesystem>
+#include <optional>
 #include <windows.h>
 #endif
 
@@ -117,6 +118,75 @@ std::string resolvedUpdatePublicKey()
 bool isLinkEntry(const QFileInfo& info)
 {
     return info.isSymbolicLink() || info.isJunction();
+}
+
+#ifdef _WIN32
+// Whether two paths name the same existing file or folder, by identity (volume and file ID, as
+// std::filesystem::equivalent compares them), so that a link or a short name in either path
+// makes no difference: QFileInfo::canonicalFilePath() resolves neither on Windows. No value
+// when it cannot be told: a path is empty, names nothing or cannot be opened.
+std::optional<bool> sameByIdentity(const QString& first, const QString& second)
+{
+    if (first.isEmpty() || second.isEmpty())
+    {
+        return std::nullopt;
+    }
+
+    std::error_code error;
+    const bool same = std::filesystem::equivalent(std::filesystem::path(first.toStdWString()),
+                                                  std::filesystem::path(second.toStdWString()),
+                                                  error);
+    return error ? std::nullopt : std::optional<bool>(same);
+}
+#endif
+
+// Whether two paths name the same file or folder. On Windows, by identity when they exist (see
+// sameByIdentity). Otherwise as paths, case-insensitively.
+bool samePath(const QString& first, const QString& second)
+{
+#ifdef _WIN32
+    if (const std::optional<bool> same = sameByIdentity(first, second))
+    {
+        return *same;
+    }
+#endif
+    return QString::compare(QDir::cleanPath(first), QDir::cleanPath(second), Qt::CaseInsensitive) ==
+           0;
+}
+
+// Visits every item under `installationFolder`, not the folder itself, without visiting or
+// entering links: what they point to is outside the installation. An explicit walk, as in
+// sweepObsoleteFiles: QDirIterator(Subdirectories) would follow junctions and mount points out
+// of the installation.
+void forEachInstallationItem(const QString& installationFolder,
+                             const std::function<void(const QFileInfo&)>& visit)
+{
+    QStringList pendingFolders{installationFolder};
+    while (!pendingFolders.isEmpty())
+    {
+        const QString folder(pendingFolders.takeLast());
+        // Checked again before listing it: it may have been replaced by a link since
+        if (folder != installationFolder && isLinkEntry(QFileInfo(folder)))
+        {
+            continue;
+        }
+
+        const QFileInfoList entries = QDir(folder).entryInfoList(
+            QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+        for (const QFileInfo& info: entries)
+        {
+            if (isLinkEntry(info))
+            {
+                continue;
+            }
+
+            visit(info);
+            if (info.isDir())
+            {
+                pendingFolders.append(info.absoluteFilePath());
+            }
+        }
+    }
 }
 
 // Single owner of the backup-folder naming scheme: initialCleanup() prunes these
@@ -803,12 +873,22 @@ void UpdateTask::runPendingObsoleteCleanup(const QString& dataPath,
 
     // The recorded folder must be the installation this process is running from: a
     // stale or corrupted request naming another (same-version) installation must not
-    // sweep it. Canonicalization resolves symlinks and relative components on both
-    // sides; an empty runningExecutablePath (platform lookup failed) skips the sweep.
+    // sweep it. On Windows the two executables are compared by identity, so that links,
+    // short names and relative components on either side make no difference; elsewhere
+    // canonicalization resolves them. An empty runningExecutablePath (platform lookup
+    // failed) or an executable that cannot be resolved skips the sweep: the paths are
+    // never compared as plain text here.
+#ifdef _WIN32
+    const bool runningInstallation =
+        sameByIdentity(appFolder.filePath(appMarker), runningExecutablePath).value_or(false);
+#else
     const QString recordedExecutable = QFileInfo(appFolder.filePath(appMarker)).canonicalFilePath();
     const QString runningExecutable = QFileInfo(runningExecutablePath).canonicalFilePath();
-    if (recordedExecutable.isEmpty() || runningExecutable.isEmpty() ||
-        QString::compare(recordedExecutable, runningExecutable, Qt::CaseInsensitive) != 0)
+    const bool runningInstallation =
+        !recordedExecutable.isEmpty() && !runningExecutable.isEmpty() &&
+        QString::compare(recordedExecutable, runningExecutable, Qt::CaseInsensitive) == 0;
+#endif
+    if (!runningInstallation)
     {
         logger(MegaApi::LOG_LEVEL_WARNING,
                QString::fromUtf8("Skipping obsolete file cleanup: the request does not target "
@@ -965,27 +1045,6 @@ bool UpdateTask::canRepairInstallationPermissions(const QString& installationFol
         return false;
     };
 
-    // Whether two paths name the same folder. On Windows, by identity when they exist (volume and
-    // file ID, as std::filesystem::equivalent compares them), so that a link or a short name in
-    // either path makes no difference: QFileInfo::canonicalFilePath() resolves neither there.
-    // Otherwise as paths, case-insensitively.
-    const auto sameFolder = [](const QString& first, const QString& second)
-    {
-#ifdef _WIN32
-        std::error_code error;
-        const bool same = std::filesystem::equivalent(std::filesystem::path(first.toStdWString()),
-                                                      std::filesystem::path(second.toStdWString()),
-                                                      error);
-        if (!error)
-        {
-            return same;
-        }
-#endif
-        return QString::compare(QDir::cleanPath(first),
-                                QDir::cleanPath(second),
-                                Qt::CaseInsensitive) == 0;
-    };
-
     if (installationFolder.isEmpty())
     {
         return refused("no folder");
@@ -995,13 +1054,12 @@ bool UpdateTask::canRepairInstallationPermissions(const QString& installationFol
         return refused("not registered by the installer");
     }
 
-    const bool registered =
-        std::any_of(registeredFolders.cbegin(),
-                    registeredFolders.cend(),
-                    [&installationFolder, &sameFolder](const QString& registeredFolder)
-                    {
-                        return sameFolder(installationFolder, registeredFolder);
-                    });
+    const bool registered = std::any_of(registeredFolders.cbegin(),
+                                        registeredFolders.cend(),
+                                        [&installationFolder](const QString& registeredFolder)
+                                        {
+                                            return samePath(installationFolder, registeredFolder);
+                                        });
     return registered || refused("not the registered installation");
 }
 
@@ -1014,27 +1072,10 @@ int UpdateTask::inheritInstallationPermissions(const QString& installationFolder
     int failed = 0;
     const QDir installation(installationFolder);
 
-    // Explicit walk, as in sweepObsoleteFiles: QDirIterator(Subdirectories) would follow
-    // junctions and mount points out of the installation
-    QStringList pendingFolders{installationFolder};
-    while (!pendingFolders.isEmpty())
-    {
-        const QString folder(pendingFolders.takeLast());
-        // Checked again before listing it: it may have been replaced by a link since
-        if (folder != installationFolder && isLinkEntry(QFileInfo(folder)))
+    forEachInstallationItem(
+        installationFolder,
+        [&](const QFileInfo& info)
         {
-            continue;
-        }
-
-        const QFileInfoList entries = QDir(folder).entryInfoList(
-            QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
-        for (const QFileInfo& info: entries)
-        {
-            if (isLinkEntry(info))
-            {
-                continue;
-            }
-
             const QString item(QDir::toNativeSeparators(info.absoluteFilePath()));
             if (Platform::getInstance()->inheritParentPermissions(item))
             {
@@ -1053,19 +1094,28 @@ int UpdateTask::inheritInstallationPermissions(const QString& installationFolder
                     failedSamples->append(installation.relativeFilePath(info.absoluteFilePath()));
                 }
             }
-
-            if (info.isDir())
-            {
-                pendingFolders.append(info.absoluteFilePath());
-            }
-        }
-    }
+        });
 
     if (failedCount)
     {
         *failedCount = failed;
     }
     return repairedCount;
+}
+
+int UpdateTask::makeInstallationPubliclyReadable(const QString& installationFolder)
+{
+    int changedCount = 0;
+    forEachInstallationItem(installationFolder,
+                            [&changedCount](const QFileInfo& info)
+                            {
+                                if (Platform::getInstance()->makePubliclyReadable(
+                                        QDir::toNativeSeparators(info.absoluteFilePath())))
+                                {
+                                    changedCount++;
+                                }
+                            });
+    return changedCount;
 }
 
 void UpdateTask::addToSignature(QString value)

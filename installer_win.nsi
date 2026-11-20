@@ -475,7 +475,6 @@ FunctionEnd
 Function un.RemoveMegaShortcuts
   Delete "$SMPROGRAMS\$ICONS_GROUP\Uninstall.lnk"
   Delete "$SMPROGRAMS\$ICONS_GROUP\MEGA Website.lnk"
-  Delete "$INSTDIR\MEGA Website.url"
   Delete "$DESKTOP\MEGAsync.lnk"
   Delete "$SMPROGRAMS\$ICONS_GROUP\MEGAsync.lnk"
   System::Call 'shell32::SHGetSpecialFolderPath(i $HWNDPARENT, t .r1, i ${CSIDL_STARTUP}, i0)i.r0'
@@ -710,20 +709,31 @@ FunctionEnd
 ; Moves an installed shell extension away and deletes it, after a reboot if a process has it loaded.
 ; Moved first, so that a deletion pending a reboot does not hit the DLL installed in its place: to the
 ; temporary folder, else (another volume) within the installation folder, as UnInstallLib does.
+; Only from a real installation folder: nothing is moved or deleted through a link to another
+; location (0x400, FILE_ATTRIBUTE_REPARSE_POINT, is also set in the value returned when there is
+; no such folder).
 !macro RemoveShellExt INSTALLED
   Push $0
-  GetTempFileName $0
-  Delete $0
-  Rename "${INSTALLED}" $0
-  ${If} ${FileExists} "${INSTALLED}"
-    GetTempFileName $0 "$INSTDIR"
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR")i.r0'
+  IntOp $0 $0 & 0x400
+  ${If} $0 = 0
+    GetTempFileName $0
     Delete $0
     Rename "${INSTALLED}" $0
+    ${If} ${FileExists} "${INSTALLED}"
+      GetTempFileName $0 "$INSTDIR"
+      Delete $0
+      Rename "${INSTALLED}" $0
+    ${EndIf}
+    ${If} ${FileExists} "${INSTALLED}"
+      ; Neither move succeeded: left in place, as the tree removal leaves what is still in
+      ; use. A deletion left for the next reboot is made by path and would apply to the file
+      ; a later installation puts at this name.
+      DetailPrint "Cannot move ${INSTALLED} away: left in place"
+    ${Else}
+      Delete /REBOOTOK $0
+    ${EndIf}
   ${EndIf}
-  ${If} ${FileExists} "${INSTALLED}"
-    StrCpy $0 "${INSTALLED}"
-  ${EndIf}
-  Delete /REBOOTOK $0
   Pop $0
 !macroend
 
@@ -854,10 +864,14 @@ FunctionEnd
 ; junctions and deletes their target - dangerous for any tree under a user-writable parent
 ; such as the "MEGAsync.obsolete.*" sweep under %ProgramData%). Defined via a macro so the
 ; installer (RemoveTreeNoFollow) and the uninstaller (un.RemoveTreeNoFollow) share one
-; implementation; UN prefixes the function name, UNL the labels (kept distinct so both
+; implementation; UN prefixes the function name, UNL the labels (kept distinct so the
 ; instantiations can be compiled together without colliding).
-!macro DEF_RemoveTreeNoFollow UN UNL
-Function ${UN}RemoveTreeNoFollow
+; REBOOTOK is "/REBOOTOK", or "" for the variant that schedules nothing (NAME then differs):
+; a deletion on reboot is made by path, so it is only for trees under a name that no later
+; installation uses, such as "MEGAsync.obsolete.*". Without it, locked entries are left in
+; place, as "RMDir /r" leaves them.
+!macro DEF_RemoveTreeNoFollow UN NAME UNL REBOOTOK
+Function ${UN}${NAME}
   Push $R1
   Push $R2
   Push $R3
@@ -869,8 +883,8 @@ Function ${UN}RemoveTreeNoFollow
   IntOp $R4 $R4 & 0x400
   IntCmp $R4 0 ${UNL}rtnf_scan ${UNL}rtnf_scan ${UNL}rtnf_root_reparse
   ${UNL}rtnf_root_reparse:
-    RMDir /REBOOTOK "$R0"
-    Delete /REBOOTOK "$R0"
+    RMDir ${REBOOTOK} "$R0"
+    Delete ${REBOOTOK} "$R0"
     Goto ${UNL}rtnf_exit
 
   ${UNL}rtnf_scan:
@@ -890,23 +904,23 @@ Function ${UN}RemoveTreeNoFollow
     IfFileExists "$R3\*.*" 0 ${UNL}rtnf_file
       Push $R0
       StrCpy $R0 $R3
-      Call ${UN}RemoveTreeNoFollow
+      Call ${UN}${NAME}
       Pop $R0
-      RMDir /REBOOTOK "$R3" ; remove the now-empty subdir
+      RMDir ${REBOOTOK} "$R3" ; remove the now-empty subdir
       Goto ${UNL}rtnf_next
   ${UNL}rtnf_reparse:
     ; Junction/symlink: drop the link, never recurse into the target.
-    RMDir /REBOOTOK "$R3"
-    Delete /REBOOTOK "$R3"
+    RMDir ${REBOOTOK} "$R3"
+    Delete ${REBOOTOK} "$R3"
     Goto ${UNL}rtnf_next
   ${UNL}rtnf_file:
-    Delete /REBOOTOK "$R3"
+    Delete ${REBOOTOK} "$R3"
   ${UNL}rtnf_next:
     FindNext $R1 $R2
     Goto ${UNL}rtnf_loop
   ${UNL}rtnf_done:
   FindClose $R1
-  RMDir /REBOOTOK "$R0" ; remove the emptied root dir
+  RMDir ${REBOOTOK} "$R0" ; remove the emptied root dir
   ${UNL}rtnf_exit:
   Pop $R4
   Pop $R3
@@ -916,9 +930,62 @@ FunctionEnd
 !macroend
 
 !ifndef BUILD_UNINSTALLER
-!insertmacro DEF_RemoveTreeNoFollow "" ""
+!insertmacro DEF_RemoveTreeNoFollow "" "RemoveTreeNoFollow" "" "/REBOOTOK"
 !endif
-!insertmacro DEF_RemoveTreeNoFollow "un." "un_"
+!insertmacro DEF_RemoveTreeNoFollow "un." "RemoveTreeNoFollow" "un_" "/REBOOTOK"
+; For the installation folder itself: a deletion left for the next reboot would apply to the
+; file a later installation puts at the same path.
+!insertmacro DEF_RemoveTreeNoFollow "un." "RemoveTreeNoFollowNow" "un_now_" ""
+
+; Removes every link (junction, symbolic link, mount point) found in the tree in $R0, at any
+; depth: the link itself, without listing or changing what it points to. Files and real
+; folders are left in place. A root that is itself a link is neither listed nor removed.
+Function un.RemoveLinksNoFollow
+  Push $R1
+  Push $R2
+  Push $R3
+  Push $R4
+
+  System::Call 'kernel32::GetFileAttributesW(w "$R0")i.R4'
+  IntCmp $R4 -1 un_rlnf_exit ; invalid/gone: nothing to do
+  IntOp $R4 $R4 & 0x400
+  IntCmp $R4 0 un_rlnf_scan un_rlnf_scan un_rlnf_exit
+
+  un_rlnf_scan:
+  ClearErrors
+  FindFirst $R1 $R2 "$R0\*"
+  IfErrors un_rlnf_exit
+  un_rlnf_loop:
+    StrCmp $R2 "" un_rlnf_done
+    StrCmp $R2 "." un_rlnf_next
+    StrCmp $R2 ".." un_rlnf_next
+    StrCpy $R3 "$R0\$R2"
+    System::Call 'kernel32::GetFileAttributesW(w "$R3")i.R4'
+    IntCmp $R4 -1 un_rlnf_next
+    IntOp $R4 $R4 & 0x400
+    IntCmp $R4 0 un_rlnf_child un_rlnf_child un_rlnf_link
+  un_rlnf_child:
+    IfFileExists "$R3\*.*" 0 un_rlnf_next
+      Push $R0
+      StrCpy $R0 $R3
+      Call un.RemoveLinksNoFollow
+      Pop $R0
+      Goto un_rlnf_next
+  un_rlnf_link:
+    ; Neither is recursive: a link to a folder is removed by RMDir, one to a file by Delete.
+    RMDir "$R3"
+    Delete "$R3"
+  un_rlnf_next:
+    FindNext $R1 $R2
+    Goto un_rlnf_loop
+  un_rlnf_done:
+  FindClose $R1
+  un_rlnf_exit:
+  Pop $R4
+  Pop $R3
+  Pop $R2
+  Pop $R1
+FunctionEnd
 
 !macro CleanInstallDirectory
 !ifndef BUILD_UNINSTALLER
@@ -1452,6 +1519,12 @@ Function un.onInit
     StrCpy $0 0
 cleanup_wait:
     Sleep 1000
+    ; Nothing is deleted through an installation folder that is a link to another location:
+    ; only the link is removed, below.
+    System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR")i.R1'
+    IntCmp $R1 -1 cleanup_done
+    IntOp $R1 $R1 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
+    IntCmp $R1 0 0 0 cleanup_done
     ClearErrors
     Delete "$INSTDIR\${UNINSTALLER_NAME}"
     IfErrors cleanup_retry cleanup_done
@@ -1459,7 +1532,13 @@ cleanup_retry:
     IntOp $0 $0 + 1
     IntCmp $0 10 cleanup_done cleanup_wait cleanup_wait
 cleanup_done:
-    RMDir /r "$INSTDIR"
+    ; Reparse-safe delete: $INSTDIR's parent can be user-writable, so an entry under it
+    ; is not guaranteed to be a plain directory. Never follow it with raw RMDir /r.
+    ; Nothing is left for the next reboot: what is still in use stays in place.
+    Push $R0
+    StrCpy $R0 "$INSTDIR"
+    Call un.RemoveTreeNoFollowNow
+    Pop $R0
     Quit
   ${EndIf}
   !insertmacro MULTIUSER_UNINIT
@@ -1497,16 +1576,46 @@ Section Uninstall
   Sleep 3000
 
   !insertmacro MUI_STARTMENU_GETFOLDER "Application" $ICONS_GROUP
-  Delete "$INSTDIR\${PRODUCT_NAME}.url"
 
-  ;Shell extension(s)
+  ; The files below are removed by name, from the installation folder and from subfolders of
+  ; it, so none of these folders may be a link to another location. The links found in the
+  ; installation folder are removed first, as links: what they point to is left untouched.
+  Push $R0
+  StrCpy $R0 "$INSTDIR"
+  Call un.RemoveLinksNoFollow
+  Pop $R0
+
+  ;Shell extension(s): unregistered in any case, their files removed from a real folder only
   !insertmacro UnregisterInstalledShellExts
+
+  ; When the installation folder itself is a link, nothing is deleted through it: only the
+  ; link is removed, by un.RemoveTreeNoFollowNow below, and the rest (registry, shortcuts...)
+  ; is uninstalled as usual.
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR")i.r0'
+  IntCmp $0 -1 un_install_dir_not_reparse
+  IntOp $0 $0 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
+  IntCmp $0 0 un_install_dir_not_reparse
+    DetailPrint "The installation folder $INSTDIR is a link to another location: only the link is removed"
+    Goto un_install_dir_files_done
+  un_install_dir_not_reparse:
+
+  Delete "$INSTDIR\${PRODUCT_NAME}.url"
+  ; The website shortcut the Start menu entry opens, kept in the installation folder
+  Delete "$INSTDIR\MEGA Website.url"
   Delete "$INSTDIR\MEGAShellExtX64.msix"
   Delete "$INSTDIR\ShellExtX64.msix"
   Delete "$INSTDIR\ShellExtX32.msix"
 
 
 
+  ; The libraries below are removed with UnInstallLib in REBOOT_NOTPROTECTED mode, the one
+  ; place where a deletion may still be left for the next reboot by path within $INSTDIR.
+  ; NSIS first moves a library that is in use to a temporary name and schedules that copy,
+  ; which no later installation reuses; only when it cannot be moved either does it schedule
+  ; the original path, which would then apply to the file a later installation puts at that
+  ; name. MEGAsync and MEGAupdater are killed above, so these libraries are normally not in
+  ; use at this point. NOREBOOT_NOTPROTECTED would leave such a file in place instead, as the
+  ; tree removal at the end does.
   ;QT5 files
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt5Core.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt5Gui.dll"
@@ -1709,6 +1818,7 @@ Section Uninstall
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\libssl-3.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\libcrypto-3.dll"
 
+  un_install_dir_files_done:
   !insertmacro GetUninstalledAppMode
   !insertmacro CheckHKLMUninstallInfo
   
@@ -1753,8 +1863,14 @@ continueRemoving:
     FindClose $R3
   un_obsolete_sweep_done:
 
-  ; Try to remove what is possible from the main uninstaller process
-  RMDir /r "$INSTDIR"
+  ; Try to remove what is possible from the main uninstaller process. Reparse-safe: never
+  ; follow a junction under $INSTDIR's (possibly user-writable) parent. This removal leaves
+  ; nothing for the next reboot: what is still in use stays in place. The UnInstallLib calls
+  ; above are the documented exception.
+  Push $R0
+  StrCpy $R0 "$INSTDIR"
+  Call un.RemoveTreeNoFollowNow
+  Pop $R0
 
   ; Run a temporary copy only for the final cleanup once this process exits
   InitPluginsDir

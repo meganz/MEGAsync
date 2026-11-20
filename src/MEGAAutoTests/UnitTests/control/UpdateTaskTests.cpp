@@ -67,9 +67,13 @@ TEST_CASE("canRepairInstallationPermissions() walks only the registered installa
 #ifdef Q_OS_WINDOWS
 #include "platform/WindowsAclTestUtils.h"
 
+#include <QByteArrayList>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QProcess>
+#include <QRegularExpression>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 
 using namespace WindowsAclTestUtils;
@@ -218,6 +222,51 @@ TEST_CASE_METHOD(InstallationPermissionsTests,
 }
 
 TEST_CASE_METHOD(InstallationPermissionsTests,
+                 "makeInstallationPubliclyReadable() makes the installation readable by all users, "
+                 "not what a junction in it points to")
+{
+    const QString dll(installFromUpdate(QLatin1String("ShellExtX64.dll")));
+    const QString qmlFile(installFromUpdate(QLatin1String("qml/Main.qml")));
+
+    // User data that a junction in the installation points to
+    const QString userData(path(QLatin1String("user-data")));
+    REQUIRE(QDir(userData).mkpath(QLatin1String("deeper")));
+    const QString privateFile(userData + QLatin1String("/deeper/private.txt"));
+    QFile file(privateFile);
+    REQUIRE(file.open(QIODevice::WriteOnly));
+    file.close();
+
+    const QString junction(path(QLatin1String("installation/linked")));
+    // mklink /J needs no privilege, unlike a symbolic link
+    if (QProcess::execute(QLatin1String("cmd"),
+                          {QLatin1String("/c"),
+                           QLatin1String("mklink"),
+                           QLatin1String("/J"),
+                           QDir::toNativeSeparators(junction),
+                           QDir::toNativeSeparators(userData)}) != 0)
+    {
+        SKIP("Unable to create a junction");
+    }
+    // Removes the junction only, before QTemporaryDir cleans up
+    const auto removeJunction(qScopeGuard(
+        [&junction]()
+        {
+            QDir().rmdir(junction);
+        }));
+
+    // ShellExtX64.dll, qml and qml/Main.qml
+    CHECK(UpdateTask::makeInstallationPubliclyReadable(installation()) == 3);
+
+    CHECK(hasExplicitEntry(dll, WinBuiltinUsersSid));
+    CHECK(hasExplicitEntry(path(QLatin1String("installation/qml")), WinBuiltinUsersSid));
+    CHECK(hasExplicitEntry(qmlFile, WinBuiltinUsersSid));
+    // Nothing behind the junction, at any depth
+    CHECK_FALSE(hasExplicitEntry(userData, WinBuiltinUsersSid));
+    CHECK_FALSE(hasExplicitEntry(userData + QLatin1String("/deeper"), WinBuiltinUsersSid));
+    CHECK_FALSE(hasExplicitEntry(privateFile, WinBuiltinUsersSid));
+}
+
+TEST_CASE_METHOD(InstallationPermissionsTests,
                  "canRepairInstallationPermissions() recognises the registered installation "
                  "through a link")
 {
@@ -232,15 +281,378 @@ TEST_CASE_METHOD(InstallationPermissionsTests,
     {
         SKIP("Unable to create a junction");
     }
+    // Removes the junction only, before QTemporaryDir cleans up
+    const auto removeJunction(qScopeGuard(
+        [&linked]()
+        {
+            QDir().rmdir(linked);
+        }));
 
-    const bool runFromLink(UpdateTask::canRepairInstallationPermissions(linked, {installation()}));
-    const bool registeredThroughLink(
-        UpdateTask::canRepairInstallationPermissions(installation(), {linked}));
+    SECTION("run from the link, or registered through it")
+    {
+        CHECK(UpdateTask::canRepairInstallationPermissions(linked, {installation()}));
+        CHECK(UpdateTask::canRepairInstallationPermissions(installation(), {linked}));
+    }
+
+    SECTION("another existing folder")
+    {
+        QString reason;
+        CHECK_FALSE(UpdateTask::canRepairInstallationPermissions(path(QLatin1String("update")),
+                                                                 {installation()},
+                                                                 &reason));
+        CHECK(reason == QLatin1String("not the registered installation"));
+        CHECK_FALSE(
+            UpdateTask::canRepairInstallationPermissions(path(QLatin1String("update")), {linked}));
+    }
+}
+#endif
+
+#ifdef Q_OS_WINDOWS
+namespace
+{
+// Two installations of the running version, each with a file its keep-list does not name, and
+// the data folder the cleanup request is read from
+class PendingObsoleteCleanupTests
+{
+public:
+    PendingObsoleteCleanupTests()
+    {
+        REQUIRE(mTempDir.isValid());
+        REQUIRE(QDir(mTempDir.path()).mkpath(QLatin1String("data")));
+        for (const QString& folder: {installation(), otherInstallation()})
+        {
+            REQUIRE(QDir(folder).mkpath(QLatin1String(".")));
+            createFile(folder + QLatin1String("/MEGAsync.exe"));
+            createFile(folder + QLatin1String("/obsolete.dll"));
+        }
+    }
+
+protected:
+    QString installation() const
+    {
+        return mTempDir.filePath(QLatin1String("installation"));
+    }
+
+    QString otherInstallation() const
+    {
+        return mTempDir.filePath(QLatin1String("other"));
+    }
+
+    QString path(const QString& name) const
+    {
+        return mTempDir.filePath(name);
+    }
+
+    QString requestPath() const
+    {
+        return path(QLatin1String("data/megasync.cleanup"));
+    }
+
+    // The request lines an update to the running version writes for the folder: format version,
+    // version code, folder, application binary marker, then the keep-list (the binary only)
+    static QByteArrayList cleanupRequest(const QString& scheduledFolder)
+    {
+        return {QByteArray("2"),
+                QByteArray::number(Preferences::VERSION_CODE),
+                QDir(scheduledFolder).absolutePath().toUtf8(),
+                QByteArray("MEGAsync.exe"),
+                QByteArray("MEGAsync.exe")};
+    }
+
+    // Writes the request, then starts from the given executable. Returns the messages logged.
+    QStringList runRequest(const QByteArrayList& lines, const QString& runningExecutable) const
+    {
+        QFile request(requestPath());
+        REQUIRE(request.open(QIODevice::WriteOnly));
+        for (const QByteArray& line: lines)
+        {
+            request.write(line + '\n');
+        }
+        request.close();
+
+        QStringList messages;
+        UpdateTask::runPendingObsoleteCleanup(path(QLatin1String("data")),
+                                              runningExecutable,
+                                              [&messages](int, const QString& message)
+                                              {
+                                                  messages.append(message);
+                                              });
+        return messages;
+    }
+
+    // Requests the sweep of the folder as an update to the running version schedules it,
+    // keeping the application binary only, then starts from the given executable. Returns the
+    // messages logged.
+    QStringList runCleanup(const QString& scheduledFolder, const QString& runningExecutable) const
+    {
+        return runRequest(cleanupRequest(scheduledFolder), runningExecutable);
+    }
+
+    // The obsolete file backups in the data folder
+    QStringList backupFolders() const
+    {
+        const QDir data(path(QLatin1String("data")));
+        QStringList folders;
+        for (const QString& name:
+             data.entryList({Preferences::OBSOLETE_BACKUP_FOLDER_NAME + QLatin1String("_*")},
+                            QDir::Dirs | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot))
+        {
+            folders.append(data.absoluteFilePath(name));
+        }
+        return folders;
+    }
+
+    // The files in the obsolete file backups, relative to their backup, sorted
+    QStringList backedUpFiles() const
+    {
+        QStringList files;
+        for (const QString& folder: backupFolders())
+        {
+            QDirIterator iterator(folder,
+                                  QDir::Files | QDir::Hidden | QDir::System,
+                                  QDirIterator::Subdirectories);
+            while (iterator.hasNext())
+            {
+                files.append(QDir(folder).relativeFilePath(iterator.next()));
+            }
+        }
+        files.sort();
+        return files;
+    }
+
+    static void createFile(const QString& filePath)
+    {
+        REQUIRE(QFileInfo(filePath).dir().mkpath(QLatin1String(".")));
+        QFile file(filePath);
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        file.close();
+    }
+
+private:
+    QTemporaryDir mTempDir;
+};
+} // namespace
+
+TEST_CASE_METHOD(PendingObsoleteCleanupTests,
+                 "runPendingObsoleteCleanup() sweeps the installation it runs from, also when "
+                 "started through a link")
+{
+    const QString linked(path(QLatin1String("linked")));
+    // mklink /J needs no privilege, unlike a symbolic link
+    if (QProcess::execute(QLatin1String("cmd"),
+                          {QLatin1String("/c"),
+                           QLatin1String("mklink"),
+                           QLatin1String("/J"),
+                           QDir::toNativeSeparators(linked),
+                           QDir::toNativeSeparators(installation())}) != 0)
+    {
+        SKIP("Unable to create a junction");
+    }
+
+    runCleanup(installation(), linked + QLatin1String("/MEGAsync.exe"));
 
     // Removes the junction only, before QTemporaryDir cleans up
     QDir().rmdir(linked);
 
-    CHECK(runFromLink);
-    CHECK(registeredThroughLink);
+    CHECK_FALSE(QFile::exists(installation() + QLatin1String("/obsolete.dll")));
+    CHECK(QFile::exists(installation() + QLatin1String("/MEGAsync.exe")));
+}
+
+TEST_CASE_METHOD(PendingObsoleteCleanupTests,
+                 "runPendingObsoleteCleanup() leaves an installation it does not run from")
+{
+    SECTION("another installation of the same version")
+    {
+        runCleanup(otherInstallation(), installation() + QLatin1String("/MEGAsync.exe"));
+    }
+
+    SECTION("unknown running executable")
+    {
+        runCleanup(otherInstallation(), QString());
+    }
+
+    SECTION("running executable that does not exist")
+    {
+        runCleanup(otherInstallation(), path(QLatin1String("missing/MEGAsync.exe")));
+    }
+
+    CHECK(QFile::exists(otherInstallation() + QLatin1String("/obsolete.dll")));
+    CHECK(QFile::exists(otherInstallation() + QLatin1String("/MEGAsync.exe")));
+}
+
+TEST_CASE_METHOD(PendingObsoleteCleanupTests,
+                 "runPendingObsoleteCleanup() and canRepairInstallationPermissions() recognise the "
+                 "installation through a short name")
+{
+    const std::wstring longPath(QDir::toNativeSeparators(installation()).toStdWString());
+    std::wstring shortPath(MAX_PATH, L'\0');
+    const DWORD length(GetShortPathNameW(longPath.c_str(),
+                                         shortPath.data(),
+                                         static_cast<DWORD>(shortPath.size())));
+    REQUIRE(length > 0);
+    REQUIRE(length < shortPath.size());
+    shortPath.resize(length);
+    const QString shortInstallation(QDir::fromNativeSeparators(QString::fromStdWString(shortPath)));
+    if (shortInstallation.compare(installation(), Qt::CaseInsensitive) == 0)
+    {
+        SKIP("No short names on this volume");
+    }
+
+    CHECK(UpdateTask::canRepairInstallationPermissions(shortInstallation, {installation()}));
+    CHECK(UpdateTask::canRepairInstallationPermissions(installation(), {shortInstallation}));
+
+    QStringList messages;
+    SECTION("running from the short name")
+    {
+        messages = runCleanup(installation(), shortInstallation + QLatin1String("/MEGAsync.exe"));
+    }
+
+    SECTION("scheduled with the short name")
+    {
+        messages = runCleanup(shortInstallation, installation() + QLatin1String("/MEGAsync.exe"));
+    }
+
+    INFO(messages.join(QLatin1Char('\n')).toStdString());
+    CHECK_FALSE(QFile::exists(installation() + QLatin1String("/obsolete.dll")));
+    CHECK(QFile::exists(installation() + QLatin1String("/MEGAsync.exe")));
+}
+
+TEST_CASE_METHOD(PendingObsoleteCleanupTests,
+                 "runPendingObsoleteCleanup() leaves a link in the installation and what it points "
+                 "to")
+{
+    const QString userData(path(QLatin1String("user-data")));
+    const QString privateFile(userData + QLatin1String("/private.txt"));
+    createFile(privateFile);
+
+    const QString junction(installation() + QLatin1String("/linked"));
+    // mklink /J needs no privilege, unlike a symbolic link
+    if (QProcess::execute(QLatin1String("cmd"),
+                          {QLatin1String("/c"),
+                           QLatin1String("mklink"),
+                           QLatin1String("/J"),
+                           QDir::toNativeSeparators(junction),
+                           QDir::toNativeSeparators(userData)}) != 0)
+    {
+        SKIP("Unable to create a junction");
+    }
+    // Removes the junction only, before QTemporaryDir cleans up: where it was created, and in
+    // the backup in case the sweep moved it
+    const auto removeJunction(qScopeGuard(
+        [this, &junction]()
+        {
+            QDir().rmdir(junction);
+            for (const QString& folder: backupFolders())
+            {
+                QDir().rmdir(folder + QLatin1String("/linked"));
+            }
+        }));
+
+    const QStringList messages(
+        runCleanup(installation(), installation() + QLatin1String("/MEGAsync.exe")));
+    const QStringList backedUp(backedUpFiles());
+
+    INFO(messages.join(QLatin1Char('\n')).toStdString());
+    INFO("Backed up: " << backedUp.join(QLatin1String(", ")).toStdString());
+    CHECK(QFileInfo(junction).isJunction());
+    CHECK(QFile::exists(privateFile));
+    CHECK(messages.contains(QLatin1String("Leaving non-installation link in place: linked")));
+    CHECK(messages.contains(
+        QLatin1String("Obsolete install file cleanup completed. Files removed: 1, skipped: 1")));
+    // Only the obsolete file was moved, nothing from the link's target
+    CHECK(backedUp == QStringList{QLatin1String("obsolete.dll")});
+}
+
+TEST_CASE_METHOD(PendingObsoleteCleanupTests,
+                 "runPendingObsoleteCleanup() skips a file in use without copying it")
+{
+    // QFile does not share delete access, so the file cannot be moved while it is open
+    QFile inUse(installation() + QLatin1String("/obsolete.dll"));
+    REQUIRE(inUse.open(QIODevice::ReadOnly));
+
+    const QStringList messages(
+        runCleanup(installation(), installation() + QLatin1String("/MEGAsync.exe")));
+    inUse.close();
+    const QStringList backedUp(backedUpFiles());
+
+    INFO(messages.join(QLatin1Char('\n')).toStdString());
+    INFO("Backed up: " << backedUp.join(QLatin1String(", ")).toStdString());
+    CHECK(QFile::exists(installation() + QLatin1String("/obsolete.dll")));
+    CHECK(backedUp.isEmpty());
+    // The rename's own error (ERROR_SHARING_VIOLATION), not the one of a copy fallback
+    CHECK_FALSE(
+        messages
+            .filter(QRegularExpression(QLatin1String(
+                "^Error moving obsolete file .*/obsolete\\.dll to backup .*\\(error 32\\)$")))
+            .isEmpty());
+    CHECK(messages.contains(
+        QLatin1String("Obsolete install file cleanup completed. Files removed: 0, skipped: 1")));
+}
+
+TEST_CASE_METHOD(PendingObsoleteCleanupTests,
+                 "runPendingObsoleteCleanup() moves obsolete files to the backup and prunes "
+                 "emptied folders")
+{
+    createFile(installation() + QLatin1String("/old/sub/a.dll"));
+
+    const QStringList messages(
+        runCleanup(installation(), installation() + QLatin1String("/MEGAsync.exe")));
+    const QStringList backedUp(backedUpFiles());
+
+    INFO(messages.join(QLatin1Char('\n')).toStdString());
+    INFO("Backed up: " << backedUp.join(QLatin1String(", ")).toStdString());
+    CHECK_FALSE(QFileInfo::exists(installation() + QLatin1String("/old")));
+    CHECK(QFile::exists(installation() + QLatin1String("/MEGAsync.exe")));
+    CHECK(backedUp == QStringList({QLatin1String("obsolete.dll"), QLatin1String("old/sub/a.dll")}));
+    CHECK(messages.contains(
+        QLatin1String("Obsolete install file cleanup completed. Files removed: 2, skipped: 0")));
+}
+
+TEST_CASE_METHOD(PendingObsoleteCleanupTests,
+                 "runPendingObsoleteCleanup() discards a request it cannot trust")
+{
+    QByteArrayList lines(cleanupRequest(installation()));
+    QString runningExecutable(installation() + QLatin1String("/MEGAsync.exe"));
+    QString reason;
+
+    SECTION("another format version")
+    {
+        lines[0] = QByteArray("1");
+        reason = QLatin1String("unsupported pending cleanup file format");
+    }
+
+    SECTION("scheduled by another version")
+    {
+        lines[1] = QByteArray::number(Preferences::VERSION_CODE - 1);
+        reason = QLatin1String("scheduled by version");
+    }
+
+    SECTION("a marker outside the installation")
+    {
+        // Present, named in the keep-list and the running executable: only its form is refused
+        createFile(path(QLatin1String("MEGAsync.exe")));
+        lines[3] = QByteArray("../MEGAsync.exe");
+        lines[4] = QByteArray("../MEGAsync.exe");
+        runningExecutable = path(QLatin1String("MEGAsync.exe"));
+        reason = QLatin1String("unexpected installation path");
+    }
+
+    SECTION("a marker the keep-list does not name")
+    {
+        lines[4] = QByteArray("other.dll");
+        reason = QLatin1String("unexpected installation path");
+    }
+
+    const QStringList messages(runRequest(lines, runningExecutable));
+    const QStringList backedUp(backedUpFiles());
+
+    INFO(messages.join(QLatin1Char('\n')).toStdString());
+    INFO("Backed up: " << backedUp.join(QLatin1String(", ")).toStdString());
+    CHECK(QFile::exists(installation() + QLatin1String("/obsolete.dll")));
+    CHECK(QFile::exists(installation() + QLatin1String("/MEGAsync.exe")));
+    CHECK(backedUp.isEmpty());
+    // Consumed all the same
+    CHECK_FALSE(QFile::exists(requestPath()));
+    CHECK_FALSE(messages.filter(reason).isEmpty());
 }
 #endif
