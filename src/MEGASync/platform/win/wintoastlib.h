@@ -98,6 +98,47 @@ namespace WinToastLib {
         std::wstring                        _attributionText;
     };
 
+    // The Start Menu shortcut that carries the app's identity (AppUserModelID): Windows matches the
+    // running app to it, for toasts and the taskbar. The caller initializes COM.
+    enum class ShellLinkCheck
+    {
+        NotFound, // no shortcut at that path
+        Unreadable, // there, but it cannot be read
+        Matches, // carries the app's identity
+        OtherId, // carries no identity, or another one
+    };
+
+    // Reads the shortcut without asking for write access: a shortcut for all users is read-only
+    // for other users. `error` receives why it is unreadable.
+    ShellLinkCheck checkShellLink(const std::wstring& path,
+                                  const std::wstring& aumi,
+                                  HRESULT* error = nullptr);
+
+    // Gives the shortcut the app's identity, keeping the rest. Fails when this user may not change
+    // the shortcut.
+    HRESULT setShellLinkAppUserModelId(const std::wstring& path, const std::wstring& aumi);
+
+    struct ShellLinkResolution
+    {
+        enum class Outcome
+        {
+            Valid, // a shortcut carries the identity: nothing changed
+            Repaired, // a shortcut was given the identity
+            NotRepairable, // none carries the identity, and this user may change none of them
+            NotFound, // no shortcut
+        };
+        Outcome outcome = Outcome::NotFound;
+        // The shortcut concerned, but for NotFound
+        std::wstring path;
+        // Why it could not be read or changed (NotRepairable)
+        HRESULT error = S_OK;
+    };
+
+    // The first of `candidates`, in order of preference, that carries the identity, without
+    // changing anything; else the first one this user may change, given the identity.
+    ShellLinkResolution resolveShellLink(const std::vector<std::wstring>& candidates,
+                                         const std::wstring& aumi);
+
     class WinToast {
     public:
         WinToast(void);
@@ -141,7 +182,6 @@ namespace WinToastLib {
         std::map<INT64, EventRegistrationToken>         _dismissedTokens;
         std::map<INT64, EventRegistrationToken>         _failedTokens;
 
-        HRESULT     validateShellLinkHelper(_Out_ bool& wasChanged);
         HRESULT		createShellLinkHelper();
         HRESULT		setImageFieldHelper(_In_ IXmlDocument *xml, _In_ const std::wstring& path);
         HRESULT     setAudioFieldHelper(_In_ IXmlDocument *xml, _In_ const std::wstring& path, _In_opt_ WinToastTemplate::AudioOption option = WinToastTemplate::AudioOption::Default);
