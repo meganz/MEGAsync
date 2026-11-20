@@ -40,6 +40,7 @@ set(UNIT_TEST_FILES
     TestSingletons.h
     ScaleFactorManagerTests.cpp
     control/ConnectivityMonitorTests.cpp
+    control/LocalFileFolderAttributesTests.cpp
     control/TransferBatchTests.cpp
     control/TransferRemainingTimeTests.cpp
     control/RegistryHiveReaderTests.cpp
