@@ -461,12 +461,87 @@ ${If} $ICONS_GROUP == ""
 ${EndIf}
 FunctionEnd
 
+; The app's identity (AppUserModelID), as Notificator.cpp sets it on the running process: Windows
+; matches the process to the shortcut that carries it, for desktop notifications and the taskbar
+!define APP_USER_MODEL_ID "MegaLimited.MEGAsync"
+!define CLSID_ShellLink "{00021401-0000-0000-C000-000000000046}"
+!define IID_IShellLinkW "{000214F9-0000-0000-C000-000000000046}"
+!define IID_IPersistFile "{0000010B-0000-0000-C000-000000000046}"
+!define IID_IPropertyStore "{886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99}"
+; PKEY_AppUserModel_ID is this format ID with property ID 5
+!define FMTID_AppUserModel "{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"
+
+; Gives a shortcut the app's identity. CreateShortCut cannot set it, so through COM: the shortcut
+; loaded by IShellLinkW's IPersistFile (Load: method 5, STGM_READWRITE), the ID set as a VT_LPWSTR
+; (31) value through IPropertyStore (SetValue: 6, Commit: 7), saved back (IPersistFile::Save: 6).
+; The app checks it at start, but cannot change a shortcut for all users: the installer must set
+; it. A failure is only reported: the shortcut works without it.
+!macro SetShortcutAppUserModelId LINK
+  Push $0
+  Push $1
+  Push $2
+  Push $3
+  Push $4
+  Push $5
+  Push $6
+  StrCpy $1 0
+  StrCpy $2 0
+  StrCpy $3 0
+  System::Call 'ole32::CoCreateInstance(g "${CLSID_ShellLink}", p 0, i 1, g "${IID_IShellLinkW}", *p .r1) i .r0'
+  ${If} $0 = 0
+    System::Call '$1->0(g "${IID_IPersistFile}", *p .r2) i .r0'
+  ${EndIf}
+  ${If} $0 = 0
+    System::Call '$2->5(w "${LINK}", i 2) i .r0'
+  ${EndIf}
+  ${If} $0 = 0
+    System::Call '$1->0(g "${IID_IPropertyStore}", *p .r3) i .r0'
+  ${EndIf}
+  ${If} $0 = 0
+    ; The ID, the PROPERTYKEY and the PROPVARIANT pointing to the ID
+    System::Call '*(&w64 "${APP_USER_MODEL_ID}") p .r4'
+    System::Call '*(&g16 "${FMTID_AppUserModel}", i 5) p .r5'
+    System::Call '*(&i2 31, &i2 0, &i2 0, &i2 0, p r4, p 0) p .r6'
+    System::Call '$3->6(p r5, p r6) i .r0'
+    ${If} $0 = 0
+      System::Call '$3->7() i .r0'
+    ${EndIf}
+    ${If} $0 = 0
+      System::Call '$2->6(p 0, i 1) i .r0'
+    ${EndIf}
+    System::Free $6
+    System::Free $5
+    System::Free $4
+  ${EndIf}
+  ${If} $3 P<> 0
+    System::Call '$3->2()'
+  ${EndIf}
+  ${If} $2 P<> 0
+    System::Call '$2->2()'
+  ${EndIf}
+  ${If} $1 P<> 0
+    System::Call '$1->2()'
+  ${EndIf}
+  ${If} $0 <> 0
+    DetailPrint "Setting the app's identity on ${LINK} failed ($0)"
+  ${EndIf}
+  Pop $6
+  Pop $5
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
+!macroend
+
 Function CreateShortCuts
  !insertmacro MUI_STARTMENU_WRITE_BEGIN Application
   CreateDirectory "$SMPROGRAMS\$ICONS_GROUP"
   CreateShortCut "$SMPROGRAMS\$ICONS_GROUP\Uninstall.lnk" "$INSTDIR\${UNINSTALLER_NAME}"
   CreateShortCut "$SMPROGRAMS\$ICONS_GROUP\MEGAsync.lnk" "$INSTDIR\MEGAsync.exe"
+  !insertmacro SetShortcutAppUserModelId "$SMPROGRAMS\$ICONS_GROUP\MEGAsync.lnk"
   CreateShortCut "$DESKTOP\MEGAsync.lnk" "$INSTDIR\MEGAsync.exe"
+  !insertmacro SetShortcutAppUserModelId "$DESKTOP\MEGAsync.lnk"
   WriteIniStr "$INSTDIR\MEGA Website.url" "InternetShortcut" "URL" "${PRODUCT_WEB_SITE}"
   CreateShortCut "$SMPROGRAMS\$ICONS_GROUP\MEGA Website.lnk" "$INSTDIR\MEGA Website.url" "" "$INSTDIR\MEGAsync.exe" 1
   !insertmacro MUI_STARTMENU_WRITE_END
