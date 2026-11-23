@@ -601,9 +601,14 @@ void raiseHwndToForeground(HWND hwnd)
     // the taskbar button. Qt5 used to force the activation; Qt6 no longer does. Attaching our
     // input queue to the current foreground thread makes Windows treat the call as coming from
     // the active app, so the foreground change is allowed.
-    const DWORD foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+    // Not if the foreground app is not responding: with the input queues attached, the calls
+    // below would wait for it, freezing our GUI thread. The plain calls are still made, and at
+    // worst only flash the taskbar button.
+    const HWND foregroundWindow = GetForegroundWindow();
+    const DWORD foregroundThread = GetWindowThreadProcessId(foregroundWindow, nullptr);
     const DWORD currentThread = GetCurrentThreadId();
     const bool attached = foregroundThread != 0 && foregroundThread != currentThread &&
+                          !IsHungAppWindow(foregroundWindow) &&
                           AttachThreadInput(currentThread, foregroundThread, TRUE);
 
     BringWindowToTop(hwnd);

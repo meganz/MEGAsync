@@ -3213,6 +3213,33 @@ void MegaApplication::startingUpload()
 
 void MegaApplication::ConnectServerSignals(HTTPServer* server)
 {
+    // These requests come from the webclient, while the browser owns the foreground: let the
+    // dialogs they open take it. Connected first, to run before the slots opening the dialogs.
+    const auto allowForegroundRaise = [this, server](auto... serverSignals)
+    {
+        (connect(
+             server,
+             serverSignals,
+             this,
+             []()
+             {
+                 DialogOpener::allowForegroundRaise();
+             },
+             Qt::QueuedConnection),
+         ...);
+    };
+    allowForegroundRaise(&HTTPServer::onLinkReceived,
+                         &HTTPServer::onExternalDownloadRequested,
+                         &HTTPServer::onExternalDownloadRequestFinished,
+                         &HTTPServer::onExternalFileUploadRequested,
+                         &HTTPServer::onExternalFolderUploadRequested,
+                         &HTTPServer::onExternalFileFolderUploadRequested,
+                         &HTTPServer::onExternalFolderSyncRequested,
+                         &HTTPServer::onExternalOpenTransferManagerRequested,
+                         &HTTPServer::onExternalShowInFolderRequested,
+                         &HTTPServer::onExternalAddBackup,
+                         &HTTPServer::onExternalDownloadSetRequested);
+
     connect(server, &HTTPServer::onLinkReceived, this, &MegaApplication::externalLinkDownload, Qt::QueuedConnection);
     connect(server, &HTTPServer::onExternalDownloadRequested, this, &MegaApplication::externalDownload, Qt::QueuedConnection);
     connect(server, &HTTPServer::onExternalDownloadRequestFinished, this, &MegaApplication::processDownloads, Qt::QueuedConnection);
@@ -4995,18 +5022,9 @@ void MegaApplication::processDownloads()
         return;
     }
 
-    // A request coming from the webclient is triggered while the browser owns the foreground.
-    // Unlike Qt5, Qt6 no longer forces the window activation, so the dialog can stay behind;
-    // we force it to the foreground only in that case.
-    const bool fromHTTPServer = qobject_cast<HTTPServer*>(sender()) != nullptr;
-
     auto downloadFolderSelector = new DownloadFromMegaDialog(preferences->downloadFolder());
     DialogOpener::showDialog<DownloadFromMegaDialog, TransferManager>(downloadFolderSelector, false, this, &MegaApplication::onDownloadFromMegaFinished);
 
-    if (fromHTTPServer)
-    {
-        Platform::getInstance()->raiseToForeground(downloadFolderSelector);
-    }
     emit meaningfulInteraction();
 }
 
@@ -5343,6 +5361,9 @@ void MegaApplication::uploadWithPiTagTrigger(const QStringList& newUploadQueue,
 // Called when the user wants to upload a list of files and/or folders from the shell
 void MegaApplication::shellUpload(const QQueue<QString>& newUploadQueue)
 {
+    // Requested from the file manager, which owns the foreground: see ConnectServerSignals().
+    DialogOpener::allowForegroundRaise();
+
     if (appfinished)
     {
         return;
@@ -5359,6 +5380,9 @@ void MegaApplication::shellUpload(const QQueue<QString>& newUploadQueue)
 
 void MegaApplication::shellBackup(QStringList newBackupList)
 {
+    // Requested from the file manager, which owns the foreground: see ConnectServerSignals().
+    DialogOpener::allowForegroundRaise();
+
     if (appfinished)
     {
         return;
@@ -5377,6 +5401,9 @@ void MegaApplication::shellBackup(QStringList newBackupList)
 
 void MegaApplication::shellSync(QString localFolder)
 {
+    // Requested from the file manager, which owns the foreground: see ConnectServerSignals().
+    DialogOpener::allowForegroundRaise();
+
     if (appfinished)
     {
         return;
@@ -5396,6 +5423,9 @@ void MegaApplication::shellSync(QString localFolder)
 
 void MegaApplication::shellExport(QQueue<QString> newExportQueue)
 {
+    // Requested from the file manager, which owns the foreground: see ConnectServerSignals().
+    DialogOpener::allowForegroundRaise();
+
     if (appfinished || !megaApi->isLoggedIn())
     {
         return;
