@@ -74,7 +74,6 @@
 #include <QFontDatabase>
 #include <QFuture>
 #include <QNetworkProxy>
-#include <QScreen>
 #include <QSettings>
 #include <QTranslator>
 
@@ -248,11 +247,6 @@ MegaApplication::MegaApplication(int& argc, char** argv):
 
     logToStdout |= args.contains(QLatin1String("--debug"));
 
-#endif
-
-#ifdef _WIN32
-    connect(this, SIGNAL(screenAdded(QScreen*)), this, SLOT(changeDisplay(QScreen*)));
-    connect(this, SIGNAL(screenRemoved(QScreen*)), this, SLOT(changeDisplay(QScreen*)));
 #endif
 
     setQuitOnLastWindowClosed(false);
@@ -4780,26 +4774,6 @@ void MegaApplication::changeState()
     }
     updateTrayIconMenu();
 }
-
-#ifdef _WIN32
-void MegaApplication::changeDisplay(QScreen*)
-{
-    MegaApi::log(MegaApi::LOG_LEVEL_DEBUG, QString::fromUtf8("DISPLAY CHANGED").toUtf8().constData());
-
-    if (infoDialog)
-    {
-        infoDialog->setWindowFlags(Qt::FramelessWindowHint);
-        infoDialog->setWindowFlags(Qt::FramelessWindowHint | Qt::Popup);
-    }
-    if (mTransferManager && mTransferManager->isVisible())
-    {
-        //hack to force qt to reconsider zoom/sizes/etc ...
-        //this closes the window
-        mTransferManager->setWindowFlags(Qt::Window);
-        mTransferManager->setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
-    }
-}
-#endif
 
 void MegaApplication::updateTrayIconMenu()
 {
