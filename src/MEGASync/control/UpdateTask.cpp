@@ -1034,6 +1034,7 @@ bool UpdateTask::needsInstallationPermissionsRepair(bool repairedBefore, int pre
 
 bool UpdateTask::canRepairInstallationPermissions(const QString& installationFolder,
                                                   const QStringList& registeredFolders,
+                                                  const QString& defaultPerUserFolder,
                                                   QString* reason)
 {
     const auto refused = [reason](const char* why)
@@ -1048,6 +1049,12 @@ bool UpdateTask::canRepairInstallationPermissions(const QString& installationFol
     if (installationFolder.isEmpty())
     {
         return refused("no folder");
+    }
+    // An installation made by a standard user with an installer before 6.3, then updated in-app,
+    // is registered nowhere
+    if (!defaultPerUserFolder.isEmpty() && samePath(installationFolder, defaultPerUserFolder))
+    {
+        return true;
     }
     if (registeredFolders.isEmpty())
     {

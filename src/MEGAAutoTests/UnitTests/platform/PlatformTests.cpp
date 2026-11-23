@@ -545,6 +545,21 @@ TEST_CASE("registeredInstallationFolders() only reads the registry")
         CHECK_FALSE(folder.contains(QLatin1Char('"')));
     }
 }
+
+TEST_CASE("defaultPerUserInstallationFolder() is where the per-user installers install")
+{
+    ensurePlatformCreated();
+    const QString localAppData(qEnvironmentVariable("LOCALAPPDATA"));
+    REQUIRE_FALSE(localAppData.isEmpty());
+
+    const QString folder(Platform::getInstance()->defaultPerUserInstallationFolder());
+
+    INFO(folder.toStdString());
+    CHECK(QDir::isAbsolutePath(folder));
+    CHECK(
+        QDir::cleanPath(folder).compare(QDir::cleanPath(localAppData + QLatin1String("/MEGAsync")),
+                                        Qt::CaseInsensitive) == 0);
+}
 #endif
 
 #ifdef Q_OS_LINUX

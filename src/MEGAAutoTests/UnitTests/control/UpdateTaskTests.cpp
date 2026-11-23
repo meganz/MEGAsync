@@ -27,9 +27,11 @@ TEST_CASE("needsInstallationPermissionsRepair() repairs once, and after an older
     }
 }
 
-TEST_CASE("canRepairInstallationPermissions() walks only the registered installation")
+TEST_CASE("canRepairInstallationPermissions() walks only the registered installation or the "
+          "per-user installers' folder")
 {
     const QString installation(QLatin1String("C:/Users/me/AppData/Local/MEGAsync"));
+    const QString elsewhere(QLatin1String("C:/dev/MEGAsync/build"));
     QString reason;
 
     SECTION("the registered installation, however it is spelled")
@@ -37,6 +39,7 @@ TEST_CASE("canRepairInstallationPermissions() walks only the registered installa
         CHECK(UpdateTask::canRepairInstallationPermissions(
             installation,
             {QLatin1String("c:/users/ME/AppData/Local/MEGAsync/")},
+            QString(),
             &reason));
         CHECK(reason.isEmpty());
     }
@@ -46,20 +49,58 @@ TEST_CASE("canRepairInstallationPermissions() walks only the registered installa
         CHECK_FALSE(UpdateTask::canRepairInstallationPermissions(
             installation,
             {QLatin1String("C:/ProgramData/MEGAsync"), QLatin1String("D:/MEGAsync")},
+            QString(),
             &reason));
         CHECK(reason == QLatin1String("not the registered installation"));
     }
 
+    SECTION("the per-user installers' folder, registered nowhere (a standard user's installer "
+            "before 6.3), however it is spelled")
+    {
+        CHECK(UpdateTask::canRepairInstallationPermissions(
+            installation,
+            {},
+            QLatin1String("c:/users/ME/AppData/Local/MEGAsync/"),
+            &reason));
+        CHECK(reason.isEmpty());
+    }
+
+    SECTION("the per-user installers' folder, while other folders are registered")
+    {
+        CHECK(
+            UpdateTask::canRepairInstallationPermissions(installation,
+                                                         {QLatin1String("C:/ProgramData/MEGAsync")},
+                                                         installation,
+                                                         &reason));
+        CHECK(reason.isEmpty());
+    }
+
     SECTION("nothing registered: a copy run from elsewhere, or a development build")
     {
-        CHECK_FALSE(UpdateTask::canRepairInstallationPermissions(installation, {}, &reason));
+        CHECK_FALSE(
+            UpdateTask::canRepairInstallationPermissions(elsewhere, {}, installation, &reason));
         CHECK(reason == QLatin1String("not registered by the installer"));
+        reason.clear();
+        CHECK_FALSE(
+            UpdateTask::canRepairInstallationPermissions(elsewhere, {}, QString(), &reason));
+        CHECK(reason == QLatin1String("not registered by the installer"));
+    }
+
+    SECTION("elsewhere, while the installation is registered")
+    {
+        CHECK_FALSE(UpdateTask::canRepairInstallationPermissions(elsewhere,
+                                                                 {installation},
+                                                                 installation,
+                                                                 &reason));
+        CHECK(reason == QLatin1String("not the registered installation"));
     }
 
     SECTION("no folder")
     {
-        CHECK_FALSE(
-            UpdateTask::canRepairInstallationPermissions(QString(), {installation}, &reason));
+        CHECK_FALSE(UpdateTask::canRepairInstallationPermissions(QString(),
+                                                                 {installation},
+                                                                 installation,
+                                                                 &reason));
         CHECK(reason == QLatin1String("no folder"));
     }
 }
@@ -290,8 +331,14 @@ TEST_CASE_METHOD(InstallationPermissionsTests,
 
     SECTION("run from the link, or registered through it")
     {
-        CHECK(UpdateTask::canRepairInstallationPermissions(linked, {installation()}));
-        CHECK(UpdateTask::canRepairInstallationPermissions(installation(), {linked}));
+        CHECK(UpdateTask::canRepairInstallationPermissions(linked, {installation()}, QString()));
+        CHECK(UpdateTask::canRepairInstallationPermissions(installation(), {linked}, QString()));
+    }
+
+    SECTION("the per-user installers' folder, run from the link or given through it")
+    {
+        CHECK(UpdateTask::canRepairInstallationPermissions(linked, {}, installation()));
+        CHECK(UpdateTask::canRepairInstallationPermissions(installation(), {}, linked));
     }
 
     SECTION("another existing folder")
@@ -299,10 +346,18 @@ TEST_CASE_METHOD(InstallationPermissionsTests,
         QString reason;
         CHECK_FALSE(UpdateTask::canRepairInstallationPermissions(path(QLatin1String("update")),
                                                                  {installation()},
+                                                                 QString(),
                                                                  &reason));
         CHECK(reason == QLatin1String("not the registered installation"));
-        CHECK_FALSE(
-            UpdateTask::canRepairInstallationPermissions(path(QLatin1String("update")), {linked}));
+        CHECK_FALSE(UpdateTask::canRepairInstallationPermissions(path(QLatin1String("update")),
+                                                                 {linked},
+                                                                 QString()));
+        reason.clear();
+        CHECK_FALSE(UpdateTask::canRepairInstallationPermissions(path(QLatin1String("update")),
+                                                                 {},
+                                                                 linked,
+                                                                 &reason));
+        CHECK(reason == QLatin1String("not registered by the installer"));
     }
 }
 #endif
@@ -498,8 +553,14 @@ TEST_CASE_METHOD(PendingObsoleteCleanupTests,
         SKIP("No short names on this volume");
     }
 
-    CHECK(UpdateTask::canRepairInstallationPermissions(shortInstallation, {installation()}));
-    CHECK(UpdateTask::canRepairInstallationPermissions(installation(), {shortInstallation}));
+    CHECK(UpdateTask::canRepairInstallationPermissions(shortInstallation,
+                                                       {installation()},
+                                                       QString()));
+    CHECK(UpdateTask::canRepairInstallationPermissions(installation(),
+                                                       {shortInstallation},
+                                                       QString()));
+    CHECK(UpdateTask::canRepairInstallationPermissions(shortInstallation, {}, installation()));
+    CHECK(UpdateTask::canRepairInstallationPermissions(installation(), {}, shortInstallation));
 
     QStringList messages;
     SECTION("running from the short name")

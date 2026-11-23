@@ -67,6 +67,7 @@ public:
     bool makePubliclyReadable(const QString& fileName) override;
     bool inheritParentPermissions(const QString& path) override;
     QStringList registeredInstallationFolders() override;
+    QString defaultPerUserInstallationFolder() override;
     bool setHidden(const QString& path) override;
     bool isRestrictedToOwner(const QString& path) override;
     bool restrictToOwner(const QString& path) override;

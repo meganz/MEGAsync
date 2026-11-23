@@ -770,13 +770,14 @@ void MegaApplication::initialize()
         preferences->isOneTimeActionDone(
             Preferences::ONE_TIME_ACTION_INHERIT_INSTALLATION_PERMISSIONS),
         prevVersion);
-    // Only the installation the installer registered: the walk resets every item below, so a
-    // build run from anywhere else must not start it. Left for a later start from the registered
-    // installation.
+    // Only the installation the installer registered, or the per-user installers' folder: the
+    // walk resets every item below, so a build run from anywhere else must not start it. Left for
+    // a later start from the installation.
     QString repairRefusal;
     if (repairNeeded && !UpdateTask::canRepairInstallationPermissions(
                             appDirPath,
                             Platform::getInstance()->registeredInstallationFolders(),
+                            Platform::getInstance()->defaultPerUserInstallationFolder(),
                             &repairRefusal))
     {
         MegaApi::log(MegaApi::LOG_LEVEL_INFO,

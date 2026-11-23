@@ -122,6 +122,10 @@ public:
     // folders of their uninstaller entries. Empty when none is registered, and outside Windows.
     virtual QStringList registeredInstallationFolders();
 
+    // The folder the per-user installers install into, registered or not: %LOCALAPPDATA%\MEGAsync.
+    // Empty outside Windows.
+    virtual QString defaultPerUserInstallationFolder();
+
     // Hides a file or folder from the file manager, keeping its other attributes.
     // On macOS and Linux a leading dot in the name is enough, so the base implementation is a
     // no-op that reports success. Returns false when the item could not be hidden.

@@ -973,6 +973,18 @@ QStringList PlatformImplementation::registeredInstallationFolders()
     return folders;
 }
 
+QString PlatformImplementation::defaultPerUserInstallationFolder()
+{
+    // As the installers build it: the local application data folder, then MEGAsync
+    wchar_t localAppData[MAX_PATH + 1] = {};
+    if (!SHGetSpecialFolderPathW(nullptr, localAppData, CSIDL_LOCAL_APPDATA, FALSE))
+    {
+        return QString();
+    }
+    return QDir::fromNativeSeparators(QString::fromWCharArray(localAppData)) +
+           QLatin1String("/MEGAsync");
+}
+
 bool PlatformImplementation::setHidden(const QString& path)
 {
     const QString nativePath(WindowsFileAttributePath::prepare(path));
