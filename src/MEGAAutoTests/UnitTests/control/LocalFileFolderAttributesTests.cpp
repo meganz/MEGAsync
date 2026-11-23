@@ -174,11 +174,28 @@ TEST_CASE("LocalFileFolderAttributes folder size")
         // QDirIterator resolves every .lnk and stats its target, which blocks for the SMB timeout
         // when the target share does not answer. 192.0.2.0/24 is TEST-NET-1 (RFC 5737) and is
         // never routed.
+        //
+        // The shortcut is a shell-generated link to \\192.0.2.1\share, stored as bytes because
+        // creating it here is not possible: IShellLink::SetPath and SetIDList resolve the target
+        // and block for the same timeout. IShellLink::GetPath(SLGP_UNCPRIORITY), which Qt uses to
+        // read a .lnk, returns the UNC path for these bytes, so Qt would stat the target.
+        static const char SHORTCUT_BASE64[] =
+            "TAAAAAEUAgAAAAAAwAAAAAAAAEaAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+            "AAAAAQAAAAAAAAAAAAAAAAAAAOgAAAAMAACgFAAfWA0aLPAhvlBDiLBzZ/yW7zyzAAAArQC7r5M7"
+            "nwAEAAAAAAAtAAAAMVNQU3ND5Qq+Q61PheRp3IYzmG4RAAAACwAAAAALAAAA//8AAAAAAABBAAAA"
+            "MVNQUzDxJbfvRxoQpfECYIye66wlAAAACgAAAAAfAAAACgAAADEAOQAyAC4AMAAuADIALgAxAAAA"
+            "AAAAAC0AAAAxU1BTOqS93rM3g0OR50SY2imVqxEAAAADAAAAABMAAAAAAAAAAAAAAAAAAAAAABcA"
+            "wwAAXFwxOTIuMC4yLjFcc2hhcmUAAAAAAAAA";
+
         writeFile(root.filePath(QLatin1String("a.bin")), 100);
-        const QString shortcut = root.filePath(QLatin1String("share.lnk"));
-        REQUIRE(QFile::link(QLatin1String("\\\\192.0.2.1\\share"), shortcut));
-        const qint64 shortcutSize = QFileInfo(shortcut).size();
-        REQUIRE(shortcutSize > 0);
+
+        const QByteArray shortcutBytes = QByteArray::fromBase64(QByteArray(SHORTCUT_BASE64));
+        REQUIRE(shortcutBytes.size() == 312);
+        QFile shortcut(root.filePath(QLatin1String("share.lnk")));
+        REQUIRE(shortcut.open(QIODevice::WriteOnly));
+        REQUIRE(shortcut.write(shortcutBytes) == shortcutBytes.size());
+        shortcut.close();
+        const qint64 shortcutSize = shortcutBytes.size();
 
         LocalFileFolderAttributes attributes{QString()};
         attributes.setPath(root.path());
@@ -189,6 +206,10 @@ TEST_CASE("LocalFileFolderAttributes folder size")
         REQUIRE(size.has_value());
         CHECK(*size == 100 + shortcutSize);
         CHECK(timer.elapsed() < 2000);
+
+        // QTemporaryDir removes its tree through QDirIterator, which would resolve the shortcut
+        // and block on the share. QFile::remove deletes the file without reading its metadata.
+        REQUIRE(shortcut.remove());
     }
 #endif
 }
