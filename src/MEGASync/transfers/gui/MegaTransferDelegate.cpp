@@ -153,6 +153,9 @@ bool MegaTransferDelegate::eventFilter(QObject* watched, QEvent* event)
                 break;
             }
             case QEvent::Leave:
+            // No Leave event is received when the window is hidden while the mouse is over the
+            // view
+            case QEvent::Hide:
             {
                 mMouseInViewport = false;
                 break;

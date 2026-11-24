@@ -2,6 +2,7 @@
 
 #include <QApplication>
 #include <QChildEvent>
+#include <QCursor>
 #include <QMouseEvent>
 #include <QScrollBar>
 #include <QWheelEvent>
@@ -89,13 +90,16 @@ bool MegaDelegateHoverManager::eventFilter(QObject *watched, QEvent *event)
                     sendEvent(MegaDelegateHoverEvent::Enter);
                 }
             }
-            else if(event->type() == QEvent::Leave || event->type() == QEvent::Wheel)
+            else if (event->type() == QEvent::Leave || event->type() == QEvent::Hide ||
+                     event->type() == QEvent::Wheel)
             {
                 sendEvent(MegaDelegateHoverEvent::Leave);
                 setCurrentIndex(QModelIndex());
 
-                if (event->type() == QEvent::Leave)
+                if (event->type() != QEvent::Wheel)
                 {
+                    // No Leave event is received when the window is hidden while the mouse is
+                    // over the view: the last known position would be stale once it is shown
                     mMouseInViewport = false;
                 }
                 else
@@ -182,30 +186,19 @@ void MegaDelegateHoverManager::updateModelConnections()
     }
 
     // The row under the mouse changes when rows are added, removed or sorted, without any
-    // mouse event
+    // mouse event.
+    // Data changes are not followed: they do not change the row under the mouse, and the
+    // models can notify them very often (transfer progress). The delegates whose hover depends
+    // on the data of the row apply it again when the row is repainted.
     const auto schedule = [this]()
     {
         scheduleRefresh();
     };
-    mModelConnections = {
-        connect(mModel, &QAbstractItemModel::rowsInserted, this, schedule),
-        connect(mModel, &QAbstractItemModel::rowsRemoved, this, schedule),
-        connect(mModel, &QAbstractItemModel::rowsMoved, this, schedule),
-        connect(mModel, &QAbstractItemModel::layoutChanged, this, schedule),
-        connect(mModel, &QAbstractItemModel::modelReset, this, schedule),
-        // What a row shows on hover can depend on its data (e.g. a transfer that finishes)
-        connect(mModel,
-                &QAbstractItemModel::dataChanged,
-                this,
-                [this](const QModelIndex& topLeft, const QModelIndex& bottomRight)
-                {
-                    if (mCurrentIndex.isValid() && topLeft.parent() == mCurrentIndex.parent() &&
-                        topLeft.row() <= mCurrentIndex.row() &&
-                        mCurrentIndex.row() <= bottomRight.row())
-                    {
-                        scheduleRefresh();
-                    }
-                })};
+    mModelConnections = {connect(mModel, &QAbstractItemModel::rowsInserted, this, schedule),
+                         connect(mModel, &QAbstractItemModel::rowsRemoved, this, schedule),
+                         connect(mModel, &QAbstractItemModel::rowsMoved, this, schedule),
+                         connect(mModel, &QAbstractItemModel::layoutChanged, this, schedule),
+                         connect(mModel, &QAbstractItemModel::modelReset, this, schedule)};
 }
 
 void MegaDelegateHoverManager::scheduleRefresh()
@@ -226,6 +219,19 @@ void MegaDelegateHoverManager::refresh()
         return;
     }
 
+    // The last known position can be stale (the mouse can be out of the view without any Leave
+    // event): use the current one, as QAbstractItemView does to update its hover on scroll
+    const auto viewport = mView->viewport();
+    const auto cursorPos = viewport->mapFromGlobal(QCursor::pos());
+    if (!mView->isVisible() || !viewport->rect().contains(cursorPos))
+    {
+        sendEvent(MegaDelegateHoverEvent::Leave);
+        setCurrentIndex(QModelIndex());
+        mMouseInViewport = false;
+        return;
+    }
+    mLastMousePos = cursorPos;
+
     updateModelConnections();
 
     const auto index = mView->indexAt(mLastMousePos);
@@ -241,7 +247,9 @@ void MegaDelegateHoverManager::refresh()
 
         // The row the item was at is not hovered anymore either, unless it is the one now
         // under the mouse
-        if (mModel && mCurrentRow >= 0 && !sameRow)
+        const bool previousRowUnderMouse =
+            mCurrentRow == index.row() && mCurrentParent == index.parent();
+        if (mModel && mCurrentRow >= 0 && !sameRow && !previousRowUnderMouse)
         {
             const auto previousRowIndex =
                 mModel->index(mCurrentRow, mCurrentColumn, mCurrentParent);
