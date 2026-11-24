@@ -62,14 +62,17 @@ private:
 
     void resolveQuickActions();
     bool refreshShowInFolderAction();
+    bool refreshGetLinkAction();
 
     Ui::TransferManagerDelegateWidget *mUi;
     QString mPauseResumeTransferDefaultIconName;
     // Unelided failure reason, so a resize never elides an already elided text
     QString mFailedReason;
     QPointer<TransferWidgetColumnsManager> mColumnManager;
-    // Show in folder / Get link availability is looked up on the SDK, so it is resolved
-    // once per transfer state and only for rows about to show their buttons
+    // Show in folder / Get link availability is looked up on the SDK, so it is
+    // resolved once per transfer state and only for rows about to show their
+    // buttons; the local file and the node are re-checked when the pointer
+    // enters the row
     bool mQuickActionsResolved = false;
     // Whether the mouse was over this row on the last hover notification
     bool mIsHover = false;
