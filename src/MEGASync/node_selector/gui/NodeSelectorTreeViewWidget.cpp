@@ -983,7 +983,8 @@ void NodeSelectorTreeViewWidget::onLevelLoaded()
     // Initialise the view only the first time, but always refresh the empty/nav state below.
     // Use an explicit flag, not model()==nullptr: the loading scene detaches the model
     // temporarily, which would otherwise re-run the whole init (duplicate connects, etc.).
-    if (!mViewInitialized)
+    const bool firstInit = !mViewInitialized;
+    if (firstInit)
     {
         ui->tMegaFolders->setContextMenuPolicy(Qt::DefaultContextMenu);
         ui->tMegaFolders->setExpandsOnDoubleClick(false);
@@ -1076,14 +1077,6 @@ void NodeSelectorTreeViewWidget::onLevelLoaded()
 
         // View ready to work with it > View init and model loaded
         mViewInitialized = true;
-
-        // Pending expansions/selections are deferred until the view has its model (see
-        // onUiBlocked). If the UI was already unblocked, nothing else will apply them.
-        if (!mUiBlocked)
-        {
-            mSelectionCoordinator->expandPendingIndexes();
-            mSelectionCoordinator->selectPendingIndexes();
-        }
     }
 
     // The Backups top root (the Vault "Backups" folder) is created asynchronously, so the initial
@@ -1096,6 +1089,15 @@ void NodeSelectorTreeViewWidget::onLevelLoaded()
         !getCurrentRootIndex().isValid())
     {
         setRootIndex(mProxyModel->getTopRootIndex());
+    }
+
+    // Pending expansions/selections are deferred until the view has its model (see
+    // onUiBlocked). If the UI was already unblocked, nothing else will apply them. Done after
+    // the top root anchoring above, which clears the selection when it re-roots the view.
+    if (firstInit && !mUiBlocked)
+    {
+        mSelectionCoordinator->expandPendingIndexes();
+        mSelectionCoordinator->selectPendingIndexes();
     }
 
     emit viewReady(this);
@@ -1225,7 +1227,11 @@ bool NodeSelectorTreeViewWidget::isLoading() const
 
 void NodeSelectorTreeViewWidget::selectPendingIndexes()
 {
-    mSelectionCoordinator->selectPendingIndexes();
+    // Without a model the pending selection would be consumed and lost; onLevelLoaded applies it.
+    if (mViewInitialized)
+    {
+        mSelectionCoordinator->selectPendingIndexes();
+    }
 }
 
 void NodeSelectorTreeViewWidget::setViewPage()
