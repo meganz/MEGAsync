@@ -655,7 +655,9 @@ void MegaTransferView::onCustomContextMenu(const QPoint& point)
 
     if(!contextMenu->actions().isEmpty())
     {
-        contextMenu->exec(mapToGlobal(point));
+        // popup() and not exec(): a menu closed while it is being shown would leave exec()
+        // waiting in its nested event loop. The menu deletes itself on close.
+        contextMenu->popup(mapToGlobal(point));
     }
 }
 
@@ -712,14 +714,17 @@ QMenu* MegaTransferView::createContextMenu()
                 {
                     containsIncomingShares = true;
                 }
-                //Handles to open
+                // Only the number of distinct parents is read back
                 if (handlesToOpenByContextMenu.size() <= MAX_ITEMS_FOR_CONTEXT_MENU)
                 {
-
-                    auto parentNode = mParentTransferWidget->getModel()->getParentNodeToOpenByRow(index.row());
-                    if (parentNode && !handlesToOpenByContextMenu.contains(parentNode->getHandle()))
+                    std::unique_ptr<mega::MegaNode> parentNode(
+                        MegaSyncApp->getMegaApi()->getParentNode(node.get()));
+                    // Fall back to the node itself when it has no parent, as the model does.
+                    const auto handleToOpen =
+                        parentNode ? parentNode->getHandle() : node->getHandle();
+                    if (!handlesToOpenByContextMenu.contains(handleToOpen))
                     {
-                        handlesToOpenByContextMenu.append(parentNode->getHandle());
+                        handlesToOpenByContextMenu.append(handleToOpen);
                     }
                 }
             }
