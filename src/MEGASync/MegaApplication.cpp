@@ -5981,7 +5981,9 @@ void MegaApplication::trayIconActivated(QSystemTrayIcon::ActivationReason reason
         }
 #endif
 
-        DialogOpener::raiseAllDialogs();
+        // Plasma also hands over a single-use xdg-activation token before Activate(): keep it
+        // for the InfoDialog on Wayland, as onTrayShowStatusTriggered() does.
+        DialogOpener::raiseAllDialogs(!Platform::getInstance()->isWayland());
         QmlDialogManager::instance()->raiseOnboardingDialog();
         QmlDialogManager::instance()->raiseOrHideInfoGuestDialog(infoDialogTimer, 200);
     }
