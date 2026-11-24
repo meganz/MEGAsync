@@ -15,9 +15,122 @@
 #define stat _stat
 #endif
 
-FileFolderAttributes::FileFolderAttributes(QObject* parent)
-    : QObject(parent),
-    mCancelled(false),
+#ifdef Q_OS_WINDOWS
+#include <QTimeZone>
+
+#include <windows.h>
+
+namespace
+{
+// Walks a local tree with FindFirstFileExW only, and calls visit(size, lastWriteTime) for every
+// regular file. Unlike QDirIterator it never resolves .lnk shortcuts (Qt reads each shortcut and
+// stats its target, which can block for minutes when the target is an unreachable network share),
+// never descends into reparse-point directories (junctions, directory symlinks, mount points) and
+// skips file symlinks. The cancel flag is checked for every entry.
+template<class Visitor>
+void walkLocalTree(const QString& root,
+                   bool includeHidden,
+                   const std::atomic<bool>& cancelled,
+                   Visitor&& visit)
+{
+    auto toLongPath = [](const QString& path) -> QString
+    {
+        if (path.startsWith(QLatin1String("\\\\?\\")))
+        {
+            return path;
+        }
+        if (path.startsWith(QLatin1String("\\\\")))
+        {
+            return QLatin1String("\\\\?\\UNC\\") + path.mid(2);
+        }
+        return QLatin1String("\\\\?\\") + path;
+    };
+
+    auto childPath = [](const QString& dir, const QString& name) -> QString
+    {
+        return dir.endsWith(QLatin1Char('\\')) ? dir + name : dir + QLatin1Char('\\') + name;
+    };
+
+    QStringList pendingDirs{QDir::toNativeSeparators(root)};
+    while (!pendingDirs.isEmpty() && !cancelled)
+    {
+        const QString dir = pendingDirs.takeLast();
+        const QString pattern = toLongPath(childPath(dir, QLatin1String("*")));
+
+        WIN32_FIND_DATAW data;
+        HANDLE findHandle = FindFirstFileExW(reinterpret_cast<LPCWSTR>(pattern.utf16()),
+                                             FindExInfoBasic,
+                                             &data,
+                                             FindExSearchNameMatch,
+                                             nullptr,
+                                             FIND_FIRST_EX_LARGE_FETCH);
+        if (findHandle == INVALID_HANDLE_VALUE)
+        {
+            continue;
+        }
+
+        do
+        {
+            if (cancelled)
+            {
+                break;
+            }
+
+            const QString name = QString::fromWCharArray(data.cFileName);
+            if (name == QLatin1String(".") || name == QLatin1String(".."))
+            {
+                continue;
+            }
+
+            const DWORD attributes = data.dwFileAttributes;
+            if (!includeHidden && (attributes & FILE_ATTRIBUTE_HIDDEN))
+            {
+                continue;
+            }
+
+            const bool isReparsePoint = attributes & FILE_ATTRIBUTE_REPARSE_POINT;
+            if (attributes & FILE_ATTRIBUTE_DIRECTORY)
+            {
+                if (!isReparsePoint)
+                {
+                    pendingDirs.append(childPath(dir, name));
+                }
+                continue;
+            }
+
+            // dwReserved0 holds the reparse tag when FILE_ATTRIBUTE_REPARSE_POINT is set. Other
+            // reparse files (e.g. cloud placeholders) are counted with their logical size.
+            if (isReparsePoint && data.dwReserved0 == IO_REPARSE_TAG_SYMLINK)
+            {
+                continue;
+            }
+
+            ULARGE_INTEGER size;
+            size.LowPart = data.nFileSizeLow;
+            size.HighPart = data.nFileSizeHigh;
+
+            ULARGE_INTEGER writeTime;
+            writeTime.LowPart = data.ftLastWriteTime.dwLowDateTime;
+            writeTime.HighPart = data.ftLastWriteTime.dwHighDateTime;
+            // FILETIME counts 100 ns intervals since 1601-01-01 UTC.
+            constexpr qint64 EPOCH_DIFFERENCE_100NS = 116444736000000000LL;
+            const qint64 msecsSinceEpoch =
+                (static_cast<qint64>(writeTime.QuadPart) - EPOCH_DIFFERENCE_100NS) / 10000;
+
+            visit(static_cast<qint64>(size.QuadPart),
+                  QDateTime::fromMSecsSinceEpoch(msecsSinceEpoch, QTimeZone::UTC).toLocalTime());
+        }
+        while (FindNextFileW(findHandle, &data));
+
+        FindClose(findHandle);
+    }
+}
+}
+#endif
+
+FileFolderAttributes::FileFolderAttributes(QObject* parent):
+    QObject(parent),
+    mCancelled(std::make_shared<std::atomic<bool>>(false)),
     mValueIsConstant(false)
 {
 }
@@ -69,7 +182,7 @@ bool FileFolderAttributes::areValueUpdatesDisabled() const
 
 void FileFolderAttributes::cancel()
 {
-    mCancelled = true;
+    *mCancelled = true;
 }
 
 int64_t FileFolderAttributes::size() const
@@ -169,25 +282,15 @@ LocalFileFolderAttributes::LocalFileFolderAttributes(const QString& path, QObjec
 
 LocalFileFolderAttributes::~LocalFileFolderAttributes()
 {
-    // Defense in depth: ~QFutureWatcher does not wait for its future, and calculateSize() /
-    // calculateModifiedTime() walk the tree on a QtConcurrent pool thread while reading mPath and
-    // mCancelled off this object. Owners hold this in a shared_ptr/QPointer, so dropping the last
-    // reference mid-walk would free it under the running job. Signal cancellation and block until
-    // both walks return so a job can never outlive us.
+    // The folder walks run on a QtConcurrent pool thread with their own copy of the path and of
+    // the cancel flag, so they never touch this object and may outlive it. Do not wait for them
+    // here: this runs on the UI thread and a walk can block for a long time inside a single file
+    // system call (e.g. on an unreachable network share). Signal cancellation and let the jobs
+    // finish on their own; ~QFutureWatcher drops their results.
     cancel();
 
     disconnect(&mFolderSizeFuture, nullptr, this, nullptr);
     disconnect(&mModifiedTimeWatcher, nullptr, this, nullptr);
-
-    if (mFolderSizeFuture.isRunning())
-    {
-        mFolderSizeFuture.waitForFinished();
-    }
-
-    if (mModifiedTimeWatcher.isRunning())
-    {
-        mModifiedTimeWatcher.waitForFinished();
-    }
 }
 
 void LocalFileFolderAttributes::requestSize(QObject* caller, std::function<void(qint64)> func)
@@ -205,9 +308,11 @@ void LocalFileFolderAttributes::requestSize(QObject* caller, std::function<void(
             }
             else
             {
-                auto future = QtConcurrent::run([this]() -> qint64 {
-                    return calculateSize();
-                });
+                auto future = QtConcurrent::run(
+                    [path = mPath, cancelled = mCancelled]() -> qint64
+                    {
+                        return calculateSize(path, cancelled);
+                    });
                 mFolderSizeFuture.setFuture(future);
 
                 // We always send the size, even if the request is async...just to show on GUI a
@@ -246,9 +351,11 @@ void LocalFileFolderAttributes::requestModifiedTime(QObject* caller,std::functio
                 }
                 else
                 {
-                    auto future = QtConcurrent::run([this]() -> QDateTime {
-                        return calculateModifiedTime();
-                    });
+                    auto future = QtConcurrent::run(
+                        [path = mPath, cancelled = mCancelled]() -> QDateTime
+                        {
+                            return calculateModifiedTime(path, cancelled);
+                        });
                     mModifiedTimeWatcher.setFuture(future);
                     //We always send the time, even if the request is async...just to show on GUI a "loading time..." or the most recent time while the new is received
                     emit attributeReady(AttributeTypes::MODIFIED_TIME, true);
@@ -350,14 +457,31 @@ void LocalFileFolderAttributes::requestCRC(QObject *caller, std::function<void (
     }
 }
 
-QDateTime LocalFileFolderAttributes::calculateModifiedTime()
+QDateTime LocalFileFolderAttributes::calculateModifiedTime(
+    const QString& path,
+    std::shared_ptr<const std::atomic<bool>> cancelled)
 {
     QDateTime newDate;
-    QDirIterator filesIt(mPath, QDir::Files | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDirIterator::Subdirectories);
+
+#ifdef Q_OS_WINDOWS
+    walkLocalTree(path,
+                  false,
+                  *cancelled,
+                  [&newDate](qint64, const QDateTime& lastModified)
+                  {
+                      if (lastModified > newDate)
+                      {
+                          newDate = lastModified;
+                      }
+                  });
+#else
+    QDirIterator filesIt(path,
+                         QDir::Files | QDir::NoDotAndDotDot | QDir::NoSymLinks,
+                         QDirIterator::Subdirectories);
 
     while (filesIt.hasNext())
     {
-        if(mCancelled)
+        if (*cancelled)
         {
             break;
         }
@@ -368,14 +492,16 @@ QDateTime LocalFileFolderAttributes::calculateModifiedTime()
             newDate = filesIt.fileInfo().lastModified();
         }
     }
+#endif
 
     return newDate;
 }
 
-qint64 LocalFileFolderAttributes::calculateSize()
+qint64 LocalFileFolderAttributes::calculateSize(const QString& path,
+                                                std::shared_ptr<const std::atomic<bool>> cancelled)
 {
-    QFileInfo fileInfo(mPath);
-    if (mPath.isEmpty() || !fileInfo.exists())
+    QFileInfo fileInfo(path);
+    if (path.isEmpty() || !fileInfo.exists())
     {
         return NOT_READABLE;
     }
@@ -386,13 +512,23 @@ qint64 LocalFileFolderAttributes::calculateSize()
     }
 
     qint64 newSize(0);
-    QDirIterator filesIt(mPath,
+
+#ifdef Q_OS_WINDOWS
+    walkLocalTree(path,
+                  true,
+                  *cancelled,
+                  [&newSize](qint64 size, const QDateTime&)
+                  {
+                      newSize += size;
+                  });
+#else
+    QDirIterator filesIt(path,
                          QDir::Files | QDir::NoDotAndDotDot | QDir::NoSymLinks | QDir::Hidden,
                          QDirIterator::Subdirectories);
 
     while (filesIt.hasNext())
     {
-        if (mCancelled)
+        if (*cancelled)
         {
             break;
         }
@@ -400,6 +536,7 @@ qint64 LocalFileFolderAttributes::calculateSize()
         filesIt.next();
         newSize += filesIt.fileInfo().size();
     }
+#endif
 
     return newSize;
 }

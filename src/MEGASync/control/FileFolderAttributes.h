@@ -134,9 +134,10 @@ protected:
         return false;
     }
 
-    // Atomic: written by cancel() on the owner thread and read by the folder-walk jobs on a
-    // QtConcurrent pool thread.
-    std::atomic<bool> mCancelled;
+    // Shared with the folder-walk jobs, which run on a QtConcurrent pool thread and may outlive
+    // this object: cancel() sets it on the owner thread, the jobs read their own copy of the
+    // pointer.
+    std::shared_ptr<std::atomic<bool>> mCancelled;
     QMap<int, QPointer<QObject>> mRequests;
     QMap<int, int64_t> mRequestTimestamps;
     QMap<int, QVariant> mValues;
@@ -165,8 +166,13 @@ private slots:
     
 private:
     bool attributeNeedsUpdate(QObject* caller, int type) override;
-    QDateTime calculateModifiedTime();
-    qint64 calculateSize();
+
+    // Run on a QtConcurrent pool thread. They only use their arguments, never this object, so a
+    // job can safely outlive the LocalFileFolderAttributes that started it.
+    static QDateTime calculateModifiedTime(const QString& path,
+                                           std::shared_ptr<const std::atomic<bool>> cancelled);
+    static qint64 calculateSize(const QString& path,
+                                std::shared_ptr<const std::atomic<bool>> cancelled);
 
     QFutureWatcher<qint64> mFolderSizeFuture;
     QFutureWatcher<QDateTime> mModifiedTimeWatcher;
