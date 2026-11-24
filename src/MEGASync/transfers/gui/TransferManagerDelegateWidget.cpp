@@ -817,7 +817,15 @@ void TransferManagerDelegateWidget::on_tShowInFolderTransfer_clicked()
 
 void TransferManagerDelegateWidget::on_tGetLinkTransfer_clicked()
 {
-    if (isDataStillValid())
+    if (!isDataStillValid())
+    {
+        return;
+    }
+
+    // The node may have been removed while the pointer rested on the row, where the
+    // hover re-check does not run: never request a link for a node that is gone
+    refreshGetLinkAction();
+    if (mUi->tGetLinkTransfer->property(ACTION_BUTTONS_VISIBILITY).toBool())
     {
         emit getLinkTransfer();
     }
