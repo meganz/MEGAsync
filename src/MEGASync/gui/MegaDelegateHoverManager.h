@@ -1,9 +1,13 @@
 #ifndef MEGADELEGATEHOVERMANAGER_H
 #define MEGADELEGATEHOVERMANAGER_H
 
-#include <QEvent>
-#include <QStyledItemDelegate>
 #include <QAbstractItemView>
+#include <QEvent>
+#include <QList>
+#include <QMetaObject>
+#include <QPointer>
+#include <QStyledItemDelegate>
+#include <QTimer>
 
 class MegaDelegateHoverEvent : public QEvent
 {
@@ -44,8 +48,25 @@ private:
     QAbstractItemView* mView;
     QStyledItemDelegate* mDelegate;
     QPersistentModelIndex mCurrentIndex;
+    // Position hovered when mCurrentIndex was set: mCurrentIndex follows its item when rows
+    // are inserted, removed or sorted, while the delegates keep the hover state by row
+    int mCurrentRow = -1;
+    int mCurrentColumn = -1;
+    QPersistentModelIndex mCurrentParent;
+    // Last known position of the mouse in the viewport, valid while mMouseInViewport is true
+    QPoint mLastMousePos;
+    bool mMouseInViewport = false;
+    QTimer mRefreshTimer;
+    QPointer<QAbstractItemModel> mModel;
+    QList<QMetaObject::Connection> mModelConnections;
+    QList<QMetaObject::Connection> mViewConnections;
 
+    void setCurrentIndex(const QModelIndex& index);
     void sendEvent(QEvent::Type eventType, const QPoint& point = QPoint());
+    void sendEvent(const QModelIndex& index, QEvent::Type eventType, const QPoint& point);
+    void updateModelConnections();
+    void scheduleRefresh();
+    void refresh();
 };
 
 

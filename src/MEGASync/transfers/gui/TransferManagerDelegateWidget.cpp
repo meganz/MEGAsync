@@ -331,6 +331,7 @@ void TransferManagerDelegateWidget::updateTransferState()
 
         //Update action icons (for example, when the transfer changes from active to completed)
         mouseHoverTransfer(false, QPoint(0,0));
+        invalidateHover();
     }
 
     //Status
