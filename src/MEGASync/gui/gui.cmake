@@ -18,7 +18,6 @@ set(DESKTOP_APP_GUI_HEADERS
     ${CMAKE_CURRENT_LIST_DIR}/NotificationsSettings.h
     ${CMAKE_CURRENT_LIST_DIR}/OverQuotaDialog.h
     ${CMAKE_CURRENT_LIST_DIR}/ScanningWidget.h
-    ${CMAKE_CURRENT_LIST_DIR}/QtPositioningBugFixer.h
     ${CMAKE_CURRENT_LIST_DIR}/PasswordLineEdit.h
     ${CMAKE_CURRENT_LIST_DIR}/UploadToMegaDialog.h
     ${CMAKE_CURRENT_LIST_DIR}/PasteMegaLinksDialog.h
@@ -169,7 +168,6 @@ set(DESKTOP_APP_GUI_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/OverQuotaDialog.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ScanningWidget.cpp
     ${CMAKE_CURRENT_LIST_DIR}/NotificationsSettings.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/QtPositioningBugFixer.cpp
     ${CMAKE_CURRENT_LIST_DIR}/PasswordLineEdit.cpp
     ${CMAKE_CURRENT_LIST_DIR}/UploadToMegaDialog.cpp
     ${CMAKE_CURRENT_LIST_DIR}/PasteMegaLinksDialog.cpp

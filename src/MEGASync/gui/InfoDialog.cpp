@@ -90,8 +90,7 @@ InfoDialog::InfoDialog(MegaApplication* app, QWidget* parent, InfoDialog* olddia
     mTransferManager(nullptr),
     mUpsellController(nullptr),
     mPreferences(Preferences::instance()),
-    mSyncInfo(SyncInfo::instance()),
-    qtBugFixer(this)
+    mSyncInfo(SyncInfo::instance())
 {
     ui->setupUi(this);
     connect(AppState::instance().get(),
@@ -359,11 +358,6 @@ void InfoDialog::showEvent(QShowEvent *event)
     repositionInfoDialog();
 
     QDialog::showEvent(event);
-}
-
-void InfoDialog::moveEvent(QMoveEvent*)
-{
-    qtBugFixer.onEndMove();
 }
 
 void InfoDialog::setBandwidthOverquotaState(QuotaState state)
@@ -1572,12 +1566,6 @@ int InfoDialog::getLoggedInMode() const
 void InfoDialog::showNotifications()
 {
     on_tNotifications_clicked();
-}
-
-void InfoDialog::move(int x, int y)
-{
-   qtBugFixer.onStartMove();
-   QDialog::move(x, y);
 }
 
 void InfoDialog::setUnseenNotifications(long long value)

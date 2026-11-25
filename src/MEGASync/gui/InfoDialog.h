@@ -4,7 +4,6 @@
 #include "FilterAlertWidget.h"
 #include "MegaDelegateHoverManager.h"
 #include "Preferences.h"
-#include "QtPositioningBugFixer.h"
 #include "state_machines/DiscountPolicy.h"
 #include "StatusInfo.h"
 #include "SyncInfo.h"
@@ -96,15 +95,12 @@ public:
     int getLoggedInMode() const;
     void showNotifications();
 
-    void move(int x, int y);
-
     void setTransferManager(TransferManager *transferManager);
 
 private:
     InfoDialog() = delete;
     void hideEvent(QHideEvent *event) override;
-    void showEvent(QShowEvent *event) override;
-    void moveEvent(QMoveEvent *) override;
+    void showEvent(QShowEvent* event) override;
 
 public slots:
 
@@ -257,7 +253,6 @@ private:
     void setFooterState();
 
     TransferScanCancelUi* mTransferScanCancelUi = nullptr;
-    QtPositioningBugFixer qtBugFixer;
     QPointer<DiscountPolicy> mDiscountPolicy;
 };
 
