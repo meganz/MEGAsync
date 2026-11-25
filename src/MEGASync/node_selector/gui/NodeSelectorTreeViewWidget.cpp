@@ -983,7 +983,8 @@ void NodeSelectorTreeViewWidget::onLevelLoaded()
     // Initialise the view only the first time, but always refresh the empty/nav state below.
     // Use an explicit flag, not model()==nullptr: the loading scene detaches the model
     // temporarily, which would otherwise re-run the whole init (duplicate connects, etc.).
-    if (!mViewInitialized)
+    const bool firstInit = !mViewInitialized;
+    if (firstInit)
     {
         ui->tMegaFolders->setContextMenuPolicy(Qt::DefaultContextMenu);
         ui->tMegaFolders->setExpandsOnDoubleClick(false);
@@ -1068,8 +1069,9 @@ void NodeSelectorTreeViewWidget::onLevelLoaded()
 
         makeViewConnections();
 
-        // The guard inside setRootIndex coerces an invalid index to the top root when one exists.
-        setRootIndex(QModelIndex());
+        // Apply the root already committed to the model (a root can be committed before the view
+        // had a model). The guard inside setRootIndex coerces an invalid index to the top root.
+        setRootIndex(getCurrentRootIndex());
 
         setStyleSheet(styleSheet());
 
@@ -1087,6 +1089,15 @@ void NodeSelectorTreeViewWidget::onLevelLoaded()
         !getCurrentRootIndex().isValid())
     {
         setRootIndex(mProxyModel->getTopRootIndex());
+    }
+
+    // Pending expansions/selections are deferred until the view has its model (see
+    // onUiBlocked). If the UI was already unblocked, nothing else will apply them. Done after
+    // the top root anchoring above, which clears the selection when it re-roots the view.
+    if (firstInit && !mUiBlocked)
+    {
+        mSelectionCoordinator->expandPendingIndexes();
+        mSelectionCoordinator->selectPendingIndexes();
     }
 
     emit viewReady(this);
@@ -1216,7 +1227,11 @@ bool NodeSelectorTreeViewWidget::isLoading() const
 
 void NodeSelectorTreeViewWidget::selectPendingIndexes()
 {
-    mSelectionCoordinator->selectPendingIndexes();
+    // Without a model the pending selection would be consumed and lost; onLevelLoaded applies it.
+    if (mViewInitialized)
+    {
+        mSelectionCoordinator->selectPendingIndexes();
+    }
 }
 
 void NodeSelectorTreeViewWidget::setViewPage()
@@ -1306,8 +1321,13 @@ void NodeSelectorTreeViewWidget::onUiBlocked(bool state)
     {
         setCurrentViewWidget();
         onSelectionHasChanged();
-        mSelectionCoordinator->expandPendingIndexes();
-        mSelectionCoordinator->selectPendingIndexes();
+        // Before the first level is loaded the view has no model yet: selecting now would drop
+        // the pending selection and commit a root the view cannot take. onLevelLoaded applies them.
+        if (mViewInitialized)
+        {
+            mSelectionCoordinator->expandPendingIndexes();
+            mSelectionCoordinator->selectPendingIndexes();
+        }
         // The model is reattached now (the loading scene hid), so the header has its columns back.
         // Column visibility is no longer buffered by the loading scene; re-apply it here (the owner
         // reconfigures on modelReattached) BEFORE recomputing widths so hidden columns get none.
@@ -1645,12 +1665,29 @@ void NodeSelectorTreeViewWidget::setRootIndex(const QModelIndex& proxy_idx)
 
     auto modelRootIndex(mProxyModel->mapToSource(node_column_idx));
 
-    if (mModel->getCurrentRootIndex() == modelRootIndex)
+    // The model root alone is not enough to skip: the view can lag behind it when the root was
+    // committed while the view had no model, and must still be brought in sync.
+    const bool modelRootChanged = mModel->getCurrentRootIndex() != modelRootIndex;
+    const bool viewHasModel = ui->tMegaFolders->model() == mProxyModel.get();
+    const bool viewRootStale = viewHasModel && ui->tMegaFolders->rootIndex() != node_column_idx;
+    if (!modelRootChanged && !viewRootStale)
     {
         return;
     }
 
-    mModel->setCurrentRootIndex(modelRootIndex);
+    if (modelRootChanged)
+    {
+        mModel->setCurrentRootIndex(modelRootIndex);
+    }
+
+    // No model yet (first level not loaded): the view cannot take the root now; onLevelLoaded
+    // applies the committed root. A model detached by the loading scene is a different case:
+    // LoadingSceneView::setRootIndex records the root and restores it on reattach.
+    if (!viewHasModel && !mViewInitialized)
+    {
+        return;
+    }
+
     ui->tMegaFolders->setRootIndex(node_column_idx);
     ui->tMegaFolders->setRootIndexReadOnly(isCurrentRootIndexReadOnly());
     if (auto selectionModel = ui->tMegaFolders->selectionModel())
