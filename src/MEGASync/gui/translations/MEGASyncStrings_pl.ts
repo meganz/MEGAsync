@@ -259,9 +259,9 @@
         <source>[A] added %n item</source>
         <translatorcomment>Label to indicate that [A] has added %n items to a shared folder. Placeholder [A] will be replaced by email of the user that made the additions and %n with the number of added items.</translatorcomment>
         <translation>
-            <numerusform>[A] dodał %n element</numerusform>
-            <numerusform>[A] dodał %n elementów</numerusform>
-            <numerusform>[A] dodał %n elementów</numerusform>
+            <numerusform>[A] dodaje %n element</numerusform>
+            <numerusform>[A] dodaje %n elementy</numerusform>
+            <numerusform>[A] dodaje %n elementów</numerusform>
         </translation>
     </message>
     <message>
@@ -298,9 +298,9 @@
         <source>[A] removed %n item</source>
         <translatorcomment>Label to indicate that [A] has removed %n items from a shared folder. Placeholder [A] will be replaced by email of the user that made the deletion and %n with the number of removed items.</translatorcomment>
         <translation>
-            <numerusform>[A] usunął %n element</numerusform>
-            <numerusform>[A] usunął %n elementów</numerusform>
-            <numerusform>[A] usunął %n elementów</numerusform>
+            <numerusform>[A] usuwa %n element</numerusform>
+            <numerusform>[A] usuwa %n elementy</numerusform>
+            <numerusform>[A] usuwa %n elementów</numerusform>
         </translation>
     </message>
     <message>
@@ -312,9 +312,9 @@
         <source>[A] updated %n item</source>
         <translatorcomment>Label to indicate that user [A] has updated %n items in shared folder. Placeholder [A] will be replaced by the email or full name of the user that made the update and %n with the number of removed items. CON-295</translatorcomment>
         <translation>
-            <numerusform>[A] zaktualizował %n element</numerusform>
-            <numerusform>[A] zaktualizował %n elementów</numerusform>
-            <numerusform>[A] zaktualizował %n elementów</numerusform>
+            <numerusform>[A] aktualizuje %n element</numerusform>
+            <numerusform>[A] aktualizuje %n elementy</numerusform>
+            <numerusform>[A] aktualizuje %n elementów</numerusform>
         </translation>
     </message>
 </context>
@@ -346,18 +346,18 @@
         <source>%1, but %n folder couldn’t be backed up</source>
         <translatorcomment>Notification message to indicate that backups have been created (%1) but other %n backups have failed. Keep both %1 indicating a text with correctly created backups and %n to indicate the number of backups failed. SNC-5495</translatorcomment>
         <translation>
-            <numerusform>%1, ale %n katalogów nie udało się zsynchronizować</numerusform>
-            <numerusform>%1, ale %n katalogów nie udało się zsynchronizować</numerusform>
-            <numerusform>%1, ale %n katalogów nie udało się zsynchronizować</numerusform>
+            <numerusform>%1, ale nie udało się utworzyć kopii zapasowej %n folderu</numerusform>
+            <numerusform>%1, ale nie udało się utworzyć kopii zapasowej %n folderów</numerusform>
+            <numerusform>%1, ale nie udało się utworzyć kopii zapasowej %n folderów</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n folder was backed up</source>
         <translatorcomment>Notification message to indicate that %n backups have been created. Keep %n to indicate the number of backups created. SNC-5495</translatorcomment>
         <translation>
-            <numerusform>%n katalog został zarchiwizowany</numerusform>
-            <numerusform>%n katalogów zostało zarchiwizowanych</numerusform>
-            <numerusform>%n katalogów zostało zarchiwizowanych</numerusform>
+            <numerusform>Utworzono kopię zapasową %n folderu</numerusform>
+            <numerusform>Utworzono kopię zapasową %n folderów</numerusform>
+            <numerusform>Utworzono kopię zapasową %n folderów</numerusform>
         </translation>
     </message>
     <message>
@@ -372,9 +372,9 @@
         <source>A folder with the same name already exists in your Backups. Rename the new folder to continue with the backup. Folder name will not change on your computer.</source>
         <translatorcomment>Warning message stating that the user already has a backup created with that name. CON-468</translatorcomment>
         <translation>
-            <numerusform>Katalog o tej samej nazwie już istnieje w kopii zapasowej. Zmień nazwę nowego katalogu, aby kontynuować tworzenie kopii zapasowej. Nazwa katalogu nie zmieni się na komputerze.</numerusform>
-            <numerusform>Niektóre katalogi o tej samej nazwie już istnieją w kopii zapasowej. Zmień nazwy nowych katalogów, aby kontynuować tworzenie kopii zapasowej. Nazwy katalogów nie zmienią się na komputerze.</numerusform>
-            <numerusform>Niektóre katalogi o tej samej nazwie już istnieją w kopii zapasowej. Zmień nazwy nowych katalogów, aby kontynuować tworzenie kopii zapasowej. Nazwy katalogów nie zmienią się na komputerze.</numerusform>
+            <numerusform>Folder o tej samej nazwie już istnieje w Kopiach zapasowych. Zmień nazwę nowego folderu, aby kontynuować tworzenie kopii zapasowej. Nazwa folderu na komputerze się nie zmieni.</numerusform>
+            <numerusform>Foldery o tych samych nazwach już istnieją w Kopiach zapasowych. Zmień nazwy nowych folderów, aby kontynuować tworzenie kopii zapasowej. Nazwy folderów na komputerze się nie zmienią.</numerusform>
+            <numerusform>Foldery o tych samych nazwach już istnieją w Kopiach zapasowych. Zmień nazwy nowych folderów, aby kontynuować tworzenie kopii zapasowej. Nazwy folderów na komputerze się nie zmienią.</numerusform>
         </translation>
     </message>
     <message>
@@ -391,9 +391,9 @@
         <source>Folder wasn&apos;t backed up. Try again.</source>
         <translatorcomment>Warning message indicating that the folder was not backed up. CON-468</translatorcomment>
         <translation>
-            <numerusform>Nie utworzono kopii zapasowej katalogu. Spróbuj ponownie.</numerusform>
-            <numerusform>Kopia zapasowa tych katalogów nie została utworzona. Spróbuj ponownie.</numerusform>
-            <numerusform>Kopia zapasowa tych katalogów nie została utworzona. Spróbuj ponownie.</numerusform>
+            <numerusform>Nie utworzono kopii zapasowej folderu. Spróbuj ponownie.</numerusform>
+            <numerusform>Nie utworzono kopii zapasowej tych folderów. Spróbuj ponownie.</numerusform>
+            <numerusform>Nie utworzono kopii zapasowej tych folderów. Spróbuj ponownie.</numerusform>
         </translation>
     </message>
     <message>
@@ -858,18 +858,18 @@
         <source>Your Pro membership plan expired %n day ago</source>
         <translatorcomment>Label to indicate that the PRO membership expired %n days ago. Placeholder will be replaced by the days from the expiration of the PRO membership.</translatorcomment>
         <translation>
-            <numerusform>Twój plan członkostwa Pro wygasł %n dzień temu</numerusform>
-            <numerusform>Twój plan członkostwa Pro wygasł %n dni temu</numerusform>
-            <numerusform>Twój plan członkostwa Pro wygasł %n dni temu</numerusform>
+            <numerusform>Twój plan Pro wygasł %n dzień temu</numerusform>
+            <numerusform>Twój plan Pro wygasł %n dni temu</numerusform>
+            <numerusform>Twój plan Pro wygasł %n dni temu</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Your Pro membership plan will expire in %n day</source>
         <translatorcomment>Label to indicate that the PRO membership will expire in %n days. Placeholder will be replaced by the remaining days until plan will expire.</translatorcomment>
         <translation>
-            <numerusform>Twój plan członkostwa Pro wygaśnie za %n dzień.</numerusform>
-            <numerusform>Twój plan członkostwa Pro wygaśnie za %n dni.</numerusform>
-            <numerusform>Twój plan członkostwa Pro wygaśnie za %n dni.</numerusform>
+            <numerusform>Twój plan Pro wygaśnie za %n dzień</numerusform>
+            <numerusform>Twój plan Pro wygaśnie za %n dni</numerusform>
+            <numerusform>Twój plan Pro wygaśnie za %n dni</numerusform>
         </translation>
     </message>
     <message>
@@ -1152,9 +1152,9 @@
         <source>You have %n day left to save your data</source>
         <translatorcomment>Notification content to inform the days the user have to save the date before possible deletion. %n will be replaced with remaining days amount.</translatorcomment>
         <translation>
-            <numerusform>Pozostało %n dzień na zapisanie danych</numerusform>
-            <numerusform>Pozostało %n dni na zapisanie danych</numerusform>
-            <numerusform>Pozostało %n dni na zapisanie danych</numerusform>
+            <numerusform>Został Ci %n dzień na zapisanie danych</numerusform>
+            <numerusform>Zostały Ci %n dni na zapisanie danych</numerusform>
+            <numerusform>Zostało Ci %n dni na zapisanie danych</numerusform>
         </translation>
     </message>
     <message>
@@ -1221,9 +1221,9 @@
         <source>[A] added %n item</source>
         <translatorcomment>Label to indicate that [A] has added %n items to a shared folder. Placeholder [A] will be replaced by email of the user that made the additions and %n with the number of added items.</translatorcomment>
         <translation>
-            <numerusform>[A] dodał %n element</numerusform>
-            <numerusform>[A] dodał %n elementów</numerusform>
-            <numerusform>[A] dodał %n elementów</numerusform>
+            <numerusform>[A] dodaje %n element</numerusform>
+            <numerusform>[A] dodaje %n elementy</numerusform>
+            <numerusform>[A] dodaje %n elementów</numerusform>
         </translation>
     </message>
     <message>
@@ -1240,9 +1240,9 @@
         <source>[A] updated %n item</source>
         <translatorcomment>Label to indicate that user [A] has updated %n items in shared folder. Placeholder [A] will be replaced by the email or full name of the user that made the update and %n with the number of removed items. CON-295</translatorcomment>
         <translation>
-            <numerusform>[A] zaktualizował %n element</numerusform>
-            <numerusform>[A] zaktualizował %n elementów</numerusform>
-            <numerusform>[A] zaktualizował %n elementów</numerusform>
+            <numerusform>[A] aktualizuje %n element</numerusform>
+            <numerusform>[A] aktualizuje %n elementy</numerusform>
+            <numerusform>[A] aktualizuje %n elementów</numerusform>
         </translation>
     </message>
 </context>
@@ -1327,9 +1327,9 @@
         <translatorcomment>Error message shown while the user is trying to download an file or folder but some of the selected nodes were removed. 
         First part of string for multi plural support. Full string looks like: 5 items selected. 2 have been removed. To reselect, close this window and try again. </translatorcomment>
         <translation>
-            <numerusform>%1 element wybrany.</numerusform>
-            <numerusform>%1 wybranych elementów.</numerusform>
-            <numerusform>%1 wybranych elementów.</numerusform>
+            <numerusform>Wybrano %1 element.</numerusform>
+            <numerusform>Wybrano %1 elementy.</numerusform>
+            <numerusform>Wybrano %1 elementów.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -1360,9 +1360,9 @@
         <source>You no longer have access to this item. Ask the owner to share again.</source>
         <translatorcomment>Error message shown when the user is trying to download an file or folder from an incoming share and the owner stops sharing/removes all items</translatorcomment>
         <translation>
-            <numerusform>Nie masz już dostępu do tego elementu. Poproś osobę, która podzieliła się nim z Tobą, aby udostępniła go ponownie.</numerusform>
-            <numerusform>Nie masz już dostępu do tych elementów. Poproś osobę, która się nimi podzieliła, aby podzieliła się nimi ponownie.</numerusform>
-            <numerusform>Nie masz już dostępu do tych elementów. Poproś osobę, która się nimi podzieliła, aby podzieliła się nimi ponownie.</numerusform>
+            <numerusform>Nie masz już dostępu do tego elementu. Poproś osobę, która go Tobie udostępniła, aby udostępniła go ponownie.</numerusform>
+            <numerusform>Nie masz już dostępu do tych elementów. Poproś osobę, która je Tobie udostępniła, aby podzieliła się nimi ponownie.</numerusform>
+            <numerusform>Nie masz już dostępu do tych elementów. Poproś osobę, która je Tobie udostępniła, aby podzieliła się nimi ponownie.</numerusform>
         </translation>
     </message>
 </context>
@@ -1400,7 +1400,7 @@
         <source>Apply to all %1 duplicates</source>
         <translatorcomment>Checkbox text to apply the action to all the following conflicts. %1 is the number of conflicts</translatorcomment>
         <translation>
-            <numerusform>Zastosuj do pozostałych duplikatów</numerusform>
+            <numerusform>Zastosuj do %1 duplikatu</numerusform>
             <numerusform>Zastosuj do wszystkich %1 duplikatów</numerusform>
             <numerusform>Zastosuj do wszystkich %1 duplikatów</numerusform>
         </translation>
@@ -2001,16 +2001,16 @@
         <translation>
             <numerusform>%n plik</numerusform>
             <numerusform>%n pliki</numerusform>
-            <numerusform>%n pliki</numerusform>
+            <numerusform>%n plików</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n folder</source>
         <translatorcomment>Context menu option label to indicate the user has selected %n number of folders</translatorcomment>
         <translation>
-            <numerusform>%n katalog</numerusform>
-            <numerusform>%n katalogi</numerusform>
-            <numerusform>%n katalogi</numerusform>
+            <numerusform>%n folder</numerusform>
+            <numerusform>%n foldery</numerusform>
+            <numerusform>%n folderów</numerusform>
         </translation>
     </message>
     <message>
@@ -2462,9 +2462,9 @@ Sprawdź swoją skrzynkę odbiorczą, aby uzyskać instrukcje dotyczące odbloko
         <source>We have contacted you by email to [A] on [B] but you still have %n file taking up [D] in your MEGA account, which requires you to have [E].</source>
         <translatorcomment>Informative label about account status regarding over quota storage. Placeholders will be replaced: [A] - user email, [B] - localized date list of emails sent to inform the user about the situation,  %n - amount of files in the current account, [D] - amount of storage used and [E] - min PRO plan needed to fix the situation.</translatorcomment>
         <translation>
-            <numerusform>Skontaktowaliśmy się z Tobą za pośrednictwem poczty elektronicznej do [A] w sprawie [B], ale nadal masz %n plik zajmujący [D] na swoim koncie MEGA, co wymaga posiadania [E].</numerusform>
-            <numerusform>Skontaktowaliśmy się z Tobą za pośrednictwem poczty elektronicznej do [A] w sprawie [B], ale nadal masz %n plików zajmujących [D] na swoim koncie MEGA, co wymaga posiadania [E].</numerusform>
-            <numerusform>Skontaktowaliśmy się z Tobą za pośrednictwem poczty elektronicznej do [A] w sprawie [B], ale nadal masz %n plików zajmujących [D] na swoim koncie MEGA, co wymaga posiadania [E].</numerusform>
+            <numerusform>Skontaktowaliśmy się z Tobą e-mailem na adres [A] [B], ale nadal masz %n plik zajmujący [D] na koncie MEGA, co wymaga planu [E].</numerusform>
+            <numerusform>Skontaktowaliśmy się z Tobą e-mailem na adres [A] [B], ale nadal masz %n pliki zajmujące [D] na koncie MEGA, co wymaga planu [E].</numerusform>
+            <numerusform>Skontaktowaliśmy się z Tobą e-mailem na adres [A] [B], ale nadal masz %n plików zajmujących [D] na koncie MEGA, co wymaga planu [E].</numerusform>
         </translation>
     </message>
     <message>
@@ -2476,18 +2476,18 @@ Sprawdź swoją skrzynkę odbiorczą, aby uzyskać instrukcje dotyczące odbloko
         <source>You have %n day left to upgrade. After that, your data is subject to deletion.</source>
         <translatorcomment>Label to inform about the deadline time to upgrade. Otherwise, data is subject to deletion. %n- number of days left to upgrade.</translatorcomment>
         <translation>
-            <numerusform>Masz %n dzień na upgrade, w przeciwnym razie Twoje dane mogą zostać usunięte.</numerusform>
-            <numerusform>Masz %n dni na upgrade, w przeciwnym razie Twoje dane mogą zostać usunięte.</numerusform>
-            <numerusform>Masz %n dni na upgrade, w przeciwnym razie Twoje dane mogą zostać usunięte.</numerusform>
+            <numerusform>Został Ci %n dzień na zmianę planu, w przeciwnym razie Twoje dane mogą zostać usunięte.</numerusform>
+            <numerusform>Zostały Ci %n dni na zmianę planu, w przeciwnym razie Twoje dane mogą zostać usunięte.</numerusform>
+            <numerusform>Zostało Ci %n dni na zmianę planu, w przeciwnym razie Twoje dane mogą zostać usunięte.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>You have %n hour left to upgrade. After that, your data is subject to deletion.</source>
         <translatorcomment>Label to inform about the deadline time to upgrade. Otherwise, data is subject to deletion. Placeholder info: %n- number of hours left to upgrade.</translatorcomment>
         <translation>
-            <numerusform>Masz %n godzinę na upgrade, w przeciwnym razie Twoje dane mogą zostać usunięte.</numerusform>
-            <numerusform>Masz %n godzin na upgrade, w przeciwnym razie Twoje dane mogą zostać usunięte.</numerusform>
-            <numerusform>Masz %n godzin na upgrade, w przeciwnym razie Twoje dane mogą zostać usunięte.</numerusform>
+            <numerusform>Została Ci %n godzina na zmianę planu, w przeciwnym razie Twoje dane mogą zostać usunięte.</numerusform>
+            <numerusform>Zostały Ci %n godziny na zmianę planu, w przeciwnym razie Twoje dane mogą zostać usunięte.</numerusform>
+            <numerusform>Zostało Ci %n godzin na zmianę planu, w przeciwnym razie Twoje dane mogą zostać usunięte.</numerusform>
         </translation>
     </message>
     <message>
@@ -2865,7 +2865,7 @@ Poczekaj na zakończenie przesyłania.</translation>
         <source>The [B]remote file[/B] will have a suffix like (1) added</source>
         <translatorcomment>Informative text in a message box shown when the user chooses both versions explaining what happens to the remote one, [B] is for bold.SNC-2565</translatorcomment>
         <translation>
-            <numerusform>Plik w MEGA będzie miał dodany przyrostek taki jak (1).</numerusform>
+            <numerusform>Plik już przechowywany w MEGA będzie miał dodany przyrostek taki jak (1).</numerusform>
             <numerusform>Pliki już przechowywane w MEGA będą miały dodany przyrostek taki jak (1).</numerusform>
             <numerusform>Pliki już przechowywane w MEGA będą miały dodany przyrostek taki jak (1).</numerusform>
         </translation>
@@ -2879,9 +2879,9 @@ Poczekaj na zakończenie przesyłania.</translation>
         <source>The [B]remote folder[/B] will have a suffix like (1) added</source>
         <translatorcomment>Informative text in a message box shown when the user chooses both versions explaining what happens to the remote one, [B] is for bold.SNC-2565</translatorcomment>
         <translation>
-            <numerusform>Katalog już przechowywany w MEGA będzie miał dodany przyrostek taki jak (1).</numerusform>
-            <numerusform>Katalogi już przechowywane w MEGA będą miały dodany przyrostek taki jak (1).</numerusform>
-            <numerusform>Katalogi już przechowywane w MEGA będą miały dodany przyrostek taki jak (1).</numerusform>
+            <numerusform>Folder już przechowywany w MEGA będzie miał dodany przyrostek taki jak (1).</numerusform>
+            <numerusform>Foldery już przechowywane w MEGA będą miały dodany przyrostek taki jak (1).</numerusform>
+            <numerusform>Foldery już przechowywane w MEGA będą miały dodany przyrostek taki jak (1).</numerusform>
         </translation>
     </message>
     <message>
@@ -2968,7 +2968,7 @@ Poczekaj na zakończenie przesyłania.</translation>
         <source>[B]Please, resume your transfers to fix the issue[/B]</source>
         <translatorcomment>Text in message box shown when the user chooses to keep the local version of a local and remote changed stall and the user is pausing all transfers, [B] is for bold.SNC-2565</translatorcomment>
         <translation>
-            <numerusform>Wznów transfery, aby rozwiązać problem.</numerusform>
+            <numerusform>Wznów transfer, aby rozwiązać problem.</numerusform>
             <numerusform>Wznów transfery, aby rozwiązać problemy.</numerusform>
             <numerusform>Wznów transfery, aby rozwiązać problemy.</numerusform>
         </translation>
@@ -3173,7 +3173,7 @@ Poczekaj na zakończenie przesyłania.</translation>
         <translation>
             <numerusform>Czy chcesz przesłać %n plik do MEGA?</numerusform>
             <numerusform>Czy chcesz przesłać %n pliki do MEGA?</numerusform>
-            <numerusform>Czy chcesz przesłać %n pliki do MEGA?</numerusform>
+            <numerusform>Czy chcesz przesłać %n plików do MEGA?</numerusform>
         </translation>
     </message>
     <message>
@@ -3461,11 +3461,11 @@ Poczekaj na zakończenie przesyłania.</translation>
 Transfer will automatically resume when you re-open the app.</source>
         <translatorcomment>Messagebox text to let the user know that there are active transfers when closing the app. The user will be able to exit and pause them, or stop the exit action.</translatorcomment>
         <translation>
-            <numerusform>Jest aktywny transfery. Wyjdź z aplikacji? 
+            <numerusform>Trwa transfer. Zamknąć aplikację?
 Transfer zostanie automatycznie wznowiony po ponownym otwarciu aplikacji.</numerusform>
-            <numerusform>Są aktywne transfery. Wyjdź z aplikacji? 
+            <numerusform>Trwają transfery. Zamknąć aplikację?
 Transfery zostaną automatycznie wznowione po ponownym otwarciu aplikacji.</numerusform>
-            <numerusform>Są aktywne transfery. Wyjdź z aplikacji? 
+            <numerusform>Trwają transfery. Zamknąć aplikację?
 Transfery zostaną automatycznie wznowione po ponownym otwarciu aplikacji.</numerusform>
         </translation>
     </message>
@@ -3534,9 +3534,9 @@ https://mega.co.nz/#sync</source>
         <source>You are currently sharing the following folder: %1</source>
         <translatorcomment>Additional information shown within Security upgrade dialog if the user has outgoing shares. A list of the shares will be filled at %1 placeholder. Please check screenshot to see the full context of this string along with the other ones.</translatorcomment>
         <translation>
-            <numerusform>Obecnie udostępniasz następujący katalog: %1</numerusform>
-            <numerusform>Obecnie udostępniasz następujące katalogi: %1</numerusform>
-            <numerusform>Obecnie udostępniasz następujące katalogi: %1</numerusform>
+            <numerusform>Obecnie udostępniasz następujący folder: %1</numerusform>
+            <numerusform>Obecnie udostępniasz następujące foldery: %1</numerusform>
+            <numerusform>Obecnie udostępniasz następujące foldery: %1</numerusform>
         </translation>
     </message>
     <message>
@@ -4214,9 +4214,9 @@ Nie będziesz w stanie odzyskać dostępu do przechowywanych danych ani uzyskać
         <source>Cancel and clear transfer</source>
         <translatorcomment>Context menu action to resume cancel the active transfers and clear the completed transfers (multiple transfers selected)</translatorcomment>
         <translation>
-            <numerusform>Anulować i usunąć transfer</numerusform>
-            <numerusform>Anulować i usunąć transfery</numerusform>
-            <numerusform>Anulować i usunąć transfery</numerusform>
+            <numerusform>Anuluj i wyczyść transfer</numerusform>
+            <numerusform>Anuluj i wyczyść transfery</numerusform>
+            <numerusform>Anuluj i wyczyść transfery</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -4871,7 +4871,7 @@ Wprowadź inną nazwę.</translation>
     <message>
         <source>Last modified</source>
         <translatorcomment>Table header title for node last modified date info. SNC.5804</translatorcomment>
-        <translation>Ostatnio używane</translation>
+        <translation>Ostatnia modyfikacja</translation>
     </message>
     <message>
         <source>Name</source>
@@ -4946,9 +4946,9 @@ Wprowadź inną nazwę.</translation>
         <source>The file couldn’t be moved. Try again later.</source>
         <translatorcomment>Secondary text of a messagebox when moving some files in the Cloud Drive dialog failed. SNC-6420</translatorcomment>
         <translation>
-            <numerusform>Plik nie mógł zostać przeniesiony. Spróbuj ponownie później.</numerusform>
-            <numerusform>Pliki nie mogły zostać przeniesione. Spróbuj ponownie później.</numerusform>
-            <numerusform>Pliki nie mogły zostać przeniesione. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przenieść pliku. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przenieść plików. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przenieść plików. Spróbuj ponownie później.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -4964,9 +4964,9 @@ Wprowadź inną nazwę.</translation>
         <source>The file couldn’t be restored. Try again later.</source>
         <translatorcomment>Secondary text of a messagebox when restoring some files in the Cloud Drive dialog failed. SNC-6420</translatorcomment>
         <translation>
-            <numerusform>Nie można przywrócić pliku. Spróbuj ponownie później.</numerusform>
-            <numerusform>Nie można przywrócić plików. Spróbuj ponownie później.</numerusform>
-            <numerusform>Nie można przywrócić plików. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przywrócić pliku. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przywrócić plików. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przywrócić plików. Spróbuj ponownie później.</numerusform>
         </translation>
     </message>
     <message>
@@ -5007,9 +5007,9 @@ Wprowadź inną nazwę.</translation>
         <source>The folder couldn’t be moved. Try again later.</source>
         <translatorcomment>Secondary text of a messagebox when moving some folders in the Cloud Drive dialog failed. SNC-6420</translatorcomment>
         <translation>
-            <numerusform>Folder nie mógł zostać przeniesiony. Spróbuj ponownie później.</numerusform>
-            <numerusform>Foldery nie mogły zostać przeniesione. Spróbuj ponownie później.</numerusform>
-            <numerusform>Foldery nie mogły zostać przeniesione. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przenieść folderu. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przenieść folderów. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przenieść folderów. Spróbuj ponownie później.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -5025,9 +5025,9 @@ Wprowadź inną nazwę.</translation>
         <source>The folder couldn’t be restored. Try again later.</source>
         <translatorcomment>Secondary text of a messagebox when restoring some folders in the Cloud Drive dialog failed. SNC-6420</translatorcomment>
         <translation>
-            <numerusform>Folder nie mógł zostać przywrócony. Spróbuj ponownie później.</numerusform>
-            <numerusform>Foldery nie mogły zostać przywrócone. Spróbuj ponownie później.</numerusform>
-            <numerusform>Foldery nie mogły zostać przywrócone. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przywrócić folderu. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przywrócić folderów. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przywrócić folderów. Spróbuj ponownie później.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -5043,9 +5043,9 @@ Wprowadź inną nazwę.</translation>
         <source>The item couldn’t be moved. Try again later.</source>
         <translatorcomment>Secondary text of a messagebox when moving some folders in the Cloud Drive dialog failed. SNC-6420</translatorcomment>
         <translation>
-            <numerusform>Element nie mógł zostać przeniesiony. Spróbuj ponownie później.</numerusform>
-            <numerusform>Elementy nie mogły zostać przeniesione. Spróbuj ponownie później.</numerusform>
-            <numerusform>Elementy nie mogły zostać przeniesione. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przenieść elementu. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przenieść elementów. Spróbuj ponownie później.</numerusform>
+            <numerusform>Nie udało się przenieść elementów. Spróbuj ponownie później.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -5211,9 +5211,9 @@ Wprowadź inną nazwę.</translation>
         <source>If you leave the folder, you will not be able to see it again.</source>
         <translatorcomment>Body of the confirmation messagebox to leave an inshared folder. CON-1255</translatorcomment>
         <translation>
-            <numerusform>Jeśli opuścisz katalog, nie będziesz go więcej widzieć.</numerusform>
-            <numerusform>Jeśli opuścisz te katalogi, nie będziesz mógł ich ponownie zobaczyć.</numerusform>
-            <numerusform>Jeśli opuścisz te katalogi, nie będziesz mógł ich ponownie zobaczyć.</numerusform>
+            <numerusform>Jeśli opuścisz ten folder, nie będzie on już dla Ciebie widoczny.</numerusform>
+            <numerusform>Jeśli opuścisz te foldery, nie będą one już dla Ciebie widoczne.</numerusform>
+            <numerusform>Jeśli opuścisz te foldery, nie będą one już dla Ciebie widoczne.</numerusform>
         </translation>
     </message>
     <message>
@@ -5225,9 +5225,9 @@ Wprowadź inną nazwę.</translation>
         <source>Leave this shared folder?</source>
         <translatorcomment>Title of the confirmation messagebox to leave an inshared folder. CON-1255</translatorcomment>
         <translation>
-            <numerusform>Zostawić ten udostępniony katalog?</numerusform>
-            <numerusform>Zostawić te udostępnione katalogi?</numerusform>
-            <numerusform>Zostawić te udostępnione katalogi?</numerusform>
+            <numerusform>Opuścić ten udostępniony folder?</numerusform>
+            <numerusform>Opuścić te udostępnione foldery?</numerusform>
+            <numerusform>Opuścić te udostępnione foldery?</numerusform>
         </translation>
     </message>
     <message>
@@ -5245,7 +5245,7 @@ Wprowadź inną nazwę.</translation>
         <translatorcomment>Main text of the confirmation messagebox to move some items (files or folders) pto the rubbish bin. %n is the number of items to delete. CON-334</translatorcomment>
         <translation>
             <numerusform>Przenieść %n element do Kosza?</numerusform>
-            <numerusform>Przenieść %n elementów do Kosza?</numerusform>
+            <numerusform>Przenieść %n elementy do Kosza?</numerusform>
             <numerusform>Przenieść %n elementów do Kosza?</numerusform>
         </translation>
     </message>
@@ -5308,27 +5308,27 @@ Wprowadź inną nazwę.</translation>
         <source>You are about to permanently delete %n file. Would you like to proceed?</source>
         <translatorcomment>Main text of the confirmation messagebox to delete permanently a file(s) from the rubbish bin. %n is the number of files to delete. CON-1258</translatorcomment>
         <translation>
-            <numerusform>Zamierzasz trwale usunąć %n plik. Chciałbyś kontynuować?</numerusform>
-            <numerusform>Zamierzasz trwale usunąć %n pliki. Chciałbyś kontynuować?</numerusform>
-            <numerusform>Zamierzasz trwale usunąć %n pliki. Chciałbyś kontynuować?</numerusform>
+            <numerusform>Zamierzasz trwale usunąć %n plik. Czy chcesz kontynuować?</numerusform>
+            <numerusform>Zamierzasz trwale usunąć %n pliki. Czy chcesz kontynuować?</numerusform>
+            <numerusform>Zamierzasz trwale usunąć %n plików. Czy chcesz kontynuować?</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>You are about to permanently delete %n folder. Would you like to proceed?</source>
         <translatorcomment>Main text of the confirmation messagebox to delete permanently a folder(s) from the rubbish bin. %n is the number of folders to delete. CON-1258</translatorcomment>
         <translation>
-            <numerusform>Zamierzasz trwale usunąć %n katalog. Chciałbyś kontynuować?</numerusform>
-            <numerusform>Zamierzasz trwale usunąć %n katalogi. Chciałbyś kontynuować?</numerusform>
-            <numerusform>Zamierzasz trwale usunąć %n katalogi. Chciałbyś kontynuować?</numerusform>
+            <numerusform>Zamierzasz trwale usunąć %n folder. Czy chcesz kontynuować?</numerusform>
+            <numerusform>Zamierzasz trwale usunąć %n foldery. Czy chcesz kontynuować?</numerusform>
+            <numerusform>Zamierzasz trwale usunąć %n folderów. Czy chcesz kontynuować?</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>You are about to permanently delete %n items. Would you like to proceed?</source>
         <translatorcomment>Main text of the confirmation messagebox to delete permanently some items (files and folders) from the rubbish bin. %n is the number of items to delete. CON-1258</translatorcomment>
         <translation>
-            <numerusform>Zamierzasz trwale usunąć %n element. Chciałbyś kontynuować?</numerusform>
-            <numerusform>Zamierzasz trwale usunąć %n elementy. Chciałbyś kontynuować?</numerusform>
-            <numerusform>Zamierzasz trwale usunąć %n elementy. Chciałbyś kontynuować?</numerusform>
+            <numerusform>Zamierzasz trwale usunąć %n element. Czy chcesz kontynuować?</numerusform>
+            <numerusform>Zamierzasz trwale usunąć %n elementy. Czy chcesz kontynuować?</numerusform>
+            <numerusform>Zamierzasz trwale usunąć %n elementów. Czy chcesz kontynuować?</numerusform>
         </translation>
     </message>
     <message>
@@ -5390,9 +5390,9 @@ Wprowadź inną nazwę.</translation>
         <source>%n result found</source>
         <translatorcomment>Search tab subtitle that shows the number of coincidences found. %n is the number of found nodes. SNC-5804</translatorcomment>
         <translation>
-            <numerusform>znaleziono %n wynik</numerusform>
-            <numerusform>znaleziono %n wyników</numerusform>
-            <numerusform>znaleziono %n wyników</numerusform>
+            <numerusform>Znaleziono %n wynik</numerusform>
+            <numerusform>Znaleziono %n wyniki</numerusform>
+            <numerusform>Znaleziono %n wyników</numerusform>
         </translation>
     </message>
     <message>
@@ -5432,36 +5432,36 @@ Wprowadź inną nazwę.</translation>
         <source>Offer expires in %n day</source>
         <translatorcomment>Text indicating that the offer expires in the %n days. The placeholder %n shall be replaced by the number of days. CON-868</translatorcomment>
         <translation>
-            <numerusform>Oferta wygasa w %n dzień</numerusform>
-            <numerusform>Oferta wygasa w %n dni</numerusform>
-            <numerusform>Oferta wygasa w %n dni</numerusform>
+            <numerusform>Oferta wygasa za %n dzień</numerusform>
+            <numerusform>Oferta wygasa za %n dni</numerusform>
+            <numerusform>Oferta wygasa za %n dni</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Offer expires in %n hour</source>
         <translatorcomment>Text indicating that the offer expires in the %n days. The placeholder %n shall be replaced by the number of days. CON-868</translatorcomment>
         <translation>
-            <numerusform>Oferta wygasa w %n godzinę</numerusform>
-            <numerusform>Oferta wygasa w %n godzin</numerusform>
-            <numerusform>Oferta wygasa w %n godzin</numerusform>
+            <numerusform>Oferta wygasa za %n godzinę</numerusform>
+            <numerusform>Oferta wygasa za %n godziny</numerusform>
+            <numerusform>Oferta wygasa za %n godzin</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Offer expires in %n minute</source>
         <translatorcomment>Text indicating that the offer expires in the %n minutes. The placeholder %n shall be replaced by the number of minutes. CON-868/SNC-4853</translatorcomment>
         <translation>
-            <numerusform>Oferta wygasa w %n minutę</numerusform>
-            <numerusform>Oferta wygasa w %n minuty</numerusform>
-            <numerusform>Oferta wygasa w %n minuty</numerusform>
+            <numerusform>Oferta wygasa za %n minutę</numerusform>
+            <numerusform>Oferta wygasa za %n minuty</numerusform>
+            <numerusform>Oferta wygasa za %n minut</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Offer expires in %n second</source>
         <translatorcomment>Text indicating that the offer expires in the %n seconds. Placeholder %n shall be replaced by the number of seconds. CON-868/SNC-4853</translatorcomment>
         <translation>
-            <numerusform>Oferta wygasa w %n sekundę</numerusform>
-            <numerusform>Oferta wygasa w %n sekundy</numerusform>
-            <numerusform>Oferta wygasa w %n sekundy</numerusform>
+            <numerusform>Oferta wygasa za %n sekundę</numerusform>
+            <numerusform>Oferta wygasa za %n sekundy</numerusform>
+            <numerusform>Oferta wygasa za %n sekund</numerusform>
         </translation>
     </message>
     <message>
@@ -5580,7 +5580,7 @@ Wprowadź inną nazwę.</translation>
         <translation>
             <numerusform>%n godzina</numerusform>
             <numerusform>%n godziny</numerusform>
-            <numerusform>%n godziny</numerusform>
+            <numerusform>%n godzin</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -5589,7 +5589,7 @@ Wprowadź inną nazwę.</translation>
         <translation>
             <numerusform>%n minuta</numerusform>
             <numerusform>%n minuty</numerusform>
-            <numerusform>%n minuty</numerusform>
+            <numerusform>%n minut</numerusform>
         </translation>
     </message>
     <message>
@@ -5643,7 +5643,7 @@ Wprowadź inną nazwę.</translation>
         <translation>
             <numerusform>[B]%1% zniżki[/B] na %n miesiąc</numerusform>
             <numerusform>[B]%1% zniżki[/B] na %n miesiące</numerusform>
-            <numerusform>[B]%1% zniżki[/B] na %n miesiące</numerusform>
+            <numerusform>[B]%1% zniżki[/B] na %n miesięcy</numerusform>
         </translation>
     </message>
 </context>
@@ -5925,6 +5925,11 @@ Wprowadź inną nazwę.</translation>
         <translation>Przenieś swoje pliki z innej usługi przechowywania danych w chmurze bezpośrednio do MEGA — z pełnym szyfrowaniem. Zacznij w kilku kliknięciach.</translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>Przenieś swoje pliki z innej usługi przechowywania danych w chmurze bezpośrednio do MEGA — z pełnym szyfrowaniem. Zacznij w kilku kliknięciach.</translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>Nazwy dłuższe niż 32 znaki nie są obsługiwane</translation>
@@ -6164,9 +6169,9 @@ Wprowadź inną nazwę.</translation>
         <source>[A] removed %n item</source>
         <translatorcomment>Label to indicate that [A] has removed %n items from a shared folder. Placeholder [A] will be replaced by email of the user that made the deletion and %n with the number of removed items.</translatorcomment>
         <translation>
-            <numerusform>[A] usunął %n element</numerusform>
-            <numerusform>[A] usunął %n elementów</numerusform>
-            <numerusform>[A] usunął %n elementów</numerusform>
+            <numerusform>[A] usuwa %n element</numerusform>
+            <numerusform>[A] usuwa %n elementy</numerusform>
+            <numerusform>[A] usuwa %n elementów</numerusform>
         </translation>
     </message>
 </context>
@@ -6504,6 +6509,19 @@ Wprowadź inną nazwę.</translation>
 - Przeprojektowano i ulepszono zakładki Synchronizacja i Kopia zapasowa w oknie Ustawień.
 - Ulepszono obsługę Waylanda.
 - Naprawiono błędy i poprawiono wydajność.</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- Zaktualizowano aplikację do korzystania z Qt 6.
+- Przywrócono kolumny Data dodania i Ostatnia modyfikacja w oknie wyboru plików do pobrania.
+- Aplikacja wymaga teraz systemu Windows 10 w wersji 1809 lub nowszej albo systemu macOS 12 lub nowszego.
+- Poprawki błędów oraz ulepszenia stabilności i bezpieczeństwa.
+</translation>
     </message>
 </context>
 <context>
@@ -7238,7 +7256,7 @@ Czy mimo to chcesz je usunąć?</translation>
         <translatorcomment>Part of the string used to display number of files in scanning step. %1 is the number of files found so far.</translatorcomment>
         <translation>
             <numerusform>%n plik</numerusform>
-            <numerusform>%n plików</numerusform>
+            <numerusform>%n pliki</numerusform>
             <numerusform>%n plików</numerusform>
         </translation>
     </message>
@@ -7246,9 +7264,9 @@ Czy mimo to chcesz je usunąć?</translation>
         <source>%n folder</source>
         <translatorcomment>Part of the string used to display number of folders in scanning step. %1 is the number of folders found so far.</translatorcomment>
         <translation>
-            <numerusform>%n katalog</numerusform>
-            <numerusform>%n katalogów</numerusform>
-            <numerusform>%n katalogów</numerusform>
+            <numerusform>%n folder</numerusform>
+            <numerusform>%n foldery</numerusform>
+            <numerusform>%n folderów</numerusform>
         </translation>
     </message>
     <message>
@@ -7840,9 +7858,9 @@ Czy mimo to chcesz je usunąć?</translation>
         <source>Used quota for the last %n hour:</source>
         <translatorcomment>Informative text shown in Account pane for Free account type. Indicates the used quota in the last %n specified number of hours. Keep the %n subsitution argument.</translatorcomment>
         <translation>
-            <numerusform>Wykorzystany limit za ostatnią godzinę:</numerusform>
-            <numerusform>Wykorzystany limit za ostatnie %n godzin:</numerusform>
-            <numerusform>Wykorzystany limit za ostatnie %n godzin:</numerusform>
+            <numerusform>Wykorzystany limit w ciągu ostatniej godziny:</numerusform>
+            <numerusform>Wykorzystany limit w ciągu ostatnich %n godzin:</numerusform>
+            <numerusform>Wykorzystany limit w ciągu ostatnich %n godzin:</numerusform>
         </translation>
     </message>
     <message>
@@ -8203,8 +8221,8 @@ Czy mimo to chcesz je usunąć?</translation>
         <source>%n file</source>
         <translatorcomment>Label to indicate file count. Keep %n code because it will be filled with the number of files at runtime.</translatorcomment>
         <translation>
-            <numerusform>%n plików</numerusform>
-            <numerusform>%n plików</numerusform>
+            <numerusform>%n plik</numerusform>
+            <numerusform>%n pliki</numerusform>
             <numerusform>%n plików</numerusform>
         </translation>
     </message>
@@ -8212,9 +8230,9 @@ Czy mimo to chcesz je usunąć?</translation>
         <source>%n folder</source>
         <translatorcomment>Label to indicate folder count. Keep %n code because it will be filled with the number of folders at runtime.</translatorcomment>
         <translation>
-            <numerusform>%n katalog</numerusform>
-            <numerusform>%n katalogów</numerusform>
-            <numerusform>%n katalogów</numerusform>
+            <numerusform>%n folder</numerusform>
+            <numerusform>%n foldery</numerusform>
+            <numerusform>%n folderów</numerusform>
         </translation>
     </message>
     <message>
@@ -8592,8 +8610,8 @@ Czy mimo to chcesz je usunąć?</translation>
         <translatorcomment>Name of the tab containing item type sync stalls in sync stalls dialog, %n variable is for the count.SNC-2565</translatorcomment>
         <translation>
             <numerusform>Konflikty typu elementu: %n</numerusform>
-            <numerusform>Konflikty typu przedmiotu: %n</numerusform>
-            <numerusform>Konflikty typu przedmiotu: %n</numerusform>
+            <numerusform>Konflikty typu elementu: %n</numerusform>
+            <numerusform>Konflikty typu elementu: %n</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -8664,9 +8682,9 @@ Czy mimo to chcesz je usunąć?</translation>
         <translatorcomment>In-view message displayed when several issues have failed and fixed. This string is the second part of string for multi plural support
         being the first part about the issues fixed. SAT-1034</translatorcomment>
         <translation>
-            <numerusform>%1 a %n problem nie został rozwiązany</numerusform>
-            <numerusform>%1 a %n problemy nie zostały rozwiązane</numerusform>
-            <numerusform>%1 a %n problemy nie zostały rozwiązane</numerusform>
+            <numerusform>%1, a %n problem nie został rozwiązany</numerusform>
+            <numerusform>%1, a %n problemy nie zostały rozwiązane</numerusform>
+            <numerusform>%1, a %n problemów nie zostało rozwiązanych</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -8675,7 +8693,7 @@ Czy mimo to chcesz je usunąć?</translation>
         <translation>
             <numerusform>%n problem nie został rozwiązany</numerusform>
             <numerusform>%n problemy nie zostały rozwiązane</numerusform>
-            <numerusform>%n problemy nie zostały rozwiązane</numerusform>
+            <numerusform>%n problemów nie zostało rozwiązanych</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -8684,26 +8702,26 @@ Czy mimo to chcesz je usunąć?</translation>
         when several issues have failed. SNC-2565</translatorcomment>
         <translation>
             <numerusform>%n problem rozwiązany</numerusform>
-            <numerusform>%n problemów rozwiązane</numerusform>
-            <numerusform>%n problemów rozwiązane</numerusform>
+            <numerusform>%n problemy rozwiązane</numerusform>
+            <numerusform>%n problemów rozwiązanych</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n issues fixed and 1 issue failed</source>
         <translatorcomment>In-view message displayed when one issue has failed and several issues have been solved. SAT-1034</translatorcomment>
         <translation>
-            <numerusform>%n problem naprawiony i 1 problem nie został rozwiązany</numerusform>
-            <numerusform>%n problemy naprawione i 1 problem nie został rozwiązany</numerusform>
-            <numerusform>%n problemy naprawione i 1 problem nie został rozwiązany</numerusform>
+            <numerusform>%n problem rozwiązany, 1 problem nie został rozwiązany</numerusform>
+            <numerusform>%n problemy rozwiązane, 1 problem nie został rozwiązany</numerusform>
+            <numerusform>%n problemów rozwiązanych, 1 problem nie został rozwiązany</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>1 issue fixed and %n issues failed</source>
         <translatorcomment>In-view message displayed when one issue has been solved and several issues have failed. SAT-1034</translatorcomment>
         <translation>
-            <numerusform>Naprawiono 1 problem i %n problem nie został rozwiązany</numerusform>
-            <numerusform>Naprawiono 1 problem i %n problemy nie zostały rozwiązane</numerusform>
-            <numerusform>Naprawiono 1 problem i %n problemy nie zostały rozwiązane</numerusform>
+            <numerusform>1 problem rozwiązany, %n problem nie został rozwiązany</numerusform>
+            <numerusform>1 problem rozwiązany, %n problemy nie zostały rozwiązane</numerusform>
+            <numerusform>1 problem rozwiązany, %n problemów nie zostało rozwiązanych</numerusform>
         </translation>
     </message>
     <message>
@@ -9187,7 +9205,7 @@ Odśwież listę.</translation>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation>Nie masz pełnego dostępu do tego katalogu udostępnionego i nie możesz go zsynchronizować. </translation>
+        <translation>Nie masz pełnych uprawnień dostępu do tego folderu udostępnionego i nie możesz go zsynchronizować.</translation>
     </message>
 </context>
 <context>
@@ -9682,9 +9700,9 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
         <source>Maximum length is %n characters.</source>
         <translatorcomment>Label to indicate the maximum number of characters in the text area. The %n placeholder indicates the number of characters, please keep it. CON-942</translatorcomment>
         <translation>
-            <numerusform>Maksymalna długość wynosi %n znak.</numerusform>
-            <numerusform>Maksymalna długość wynosi %n znaków.</numerusform>
-            <numerusform>Maksymalna długość wynosi %n znaków.</numerusform>
+            <numerusform>Maksymalna długość to %n znak</numerusform>
+            <numerusform>Maksymalna długość to %n znaki</numerusform>
+            <numerusform>Maksymalna długość to %n znaków</numerusform>
         </translation>
     </message>
 </context>
@@ -9785,9 +9803,9 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
         <source>%1 result found</source>
         <translatorcomment>Message shown with search results,when there are only uploads or downloads, but not both at the same time</translatorcomment>
         <translation>
-            <numerusform>znaleziono %1 wynik</numerusform>
-            <numerusform>znaleziono %1 wyników</numerusform>
-            <numerusform>znaleziono %1 wyników</numerusform>
+            <numerusform>Znaleziono %1 wynik</numerusform>
+            <numerusform>Znaleziono %1 wyniki</numerusform>
+            <numerusform>Znaleziono %1 wyników</numerusform>
         </translation>
     </message>
     <message>
@@ -9999,9 +10017,9 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
         <translatorcomment>Error message shown while the user is trying to download an file or folder but some of the selected nodes were removed. 
         Second part of string for multi plural support. Full string looks like: X item downloaded, but Y item couldn’t be downloaded (X and Y will be replaced with specific numbers).</translatorcomment>
         <translation>
-            <numerusform>%1, ale nie można pobrać %n element.</numerusform>
-            <numerusform>%1, ale nie można pobrać %n elementów.</numerusform>
-            <numerusform>%1, ale nie można pobrać %n elementów.</numerusform>
+            <numerusform>%1, ale nie udało się pobrać %n elementu.</numerusform>
+            <numerusform>%1, ale nie udało się pobrać %n elementów.</numerusform>
+            <numerusform>%1, ale nie udało się pobrać %n elementów.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -10009,27 +10027,27 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
         <translatorcomment>Error message shown while the user is trying to download an file or folder but some of the selected nodes were removed. 
         Second part of string for multi plural support. Full string looks like: X item uploaded, but Y item couldn’t be uploaded (X and Y will be replaced with specific numbers).</translatorcomment>
         <translation>
-            <numerusform>%1, ale nie można było przesłać %n element.</numerusform>
-            <numerusform>%1, ale nie można było przesłać %n elementów.</numerusform>
-            <numerusform>%1, ale nie można było przesłać %n elementów.</numerusform>
+            <numerusform>%1, ale nie udało się przesłać %n elementu.</numerusform>
+            <numerusform>%1, ale nie udało się przesłać %n elementów.</numerusform>
+            <numerusform>%1, ale nie udało się przesłać %n elementów.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n item couldn’t be downloaded to %1.</source>
         <translatorcomment>Body text of a system notification shown when %n items could not be downloaded to %1 destination. %n will be replaced with the number of items and %1 with the remote path. Singular version will not be used, but we include it as a reference. CON-223</translatorcomment>
         <translation>
-            <numerusform>Nie można pobrać %n element do %1.</numerusform>
-            <numerusform>Nie można pobrać %n elementów do %1.</numerusform>
-            <numerusform>Nie można pobrać %n elementów do %1.</numerusform>
+            <numerusform>Nie udało się pobrać %n elementu do %1.</numerusform>
+            <numerusform>Nie udało się pobrać %n elementów do %1.</numerusform>
+            <numerusform>Nie udało się pobrać %n elementów do %1.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n item couldn’t be uploaded to %1.</source>
         <translatorcomment>Body text of a system notification shown when %n items could not be uploaded to %1 destination. %n will be replaced with the number of items and %1 with the remote path. Singular version will not be used, but we include it as a reference. CON-223</translatorcomment>
         <translation>
-            <numerusform>Nie można przesłać %n elementu do %1.</numerusform>
-            <numerusform>Nie można przesłać %n elementów do %1.</numerusform>
-            <numerusform>Nie można przesłać %n elementów do %1.</numerusform>
+            <numerusform>Nie udało się przesłać %n elementu do %1.</numerusform>
+            <numerusform>Nie udało się przesłać %n elementów do %1.</numerusform>
+            <numerusform>Nie udało się przesłać %n elementów do %1.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -10038,7 +10056,7 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
         First part of string for multi plural support. Full string looks like: X item downloaded, but Y item couldn’t be downloaded (X and Y will be replaced with specific numbers).</translatorcomment>
         <translation>
             <numerusform>%n element pobrany</numerusform>
-            <numerusform>%n elementów pobranych</numerusform>
+            <numerusform>%n elementy pobrane</numerusform>
             <numerusform>%n elementów pobranych</numerusform>
         </translation>
     </message>
@@ -10047,7 +10065,7 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
         <translatorcomment>Body text of a system notification shown when %n items were downloaded to %1 destination. %n will be replaced with the number of items and %1 with the remote path. Singular version will not be used, but we include it as a reference. CON-223</translatorcomment>
         <translation>
             <numerusform>%n element pobrany do %1.</numerusform>
-            <numerusform>%n elementów pobranych do %1.</numerusform>
+            <numerusform>%n elementy pobrane do %1.</numerusform>
             <numerusform>%n elementów pobranych do %1.</numerusform>
         </translation>
     </message>
@@ -10056,8 +10074,8 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
         <translatorcomment>Body text of a system notification shown when %n items no longer exist or were renamed during an upload operation. %n will be replaced with the number of items. Singular version will not be used, but we include it as a reference. CON-223</translatorcomment>
         <translation>
             <numerusform>%n element już nie istnieje lub zmieniono jego nazwę.</numerusform>
-            <numerusform>%n elementów już nie istnieje lub zmieniono ich nazwę.</numerusform>
-            <numerusform>%n elementów już nie istnieje lub zmieniono ich nazwę.</numerusform>
+            <numerusform>%n elementy już nie istnieją lub zmieniono ich nazwy.</numerusform>
+            <numerusform>%n elementów już nie istnieje lub zmieniono ich nazwy.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -10065,7 +10083,7 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
         <translatorcomment>Body text of a system notification shown when %n items no longer exist or were renamed during a download operation. %n will be replaced with the number of items. Singular version will not be used, but we include it as a reference. CON-223</translatorcomment>
         <translation>
             <numerusform>%n element już nie istnieje.</numerusform>
-            <numerusform>%n elementów już nie istnieje.</numerusform>
+            <numerusform>%n elementy już nie istnieją.</numerusform>
             <numerusform>%n elementów już nie istnieje.</numerusform>
         </translation>
     </message>
@@ -10074,18 +10092,18 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
         <translatorcomment>Error message shown while the user is trying to download an file or folder but some of the selected nodes were removed. 
         First part of string for multi plural support. Full string looks like: X item uploaded, but Y item couldn’t be uploaded (X and Y will be replaced with specific numbers).</translatorcomment>
         <translation>
-            <numerusform>%n element wgrany</numerusform>
-            <numerusform>%n elementów wgranych</numerusform>
-            <numerusform>%n elementów wgranych</numerusform>
+            <numerusform>%n element przesłany</numerusform>
+            <numerusform>%n elementy przesłane</numerusform>
+            <numerusform>%n elementów przesłanych</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n item uploaded to %1.</source>
         <translatorcomment>Body text of a system notification shown when %n items were uploaded to %1 destination. %n will be replaced with the number of items and %1 with the remote path. Singular version will not be used, but we include it as a reference. CON-223</translatorcomment>
         <translation>
-            <numerusform>%n element wgrany do %1.</numerusform>
-            <numerusform>%n elementów wgranych do %1.</numerusform>
-            <numerusform>%n elementów wgranych do %1.</numerusform>
+            <numerusform>%n element przesłany do %1.</numerusform>
+            <numerusform>%n elementy przesłane do %1.</numerusform>
+            <numerusform>%n elementów przesłanych do %1.</numerusform>
         </translation>
     </message>
     <message>
@@ -10127,9 +10145,9 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
         <source>Retry failed items</source>
         <translatorcomment>Notification button to retry failed transfers when not all the transfers failed. CON-223</translatorcomment>
         <translation>
-            <numerusform>Ponów nieudane próby</numerusform>
-            <numerusform>Ponów nieudane próby</numerusform>
-            <numerusform>Ponów nieudane próby</numerusform>
+            <numerusform>Ponów nieudany element</numerusform>
+            <numerusform>Ponów nieudane elementy</numerusform>
+            <numerusform>Ponów nieudane elementy</numerusform>
         </translation>
     </message>
     <message>
@@ -10165,9 +10183,9 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
         <source>You logged out of MEGA so your upload has stopped. You can resume the upload after logging back in.</source>
         <translatorcomment>Notification message displayed in the Operating System when an uploaded is stopped because of a logout. SNC-4660.</translatorcomment>
         <translation>
-            <numerusform>Wylogowałeś się z MEGA, więc wgraj zostało zatrzymane. Możesz wznowić przesyłanie po ponownym zalogowaniu.</numerusform>
-            <numerusform>Wylogowałeś się z MEGA, więc twoje przesyłanie zostało zatrzymane. Możesz wznowić przesyłanie po ponownym zalogowaniu.</numerusform>
-            <numerusform>Wylogowałeś się z MEGA, więc twoje przesyłanie zostało zatrzymane. Możesz wznowić przesyłanie po ponownym zalogowaniu.</numerusform>
+            <numerusform>Nastąpiło wylogowanie z MEGA, więc przesyłanie zostało zatrzymane. Możesz je wznowić po ponownym zalogowaniu.</numerusform>
+            <numerusform>Nastąpiło wylogowanie z MEGA, więc przesyłanie zostało zatrzymane. Możesz je wznowić po ponownym zalogowaniu.</numerusform>
+            <numerusform>Nastąpiło wylogowanie z MEGA, więc przesyłanie zostało zatrzymane. Możesz je wznowić po ponownym zalogowaniu.</numerusform>
         </translation>
     </message>
 </context>
@@ -10668,7 +10686,7 @@ Please delete the folder sync from settings to cancel them.</source>
         <translation>
             <numerusform>%1% rabatu na %n miesiąc</numerusform>
             <numerusform>%1% rabatu na %n miesiące</numerusform>
-            <numerusform>%1% rabatu na %n miesiące</numerusform>
+            <numerusform>%1% rabatu na %n miesięcy</numerusform>
         </translation>
     </message>
     <message>
@@ -10849,7 +10867,7 @@ Please delete the folder sync from settings to cancel them.</source>
         <translatorcomment>Label to indicate that a transfer has finished %n hours ago. SNC-4131</translatorcomment>
         <translation>
             <numerusform>Transfer zakończony %n godzinę temu</numerusform>
-            <numerusform>Transfer zakończony %n godzin temu</numerusform>
+            <numerusform>Transfer zakończony %n godziny temu</numerusform>
             <numerusform>Transfer zakończony %n godzin temu</numerusform>
         </translation>
     </message>
@@ -10858,7 +10876,7 @@ Please delete the folder sync from settings to cancel them.</source>
         <translatorcomment>Label to indicate that a transfer has finished %n minutes ago. SNC-4131</translatorcomment>
         <translation>
             <numerusform>Transfer zakończony %n minutę temu</numerusform>
-            <numerusform>Transfer zakończony %n minut temu</numerusform>
+            <numerusform>Transfer zakończony %n minuty temu</numerusform>
             <numerusform>Transfer zakończony %n minut temu</numerusform>
         </translation>
     </message>
@@ -10867,7 +10885,7 @@ Please delete the folder sync from settings to cancel them.</source>
         <translatorcomment>Label to indicate that a transfer has finished %n months ago. SNC-4131</translatorcomment>
         <translation>
             <numerusform>Transfer zakończony %n miesiąc temu</numerusform>
-            <numerusform>Transfer zakończony %n miesięcy temu</numerusform>
+            <numerusform>Transfer zakończony %n miesiące temu</numerusform>
             <numerusform>Transfer zakończony %n miesięcy temu</numerusform>
         </translation>
     </message>
@@ -10875,8 +10893,8 @@ Please delete the folder sync from settings to cancel them.</source>
         <source>Added %n second ago</source>
         <translatorcomment>Label to indicate that a transfer has finished %n seconds ago. SNC-4131</translatorcomment>
         <translation>
-            <numerusform>Transfer zakończony %n sekund temu</numerusform>
-            <numerusform>Transfer zakończony %n sekund temu</numerusform>
+            <numerusform>Transfer zakończony %n sekundę temu</numerusform>
+            <numerusform>Transfer zakończony %n sekundy temu</numerusform>
             <numerusform>Transfer zakończony %n sekund temu</numerusform>
         </translation>
     </message>
@@ -10885,7 +10903,7 @@ Please delete the folder sync from settings to cancel them.</source>
         <translatorcomment>Label to indicate that a transfer has finished %n years ago. SNC-4131</translatorcomment>
         <translation>
             <numerusform>Transfer zakończony %n rok temu</numerusform>
-            <numerusform>Transfer zakończony %n lat temu</numerusform>
+            <numerusform>Transfer zakończony %n lata temu</numerusform>
             <numerusform>Transfer zakończony %n lat temu</numerusform>
         </translation>
     </message>

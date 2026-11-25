@@ -5848,6 +5848,11 @@ Inserisci un nome differente.</translation>
         <translation>Sposta i tuoi file da in altro servizio di archiviazione cloud direttamente in MEGA, completamente criptati. Inizia in pochi clic.</translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>Sposta i tuoi file da in altro servizio di archiviazione cloud direttamente in MEGA, completamente criptati. Inizia in pochi clic.</translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>I nomi più lunghi di 32 caratteri non sono supportati</translation>
@@ -6426,6 +6431,19 @@ Inserisci un nome differente.</translation>
 - Ridisegnato le sezioni Sincronizzazione e Backup nelle Impostazioni.
 - Migliorato il supporto a Wayland.
 - Bug fix e miglioramenti sella performance.</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- App aggiornata per utilizzare Qt 6.
+- Le colonne &quot;Data di aggiunta&quot; e &quot;Ultima modifica&quot; sono state ripristinate nella schermata di download.
+- L&apos;app ora richiede la versione 1809 di Windows 10 o successiva, oppure macOS 12 o successivo.
+- Bug fix, miglioramenti nella stabilità e nella sicurezza.
+</translation>
     </message>
 </context>
 <context>
@@ -9093,7 +9111,7 @@ Aggiorna la lista.</translation>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation>Non hai i permessi di pieno accesso a questa cartella condivisa e non puoi sincronizzarla. </translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

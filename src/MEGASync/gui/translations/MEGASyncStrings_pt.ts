@@ -5075,7 +5075,7 @@ Digite um nome diferente.</translation>
     <message>
         <source>Stop syncing</source>
         <translatorcomment>Contextual menu text that appears when we right click on a folder on node selector. It deletes the sync on the selected folder. SAT-426</translatorcomment>
-        <translation>Parar a sincronização</translation>
+        <translation>Interromper a sincronização</translation>
     </message>
     <message>
         <source>Sync</source>
@@ -5848,6 +5848,11 @@ Digite um nome diferente.</translation>
         <translation>Transfira os seus arquivos de outro serviço de armazenamento em nuvem diretamente para o MEGA, totalmente criptografados. Bastam apenas alguns cliques.</translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>Transfira os seus arquivos de outro serviço de armazenamento em nuvem diretamente para o MEGA, totalmente criptografados. Bastam apenas alguns cliques.</translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>Nomes com mais de 32 caracteres não são aceitos</translation>
@@ -6426,6 +6431,19 @@ Digite um nome diferente.</translation>
 - Abas de Sincronização e Backup redesenhadas no diálogo de Configurações.
 - Suporte ao Wayland aprimorado.
 - Correção de bugs e melhorias de desempenho.</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- Atualização do aplicativo para usar o Qt 6.
+- Restauração das colunas Data de inclusão e Última alteração no seletor de downloads.
+- O aplicativo agora requer Windows 10, versão 1809 ou posterior, ou macOS 12 ou posterior.
+- Correções de bugs, melhorias de estabilidade e de segurança.
+</translation>
     </message>
 </context>
 <context>

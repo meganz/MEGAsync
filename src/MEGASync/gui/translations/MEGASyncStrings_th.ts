@@ -5768,6 +5768,11 @@ Enter a different name</source>
         <translation>ย้ายไฟล์จากบริการพื้นที่จัดเก็บบนคลาวด์อื่นมายัง MEGA ได้โดยตรง พร้อมระบบเข้ารหัสเต็มรูปแบบ เริ่มต้นง่าย ๆ เพียงไม่กี่คลิก</translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>ย้ายไฟล์จากบริการพื้นที่จัดเก็บบนคลาวด์อื่นมายัง MEGA ได้โดยตรง พร้อมระบบเข้ารหัสเต็มรูปแบบ เริ่มต้นง่าย ๆ เพียงไม่กี่คลิก</translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>ชื่อต้องมีความยาวไม่เกิน 32 ตัวอักษร</translation>
@@ -6345,6 +6350,15 @@ Enter a different name</source>
 - ปรับโฉมแท็บการซิงค์และสำรองข้อมูลในหน้าต่างการตั้งค่า
 - เพิ่มประสิทธิภาพการรองรับ Wayland ให้ดียิ่งขึ้น
 - แก้ไขข้อผิดพลาดและปรับปรุงประสิทธิภาพการทำงานทั่วไป</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -8996,7 +9010,7 @@ Please, refresh the list.</source>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation>คุณไม่มีสิทธิ์เข้าถึงโฟลเดอร์ที่แชร์นี้แบบเต็มที่และไม่สามารถซิงค์ได้</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

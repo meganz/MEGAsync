@@ -5771,6 +5771,11 @@ Enter a different name</source>
         <translation>将您的文件从其他云存储服务直接导入到 MEGA，且全部加密。只需几次点击即可开始。</translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>将您的文件从其他云存储服务直接导入到 MEGA，且全部加密。只需几次点击即可开始。</translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>不支持长于32个字符（16个中文字）的名称</translation>
@@ -6348,6 +6353,19 @@ Enter a different name</source>
 - 在设置对话框中重新设计了同步和备份选项卡。
 - Wayland 支持得到提升。
 - 错误修复及性能提升。</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- 将应用程序更新以使用 Qt 6。
+- 在下载选择器中恢复了“添加日期”和“最后修改日期”列。
+- 应用现在需要 Windows 10 版本 1809 或更高版本，或 macOS 12 和更高版本。
+- 错误修复、稳定性和安全性改进。
+</translation>
     </message>
 </context>
 <context>
@@ -8999,7 +9017,7 @@ Please, refresh the list.</source>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation>您没有此共享文件夹的完全访问权限所以无法进行同步。</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
