@@ -20,8 +20,6 @@ const gchar OP_SYNC = 'Y'; // Sync folder
 
 const gchar *RESPONSE_DEFAULT_str = "9";
 
-static void mega_ext_client_disconnect(MEGAExt *mega_ext);
-
 // try to connect to the server
 // return TRUE if connection established
 static gboolean mega_ext_client_reconnect(MEGAExt *mega_ext)
@@ -40,15 +38,21 @@ static gboolean mega_ext_client_reconnect(MEGAExt *mega_ext)
 
     sock_path = g_build_filename(g_get_user_data_dir(), sock_path_hardcode, sock_file, NULL);
 
+    memset(&remote, 0, sizeof(remote));
     remote.sun_family = AF_UNIX;
-    strncpy(remote.sun_path, sock_path, sizeof(remote.sun_path));
+    if (g_strlcpy(remote.sun_path, sock_path, sizeof(remote.sun_path)) >= sizeof(remote.sun_path))
+    {
+        g_warning("Socket path is too long: %s", sock_path);
+        g_free(sock_path);
+        goto failed;
+    }
     g_free(sock_path);
 
     g_debug("Connecting to: %s", remote.sun_path);
 
     len = strlen(remote.sun_path) + sizeof(remote.sun_family);
     if (connect(mega_ext->srv_sock, (struct sockaddr *)&remote, len) == -1) {
-        g_warning("connect() failed");
+        g_debug("connect() failed");
         goto failed;
     }
     g_debug("Connected to the server!");
@@ -69,7 +73,7 @@ failed:
 }
 
 // disconnect client
-static void mega_ext_client_disconnect(MEGAExt *mega_ext)
+void mega_ext_client_disconnect(MEGAExt* mega_ext)
 {
     g_debug("Client disconnected");
 
@@ -79,7 +83,7 @@ static void mega_ext_client_disconnect(MEGAExt *mega_ext)
         mega_ext->chan = NULL;
     }
 
-    if (mega_ext->srv_sock > 0)
+    if (mega_ext->srv_sock >= 0)
         close(mega_ext->srv_sock);
     mega_ext->srv_sock = -1;
 }
@@ -91,7 +95,7 @@ static gchar *mega_ext_client_send_request(MEGAExt *mega_ext, gchar type, const 
     gchar *out = NULL;
     gchar *tmp;
     gsize bytes_written;
-    GError *error;
+    GError* error = NULL;
     GIOStatus status;
     gint num_retries;
 
@@ -109,11 +113,11 @@ static gchar *mega_ext_client_send_request(MEGAExt *mega_ext, gchar type, const 
         // format request string
         tmp = g_strdup_printf("%c:%s", type, in);
 
-        error = NULL;
         // try to send request
         status = g_io_channel_write_chars(mega_ext->chan, tmp, strlen(tmp), &bytes_written, &error);
         if (status != G_IO_STATUS_NORMAL || error) {
             g_warning("Failed to write data!");
+            g_clear_error(&error);
             g_free(tmp);
             mega_ext_client_disconnect(mega_ext);
             continue;
@@ -123,6 +127,7 @@ static gchar *mega_ext_client_send_request(MEGAExt *mega_ext, gchar type, const 
         status = g_io_channel_flush(mega_ext->chan, &error);
         if (status != G_IO_STATUS_NORMAL || error) {
             g_debug("Failed to flush data!");
+            g_clear_error(&error);
             mega_ext_client_disconnect(mega_ext);
             continue;
         }
@@ -131,8 +136,9 @@ static gchar *mega_ext_client_send_request(MEGAExt *mega_ext, gchar type, const 
         status = g_io_channel_read_line(mega_ext->chan, &out, NULL, NULL, &error);
         if (status != G_IO_STATUS_NORMAL || error) {
             g_warning("Failed to read data!");
-            if (out)
-                g_free(out);
+            g_clear_error(&error);
+            g_free(out);
+            out = NULL;
             mega_ext_client_disconnect(mega_ext);
             continue;
         }
@@ -159,7 +165,7 @@ gchar *mega_ext_client_get_string(MEGAExt *mega_ext, int stringID, int numFiles,
     out = mega_ext_client_send_request(mega_ext, OP_STRING, in);
 
     // If the answer is "default", no action must be added to the context menu
-    if(g_str_equal(out, RESPONSE_DEFAULT_str))
+    if (out && g_str_equal(out, RESPONSE_DEFAULT_str))
     {
         g_free(out);
         out = NULL;
@@ -179,7 +185,12 @@ FileState mega_ext_client_get_path_state(MEGAExt *mega_ext, const gchar *path, i
     expanselocalpath(path,canonical);
 
     char finalpath[PATH_MAX+2];
-    sprintf(finalpath,"%s%c%c", canonical, (char)0x1C, forceGetState?'1':'0');
+    g_snprintf(finalpath,
+               sizeof(finalpath),
+               "%s%c%c",
+               canonical,
+               (char)0x1C,
+               forceGetState ? '1' : '0');
 
     out = mega_ext_client_send_request(mega_ext, OP_PATH_STATE, finalpath);
 
