@@ -9,12 +9,12 @@
 
 static GObjectClass *parent_class;
 
-static void mega_ext_class_init(MEGAExtClass *class)
+static void mega_ext_class_init(MEGAExtClass* class, G_GNUC_UNUSED gpointer class_data)
 {
     parent_class = g_type_class_peek_parent(class);
 }
 
-static void mega_ext_instance_init(MEGAExt *mega_ext)
+static void mega_ext_instance_init(MEGAExt* mega_ext, G_GNUC_UNUSED gpointer g_class)
 {
     mega_ext->srv_sock = -1;
     mega_ext->notify_sock = -1;
@@ -58,7 +58,7 @@ static const gchar *file_state_to_str(FileState state)
 }
 
 // received path from notify server with the path to item which state was changed
-void mega_ext_on_item_changed(MEGAExt *mega_ext, const gchar *path)
+void mega_ext_on_item_changed(G_GNUC_UNUSED MEGAExt* mega_ext, const gchar* path)
 {
     GFile *f;
     f = g_file_new_for_path(path);
@@ -68,12 +68,31 @@ void mega_ext_on_item_changed(MEGAExt *mega_ext, const gchar *path)
     }
 
     NemoFileInfo *file = nemo_file_info_lookup(f);
+    g_object_unref(f);
     if (!file) {
         g_debug("No NemoFileInfo found for %s!", path);
         return;
     }
     g_debug("Item changed: %s", path);
-    nemo_info_provider_update_file_info((NemoInfoProvider*)mega_ext, file, (void*)1, (void*)1);
+    // Let Nemo drop the current emblems and query the providers again in its own cycle
+    nemo_file_info_invalidate_extension_info(file);
+    g_object_unref(file);
+}
+
+// Return a newly-allocated local path of the file, or NULL
+static gchar* mega_ext_get_file_path(NemoFileInfo* file)
+{
+    GFile* fp;
+    gchar* path;
+
+    fp = nemo_file_info_get_location(file);
+    if (!fp)
+        return NULL;
+
+    path = g_file_get_path(fp);
+    g_object_unref(fp);
+
+    return path;
 }
 
 // user clicked on "Upload to MEGA" menu item
@@ -88,14 +107,9 @@ static void mega_ext_on_upload_selected(NemoMenuItem *item, gpointer user_data)
     for (l = files; l != NULL; l = l->next) {
         NemoFileInfo *file = NEMO_FILE_INFO(l->data);
         FileState state;
-        gchar *path;
-        GFile *fp;
+        gchar* path;
 
-        fp = nemo_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
@@ -128,21 +142,29 @@ void mega_ext_on_sync_del(MEGAExt *mega_ext, const gchar *path)
     g_hash_table_remove(mega_ext->h_syncs, path);
 }
 
-
+// Copy path to absolutepath, resolved to its canonical form when possible.
+// absolutepath must be at least PATH_MAX bytes long, it is always null-terminated.
 void expanselocalpath(const char *path, char *absolutepath)
 {
-    if (strlen(path) && path[0] == '/')
-    {
-        //*absolutepath = *path;
-        strcpy(absolutepath, path);
+    char canonical[PATH_MAX];
 
-        char canonical[PATH_MAX];
-        if (realpath(absolutepath,canonical) != NULL)
-        {
-            strcpy(absolutepath, canonical);
-        }
-        return;
+    g_strlcpy(absolutepath, path, PATH_MAX);
+
+    if (path[0] == '/' && strlen(path) < PATH_MAX && realpath(path, canonical) != NULL)
+    {
+        g_strlcpy(absolutepath, canonical, PATH_MAX);
     }
+}
+
+// return TRUE if path is dir or is located inside dir
+static gboolean mega_ext_path_in_dir(const gchar* path, const gchar* dir)
+{
+    gsize len = strlen(dir);
+
+    if (!len || strncmp(dir, path, len))
+        return FALSE;
+
+    return dir[len - 1] == '/' || path[len] == '/' || path[len] == '\0';
 }
 
 // path: a full path to filesystem object
@@ -151,25 +173,18 @@ static gboolean mega_ext_path_in_sync(MEGAExt *mega_ext, const gchar *path)
 {
     GList *l, *p;
     gboolean found = FALSE;
+    char canonical[PATH_MAX];
+
+    expanselocalpath(path, canonical);
 
     l = g_hash_table_get_keys(mega_ext->h_syncs);
     for (p = g_list_first(l); p; p = g_list_next(p)) {
-        const gchar *sync = p->data;
-        // sync must be a prefix of path
-        if (strlen(sync) <= strlen(path)) {
-            if (!strncmp(sync, path, strlen(sync))) {
-                found = TRUE;
-                break;
-            }
-        }
+        const gchar* sync = p->data;
 
-        char canonical[PATH_MAX];
-        expanselocalpath(path,canonical);
-        if (strlen(sync) <= strlen(canonical)) {
-            if (!strncmp(sync, canonical, strlen(sync))) {
-                found = TRUE;
-                break;
-            }
+        if (mega_ext_path_in_dir(path, sync) || mega_ext_path_in_dir(canonical, sync))
+        {
+            found = TRUE;
+            break;
         }
     }
 
@@ -190,14 +205,9 @@ static void mega_ext_on_get_link_selected(NemoMenuItem *item, gpointer user_data
     for (l = files; l != NULL; l = l->next) {
         NemoFileInfo *file = NEMO_FILE_INFO(l->data);
         FileState state;
-        gchar *path;
-        GFile *fp;
+        gchar* path;
 
-        fp = nemo_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
@@ -227,14 +237,9 @@ static void mega_ext_on_view_on_mega_selected(NemoMenuItem *item, gpointer user_
     for (l = files; l != NULL; l = l->next) {
         NemoFileInfo *file = NEMO_FILE_INFO(l->data);
         FileState state;
-        gchar *path;
-        GFile *fp;
+        gchar* path;
 
-        fp = nemo_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
@@ -263,14 +268,9 @@ static void mega_ext_on_open_previous_selected(NemoMenuItem *item, gpointer user
     for (l = files; l != NULL; l = l->next) {
         NemoFileInfo *file = NEMO_FILE_INFO(l->data);
         FileState state;
-        gchar *path;
-        GFile *fp;
+        gchar* path;
 
-        fp = nemo_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
@@ -301,13 +301,8 @@ static void mega_ext_on_backup_selected(NemoMenuItem* item, gpointer user_data)
         NemoFileInfo* file = NEMO_FILE_INFO(l->data);
         FileState state;
         gchar* path;
-        GFile* fp;
 
-        fp = nemo_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
@@ -339,13 +334,8 @@ static void mega_ext_on_sync_selected(NemoMenuItem* item, gpointer user_data)
         NemoFileInfo* file = NEMO_FILE_INFO(l->data);
         FileState state;
         gchar* path;
-        GFile* fp;
 
-        fp = nemo_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
@@ -382,17 +372,10 @@ static GList *mega_ext_get_file_items(NemoMenuProvider *provider, G_GNUC_UNUSED 
     for (l = files; l != NULL; l = l->next)
     {
         NemoFileInfo *file = NEMO_FILE_INFO(l->data);
-        gchar *path;
-        GFile *fp;
+        gchar* path;
         FileState state;
 
-        fp = nemo_file_info_get_location(file);
-        if (!fp)
-        {
-            continue;
-        }
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
         {
             continue;
@@ -593,11 +576,12 @@ static GList *mega_ext_get_file_items(NemoMenuProvider *provider, G_GNUC_UNUSED 
     GList *submenus = nemo_menu_get_items(subMenu);
     if (submenus)
     {
-        if (g_list_length(submenus))
-        {
-            l_out = g_list_append(l_out, root_menu_item);
-        }
+        l_out = g_list_append(l_out, root_menu_item);
         nemo_menu_item_list_free(submenus);
+    }
+    else
+    {
+        g_object_unref(root_menu_item);
     }
     g_object_unref(subMenu);
     return l_out;
@@ -621,6 +605,7 @@ static NemoOperationResult mega_ext_update_file_info(NemoInfoProvider *provider,
     path = g_file_get_path(fp);
     if (!path)
     {
+        g_object_unref(fp);
         return NEMO_OPERATION_COMPLETE;
     }
 
@@ -661,19 +646,13 @@ static NemoOperationResult mega_ext_update_file_info(NemoInfoProvider *provider,
             g_debug("mega_ext_update_file_info. removed mega-icon on %s", path);
         }
 
+        g_object_unref(fp);
         g_free(path);
         return NEMO_OPERATION_COMPLETE;
     }
 
+    g_object_unref(fp);
     g_free(path);
-
-    // reset
-    nemo_file_info_invalidate_extension_info(file);
-
-    if (state == RESPONSE_ERROR)
-    {
-        return NEMO_OPERATION_COMPLETE;
-    }
 
     switch (state)
     {
@@ -693,12 +672,14 @@ static NemoOperationResult mega_ext_update_file_info(NemoInfoProvider *provider,
     return NEMO_OPERATION_COMPLETE;
 }
 
-static void mega_ext_menu_provider_iface_init(NemoMenuProviderIface *iface)
+static void mega_ext_menu_provider_iface_init(NemoMenuProviderIface* iface,
+                                              G_GNUC_UNUSED gpointer iface_data)
 {
     iface->get_file_items = mega_ext_get_file_items;
 }
 
-static void mega_ext_info_provider_iface_init(NemoInfoProviderIface *iface)
+static void mega_ext_info_provider_iface_init(NemoInfoProviderIface* iface,
+                                              G_GNUC_UNUSED gpointer iface_data)
 {
     iface->update_file_info = mega_ext_update_file_info;
 }
