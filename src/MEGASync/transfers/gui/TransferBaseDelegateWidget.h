@@ -44,7 +44,17 @@ public:
     ~TransferBaseDelegateWidget(){}
 
     void updateUi(const QExplicitlySharedDataPointer<TransferData> transferData, int);
-    virtual ActionHoverType mouseHoverTransfer(bool, const QPoint&){return ActionHoverType::NONE;}
+
+    virtual ActionHoverType mouseHoverTransfer(bool, const QPoint&)
+    {
+        return ActionHoverType::NONE;
+    }
+
+    // Applies the hover state (mouseHoverTransfer). Unless forced, nothing is done when it is
+    // already the one applied for the transfer shown, in its current state. The widgets are
+    // shared between the rows: use it instead of mouseHoverTransfer, so that a widget never
+    // keeps the hover of another row or transfer.
+    ActionHoverType setHover(bool isHover, const QPoint& pos, bool force = false);
 
     bool stateHasChanged();
 
@@ -91,6 +101,8 @@ protected:
     QString getErrorText();
 
     virtual void reset();
+    // To call when the hover state has been changed without setHover
+    void invalidateHover();
 
 private slots:
     void onTransferRemoved(const QModelIndex &parent, int first, int last);
@@ -101,6 +113,12 @@ private:
     QModelIndex mCurrentIndex;
     QHash<QWidget*, QString> mLastActionTransferIconName;
     TransferData::TransferState mPreviousState;
+    // Hover state applied by setHover
+    static constexpr int INVALID_HOVER_TAG = -1;
+    int mHoverTag = INVALID_HOVER_TAG;
+    TransferData::TransferState mHoverState = TransferData::TransferState::TRANSFER_NONE;
+    bool mIsHoverApplied = false;
+    QPoint mHoverPos;
 
     QString getErrorInContext();
 };

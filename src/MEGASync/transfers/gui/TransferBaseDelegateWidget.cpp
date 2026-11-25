@@ -42,6 +42,36 @@ void TransferBaseDelegateWidget::updateUi(const QExplicitlySharedDataPointer<Tra
     mPreviousState = mData->getState();
 }
 
+TransferBaseDelegateWidget::ActionHoverType TransferBaseDelegateWidget::setHover(bool isHover,
+                                                                                 const QPoint& pos,
+                                                                                 bool force)
+{
+    if (!mData)
+    {
+        return ActionHoverType::NONE;
+    }
+
+    // The position only matters while hovered (action under the mouse)
+    const bool sameHover = mIsHoverApplied == isHover && (!isHover || mHoverPos == pos) &&
+                           mHoverTag == mData->mTag && mHoverState == mData->getState();
+    if (sameHover && !force)
+    {
+        return ActionHoverType::NONE;
+    }
+
+    mIsHoverApplied = isHover;
+    mHoverPos = pos;
+    mHoverTag = mData->mTag;
+    mHoverState = mData->getState();
+
+    return mouseHoverTransfer(isHover, pos);
+}
+
+void TransferBaseDelegateWidget::invalidateHover()
+{
+    mHoverTag = INVALID_HOVER_TAG;
+}
+
 bool TransferBaseDelegateWidget::stateHasChanged()
 {
     return mPreviousState != mData->getState();
@@ -274,6 +304,7 @@ void TransferBaseDelegateWidget::reset()
     mPreviousState = TransferData::TransferState::TRANSFER_NONE;
     mData = nullptr;
     mLastActionTransferIconName.clear();
+    invalidateHover();
 }
 
 bool TransferBaseDelegateWidget::event(QEvent* event)
@@ -289,6 +320,7 @@ bool TransferBaseDelegateWidget::event(QEvent* event)
         // Icon names do not change with the theme, so a cache hit would keep the old theme's
         // pixmaps on the buttons
         mLastActionTransferIconName.clear();
+        invalidateHover();
     }
 
     return QWidget::event(event);
