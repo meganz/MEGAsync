@@ -320,6 +320,33 @@ TEST_CASE_METHOD(LocalFolderWritableTests,
     CHECK(entryCount() == before);
 }
 
+TEST_CASE_METHOD(LocalFolderWritableTests,
+                 "isCaseSensitive() probes a folder beyond MAX_PATH and removes its probe")
+{
+    ensurePlatformCreated();
+    // QTemporaryDir creates the probe folder through the extended-length namespace, so it
+    // exists however long the path is; the probe is then opened, filled and removed by path,
+    // which past MAX_PATH only works through that same namespace. Without it, the probe is
+    // refused and its folder left behind in the folder the user picked.
+    constexpr int MAX_PATH_LENGTH = 260;
+    QString longFolder(root());
+    while (longFolder.size() < MAX_PATH_LENGTH)
+    {
+        longFolder += QLatin1Char('/') + QString(100, QLatin1Char('d'));
+    }
+    REQUIRE(QDir().mkpath(longFolder));
+    const auto entries = [&longFolder]()
+    {
+        return QDir(longFolder)
+            .entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+    };
+    REQUIRE(entries().isEmpty());
+
+    CHECK(Utilities::isCaseSensitive(longFolder) == Qt::CaseInsensitive);
+
+    CHECK(entries().isEmpty());
+}
+
 TEST_CASE("removeRecursively() does not touch what a junction in the folder points to")
 {
     QTemporaryDir tempDir;

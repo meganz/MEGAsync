@@ -39,6 +39,8 @@
 #include <unistd.h>
 #include <utime.h>
 #else
+#include "WindowsFileAttributePath.h"
+
 #include <shellapi.h>
 #include <windows.h>
 #endif
@@ -1762,11 +1764,16 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
     // descriptor below is closed, it is removed by path if it is still there. This removal is
     // not recursive, so it can only remove an empty directory or, on Windows, a link itself:
     // never content, and never what a link points to.
+    // On Windows, every path handed to the Win32 calls below goes through
+    // WindowsFileAttributePath::prepare(): QTemporaryDir creates the probe through the
+    // extended-length namespace, so it exists even when the sync folder brings the path past
+    // MAX_PATH, and a plain path would then fail every open and the removal at exit.
     const auto removeEmptyProbe = qScopeGuard(
         [&probeDir]()
         {
 #ifdef _WIN32
-            RemoveDirectoryW(probeDir.path().toStdWString().c_str());
+            RemoveDirectoryW(
+                WindowsFileAttributePath::prepare(probeDir.path()).toStdWString().c_str());
 #else
             ::rmdir(QFile::encodeName(probeDir.path()).constData());
 #endif
@@ -1780,7 +1787,8 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
     // creation, with a share mode that denies rename/delete to any other handle, and holding
     // it for the probe's whole lifetime: the directory cannot change while we hold it, and
     // the final removal happens through that same handle rather than by re-resolving the path.
-    const std::wstring probePathW = probeDir.path().toStdWString();
+    const std::wstring probePathW =
+        WindowsFileAttributePath::prepare(probeDir.path()).toStdWString();
     HANDLE probeHandle = CreateFileW(probePathW.c_str(),
                                      DELETE | FILE_LIST_DIRECTORY,
                                      FILE_SHARE_READ,
@@ -1825,7 +1833,7 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
     // on the handle, and access rights cannot be added to a handle after it has been opened.
     auto createExclusive = [](const QString& path) -> HANDLE
     {
-        const std::wstring pathW = path.toStdWString();
+        const std::wstring pathW = WindowsFileAttributePath::prepare(path).toStdWString();
         return CreateFileW(pathW.c_str(),
                            GENERIC_WRITE | DELETE,
                            FILE_SHARE_READ,
