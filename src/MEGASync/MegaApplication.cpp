@@ -5942,6 +5942,36 @@ void MegaApplication::trayIconActivated(QSystemTrayIcon::ActivationReason reason
     {
         return;
     }
+
+#ifdef Q_OS_MACOS
+    // On macOS 27 a real click can arrive while NSApp.currentEvent is not a mouse
+    // event (AppKitDefined, MouseExited...), so Qt cannot tell the button and reports
+    // Unknown. The callback is deferred, so a trackpad tap has usually released the
+    // button by then: the pointer still being over the icon is accepted as a click too.
+    // Programmatic activations (e.g. the status item session macOS opens at launch)
+    // also come as Unknown, but with no button held and the pointer elsewhere, and
+    // stay ignored.
+    if (reason == QSystemTrayIcon::Unknown)
+    {
+        const bool leftHeld = isLeftMouseButtonPressed();
+        const bool pointerOverIcon = trayIcon() && trayIcon()->geometry().contains(QCursor::pos());
+        const bool userClick = leftHeld || pointerOverIcon;
+        MegaApi::log(MegaApi::LOG_LEVEL_DEBUG,
+                     QString::fromUtf8("Tray activation Unknown (left button held: %1, pointer "
+                                       "over icon: %2): %3")
+                         .arg(leftHeld)
+                         .arg(pointerOverIcon)
+                         .arg(userClick ? QString::fromUtf8("treated as click") :
+                                          QString::fromUtf8("ignored"))
+                         .toUtf8()
+                         .constData());
+        if (userClick)
+        {
+            reason = QSystemTrayIcon::Trigger;
+        }
+    }
+#endif
+
     const auto appState = AppState::instance()->getAppState();
     if (appState == AppState::INIT || appState == AppState::FINISHED)
     {
