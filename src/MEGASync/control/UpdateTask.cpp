@@ -10,6 +10,15 @@
 #include <QSet>
 
 #include <algorithm>
+#include <cerrno>
+#include <cstdio>
+#include <system_error>
+
+#ifdef _WIN32
+#include <filesystem>
+#include <optional>
+#include <windows.h>
+#endif
 
 using namespace mega;
 using namespace std;
@@ -18,6 +27,54 @@ namespace
 {
 const char PENDING_CLEANUP_FILE_NAME[] = "megasync.cleanup";
 const int PENDING_CLEANUP_FORMAT_VERSION = 2;
+// The first version whose updaters give the files they install the installation's permissions
+const int FIRST_VERSION_INHERITING_INSTALLATION_PERMISSIONS = 70000;
+const int INSTALLATION_PERMISSIONS_FAILED_SAMPLES = 5;
+
+// Moves a file with a plain rename, which never copies anything (on Windows, MoveFileEx
+// without MOVEFILE_COPY_ALLOWED). Only when that fails because the destination is on another
+// filesystem does it fall back to QFile::rename, which copies the file and then removes the
+// original. QFile::rename (and QDir::rename, which calls it) would fall back to the copy on
+// any failure: for a file that cannot be moved, e.g. because it is in use, the copy would be
+// made only to be deleted again. On failure, error says why.
+bool moveFile(const QString& from, const QString& to, QString& error)
+{
+#ifdef _WIN32
+    if (MoveFileExW(reinterpret_cast<const wchar_t*>(QDir::toNativeSeparators(from).utf16()),
+                    reinterpret_cast<const wchar_t*>(QDir::toNativeSeparators(to).utf16()),
+                    0))
+    {
+        return true;
+    }
+    const std::error_code renameError(static_cast<int>(GetLastError()), std::system_category());
+    const bool otherFilesystem = renameError.value() == ERROR_NOT_SAME_DEVICE;
+#else
+    if (std::rename(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0)
+    {
+        return true;
+    }
+    const std::error_code renameError(errno, std::generic_category());
+    const bool otherFilesystem = renameError.value() == EXDEV;
+#endif
+
+    if (!otherFilesystem)
+    {
+        // The message is localized: keep the code too.
+        error = QString::fromLatin1("%1 (error %2)")
+                    .arg(QString::fromLocal8Bit(renameError.message().c_str()))
+                    .arg(renameError.value());
+        return false;
+    }
+
+    QFile file(from);
+    if (!file.rename(to))
+    {
+        error = file.errorString();
+        return false;
+    }
+
+    return true;
+}
 
 QString normalizedManifestPath(const QString& path)
 {
@@ -61,6 +118,75 @@ std::string resolvedUpdatePublicKey()
 bool isLinkEntry(const QFileInfo& info)
 {
     return info.isSymbolicLink() || info.isJunction();
+}
+
+#ifdef _WIN32
+// Whether two paths name the same existing file or folder, by identity (volume and file ID, as
+// std::filesystem::equivalent compares them), so that a link or a short name in either path
+// makes no difference: QFileInfo::canonicalFilePath() resolves neither on Windows. No value
+// when it cannot be told: a path is empty, names nothing or cannot be opened.
+std::optional<bool> sameByIdentity(const QString& first, const QString& second)
+{
+    if (first.isEmpty() || second.isEmpty())
+    {
+        return std::nullopt;
+    }
+
+    std::error_code error;
+    const bool same = std::filesystem::equivalent(std::filesystem::path(first.toStdWString()),
+                                                  std::filesystem::path(second.toStdWString()),
+                                                  error);
+    return error ? std::nullopt : std::optional<bool>(same);
+}
+#endif
+
+// Whether two paths name the same file or folder. On Windows, by identity when they exist (see
+// sameByIdentity). Otherwise as paths, case-insensitively.
+bool samePath(const QString& first, const QString& second)
+{
+#ifdef _WIN32
+    if (const std::optional<bool> same = sameByIdentity(first, second))
+    {
+        return *same;
+    }
+#endif
+    return QString::compare(QDir::cleanPath(first), QDir::cleanPath(second), Qt::CaseInsensitive) ==
+           0;
+}
+
+// Visits every item under `installationFolder`, not the folder itself, without visiting or
+// entering links: what they point to is outside the installation. An explicit walk, as in
+// sweepObsoleteFiles: QDirIterator(Subdirectories) would follow junctions and mount points out
+// of the installation.
+void forEachInstallationItem(const QString& installationFolder,
+                             const std::function<void(const QFileInfo&)>& visit)
+{
+    QStringList pendingFolders{installationFolder};
+    while (!pendingFolders.isEmpty())
+    {
+        const QString folder(pendingFolders.takeLast());
+        // Checked again before listing it: it may have been replaced by a link since
+        if (folder != installationFolder && isLinkEntry(QFileInfo(folder)))
+        {
+            continue;
+        }
+
+        const QFileInfoList entries = QDir(folder).entryInfoList(
+            QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+        for (const QFileInfo& info: entries)
+        {
+            if (isLinkEntry(info))
+            {
+                continue;
+            }
+
+            visit(info);
+            if (info.isDir())
+            {
+                pendingFolders.append(info.absoluteFilePath());
+            }
+        }
+    }
 }
 
 // Single owner of the backup-folder naming scheme: initialCleanup() prunes these
@@ -514,6 +640,24 @@ bool UpdateTask::performUpdate()
             return false;
         }
 
+#ifdef _WIN32
+        // The moved file keeps the update folder's permissions: give it the installation
+        // folder's, which the Windows 11 context menu needs to load the shell extension
+        const QString installedFile(QDir::toNativeSeparators(appFolder.absoluteFilePath(file)));
+        if (!Platform::getInstance()->inheritParentPermissions(installedFile))
+        {
+            MegaApi::log(MegaApi::LOG_LEVEL_WARNING,
+                         QString::fromUtf8("Unable to reset the permissions of: %1")
+                             .arg(file)
+                             .toUtf8()
+                             .constData());
+        }
+        if (isPublic)
+        {
+            Platform::getInstance()->makePubliclyReadable(installedFile);
+        }
+#endif
+
         MegaApi::log(MegaApi::LOG_LEVEL_INFO, QString::fromUtf8("File installed: %1").arg(file).toUtf8().constData());
     }
 
@@ -729,12 +873,22 @@ void UpdateTask::runPendingObsoleteCleanup(const QString& dataPath,
 
     // The recorded folder must be the installation this process is running from: a
     // stale or corrupted request naming another (same-version) installation must not
-    // sweep it. Canonicalization resolves symlinks and relative components on both
-    // sides; an empty runningExecutablePath (platform lookup failed) skips the sweep.
+    // sweep it. On Windows the two executables are compared by identity, so that links,
+    // short names and relative components on either side make no difference; elsewhere
+    // canonicalization resolves them. An empty runningExecutablePath (platform lookup
+    // failed) or an executable that cannot be resolved skips the sweep: the paths are
+    // never compared as plain text here.
+#ifdef _WIN32
+    const bool runningInstallation =
+        sameByIdentity(appFolder.filePath(appMarker), runningExecutablePath).value_or(false);
+#else
     const QString recordedExecutable = QFileInfo(appFolder.filePath(appMarker)).canonicalFilePath();
     const QString runningExecutable = QFileInfo(runningExecutablePath).canonicalFilePath();
-    if (recordedExecutable.isEmpty() || runningExecutable.isEmpty() ||
-        QString::compare(recordedExecutable, runningExecutable, Qt::CaseInsensitive) != 0)
+    const bool runningInstallation =
+        !recordedExecutable.isEmpty() && !runningExecutable.isEmpty() &&
+        QString::compare(recordedExecutable, runningExecutable, Qt::CaseInsensitive) == 0;
+#endif
+    if (!runningInstallation)
     {
         logger(MegaApi::LOG_LEVEL_WARNING,
                QString::fromUtf8("Skipping obsolete file cleanup: the request does not target "
@@ -831,14 +985,13 @@ void UpdateTask::sweepObsoleteFiles(const QDir& appFolder,
                 continue;
             }
 
-            // QFile::rename (unlike QDir::rename) falls back to copy + delete when the
-            // source and destination are on different filesystems, which the install and
-            // backup folders may well be.
-            if (!QFile::rename(info.absoluteFilePath(), backupInfo.absoluteFilePath()))
+            // The install and backup folders may well be on different filesystems.
+            QString moveError;
+            if (!moveFile(info.absoluteFilePath(), backupInfo.absoluteFilePath(), moveError))
             {
                 logger(MegaApi::LOG_LEVEL_WARNING,
-                       QString::fromUtf8("Error moving obsolete file %1 to backup %2")
-                           .arg(info.absoluteFilePath(), backupInfo.absoluteFilePath()));
+                       QString::fromUtf8("Error moving obsolete file %1 to backup %2: %3")
+                           .arg(info.absoluteFilePath(), backupInfo.absoluteFilePath(), moveError));
                 skippedCount++;
                 continue;
             }
@@ -870,6 +1023,106 @@ void UpdateTask::sweepObsoleteFiles(const QDir& appFolder,
         QString::fromUtf8("Obsolete install file cleanup completed. Files removed: %1, skipped: %2")
             .arg(removedCount)
             .arg(skippedCount));
+}
+
+bool UpdateTask::needsInstallationPermissionsRepair(bool repairedBefore, int previousRunVersion)
+{
+    return !repairedBefore ||
+           (previousRunVersion > 0 &&
+            previousRunVersion < FIRST_VERSION_INHERITING_INSTALLATION_PERMISSIONS);
+}
+
+bool UpdateTask::canRepairInstallationPermissions(const QString& installationFolder,
+                                                  const QStringList& registeredFolders,
+                                                  const QString& defaultPerUserFolder,
+                                                  QString* reason)
+{
+    const auto refused = [reason](const char* why)
+    {
+        if (reason)
+        {
+            *reason = QString::fromUtf8(why);
+        }
+        return false;
+    };
+
+    if (installationFolder.isEmpty())
+    {
+        return refused("no folder");
+    }
+    // An installation made by a standard user with an installer before 6.3, then updated in-app,
+    // is registered nowhere
+    if (!defaultPerUserFolder.isEmpty() && samePath(installationFolder, defaultPerUserFolder))
+    {
+        return true;
+    }
+    if (registeredFolders.isEmpty())
+    {
+        return refused("not registered by the installer");
+    }
+
+    const bool registered = std::any_of(registeredFolders.cbegin(),
+                                        registeredFolders.cend(),
+                                        [&installationFolder](const QString& registeredFolder)
+                                        {
+                                            return samePath(installationFolder, registeredFolder);
+                                        });
+    return registered || refused("not the registered installation");
+}
+
+int UpdateTask::inheritInstallationPermissions(const QString& installationFolder,
+                                               bool isPublic,
+                                               int* failedCount,
+                                               QStringList* failedSamples)
+{
+    int repairedCount = 0;
+    int failed = 0;
+    const QDir installation(installationFolder);
+
+    forEachInstallationItem(
+        installationFolder,
+        [&](const QFileInfo& info)
+        {
+            const QString item(QDir::toNativeSeparators(info.absoluteFilePath()));
+            if (Platform::getInstance()->inheritParentPermissions(item))
+            {
+                repairedCount++;
+                if (isPublic)
+                {
+                    Platform::getInstance()->makePubliclyReadable(item);
+                }
+            }
+            else
+            {
+                failed++;
+                if (failedSamples &&
+                    failedSamples->size() < INSTALLATION_PERMISSIONS_FAILED_SAMPLES)
+                {
+                    failedSamples->append(installation.relativeFilePath(info.absoluteFilePath()));
+                }
+            }
+        });
+
+    if (failedCount)
+    {
+        *failedCount = failed;
+    }
+    return repairedCount;
+}
+
+int UpdateTask::makeInstallationPubliclyReadable(const QString& installationFolder)
+{
+    int changedCount = 0;
+    forEachInstallationItem(installationFolder,
+                            [&changedCount](const QFileInfo& info)
+                            {
+                                if (Platform::getInstance()->makePubliclyReadable(
+                                        QDir::toNativeSeparators(info.absoluteFilePath())))
+                                {
+                                    changedCount++;
+                                }
+                            });
+    return changedCount;
 }
 
 void UpdateTask::addToSignature(QString value)

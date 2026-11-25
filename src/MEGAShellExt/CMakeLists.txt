@@ -23,6 +23,7 @@ set(MEGAShellExt_HEADERS
     ModernShellContextMenu/gui/ContextMenuCommandSyncBackup.h
     ModernShellContextMenu/gui/SubCommandEnumerator.h
     ModernShellContextMenu/utilities/framework.h
+    ModernShellContextMenu/utilities/InstallFolderAcl.h
     ModernShellContextMenu/utilities/SparsePackageManager.h
     ModernShellContextMenu/utilities/SimpleFactory.h
     ModernShellContextMenu/utilities/Utilities.h
@@ -51,6 +52,7 @@ set(MEGAShellExt_SOURCES
     ModernShellContextMenu/gui/ContextMenuCommandView.cpp
     ModernShellContextMenu/gui/ContextMenuCommandViewVersions.cpp
     ModernShellContextMenu/gui/ContextMenuCommandSyncBackup.cpp
+    ModernShellContextMenu/utilities/InstallFolderAcl.cpp
     ModernShellContextMenu/utilities/SparsePackageManager.cpp
     ModernShellContextMenu/utilities/Utilities.cpp
     ClassicShellContextMenu/ContextMenuExt.cpp

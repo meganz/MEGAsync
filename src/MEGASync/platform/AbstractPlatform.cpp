@@ -362,6 +362,21 @@ bool AbstractPlatform::makePubliclyReadable(const QString& /*fileName*/)
     return false;
 }
 
+bool AbstractPlatform::inheritParentPermissions(const QString& /*path*/)
+{
+    return true;
+}
+
+QStringList AbstractPlatform::registeredInstallationFolders()
+{
+    return QStringList();
+}
+
+QString AbstractPlatform::defaultPerUserInstallationFolder()
+{
+    return QString();
+}
+
 bool AbstractPlatform::setHidden(const QString& /*path*/)
 {
     // Items whose name starts with a dot are already hidden, nothing to do

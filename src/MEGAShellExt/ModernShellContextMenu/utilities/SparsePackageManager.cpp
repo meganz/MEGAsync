@@ -1,5 +1,6 @@
 #include "SparsePackageManager.h"
 
+#include "InstallFolderAcl.h"
 #include "Utilities.h"
 
 using namespace winrt::Windows::ApplicationModel;
@@ -8,9 +9,12 @@ using namespace winrt::Windows::Foundation::Collections;
 extern HMODULE g_hInst;
 
 const std::wstring SparsePackageName = L"MEGASyncShellSparse";
+// Not "ShellExtX64.msix", its name up to 6.x: the installers of 5.11 to 5.15 left that file
+// owned by Administrators, so the unelevated auto-update of an all-users installation made
+// with one of them cannot replace it. Keep in sync with installer_win.nsi.
 #if _WIN32 || _WIN64
 #if _WIN64
-const std::wstring SparseInstallerName = L"\\ShellExtX64.msix";
+const std::wstring SparseInstallerName = L"\\MEGAShellExtX64.msix";
 #else
 const std::wstring SparseInstallerName = L"\\ShellExtX32.msix";
 #endif
@@ -71,9 +75,16 @@ HRESULT SparsePackageManager::UnregisterSparsePackage()
         return deployResult.ExtendedErrorCode();
     }
 
-    // Windows leaves the access entries the package added to the install folder; they are reused
-    // when the package is registered again and go with the folder at uninstall, so leave the
-    // folder permissions alone.
+    // Windows leaves the access entries the package added to its external location, the
+    // installation folder: remove them. The items in the folder then inherit its permissions again,
+    // including files an update moved in with other permissions, and registering the package adds
+    // the entries again. Not on all-users installations: InstallFolderAcl refuses those, and any
+    // folder other than a MEGAsync installation.
+    // If Explorer registers the package between the removal and the reset (its first load in a
+    // session, EnsureRegistrationOnCurrentUser), the reset removes those entries too, and they may
+    // only come back with a later registration.
+    InstallFolderAcl::reset(Utilities::GetContextMenuPath());
+
     return S_OK;
 }
 

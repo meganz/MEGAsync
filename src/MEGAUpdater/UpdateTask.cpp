@@ -87,19 +87,35 @@ fs::path pathFromUtf8(const string& path)
 }
 
 // Moves a file, falling back to copy + remove when the source and destination live on
-// different filesystems (std::filesystem::rename fails with EXDEV in that case). The
-// install folder and the backup folder may be on separate volumes/mounts, so a plain
-// rename cannot be relied on.
+// different filesystems (a plain rename fails with EXDEV / ERROR_NOT_SAME_DEVICE in that
+// case). The install folder and the backup folder may be on separate volumes/mounts, so a
+// plain rename cannot be relied on. Any other rename failure is final: for a file that cannot
+// be moved, e.g. because it is in use, a copy would only be left behind in the backup folder.
 bool moveFileAcrossFilesystems(const fs::path& from, const fs::path& to, std::error_code& ec)
 {
+#ifdef _WIN32
+    // Not std::filesystem::rename: on Windows it passes MOVEFILE_COPY_ALLOWED, which copies
+    // across volumes itself and reports success even when it cannot remove the source.
+    if (MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING))
+    {
+        ec.clear();
+        return true;
+    }
+    ec.assign(static_cast<int>(GetLastError()), std::system_category());
+#else
     fs::rename(from, to, ec);
     if (!ec)
     {
         return true;
     }
+#endif
 
-    // Cross-device (or otherwise unsupported) rename: copy the entry (preserving symlinks)
-    // and then remove the source.
+    if (ec != std::errc::cross_device_link)
+    {
+        return false;
+    }
+
+    // Cross-device rename: copy the entry (preserving symlinks) and then remove the source.
     ec.clear();
     fs::copy(from, to, fs::copy_options::overwrite_existing | fs::copy_options::copy_symlinks, ec);
     if (ec)
@@ -108,7 +124,15 @@ bool moveFileAcrossFilesystems(const fs::path& from, const fs::path& to, std::er
     }
 
     fs::remove(from, ec);
-    return !ec;
+    if (ec)
+    {
+        // The source stays in place: do not keep a duplicate of it in the backup folder.
+        std::error_code ignored;
+        fs::remove(to, ignored);
+        return false;
+    }
+
+    return true;
 }
 
 } // namespace
@@ -220,6 +244,68 @@ int mega_rmdir(const char *path)
     utf8ToUtf16(path, &wpath);
     wpath.append("", 1);
     return _wrmdir((LPCWSTR)wpath.data());
+}
+
+// Opens a file or folder to read and change its permissions. A link at `path` (junction,
+// symbolic link, mount point) is refused, not followed, so the change can never reach an item
+// outside the installation. INVALID_HANDLE_VALUE when it cannot be opened for that or is a link.
+// Duplicates the app's helper of the same shape, as src/common/win/README.md asks for helpers.
+HANDLE mega_open_for_permission_change(const char* path)
+{
+    string wpath;
+    utf8ToUtf16(path, &wpath);
+    wpath.append("", 1);
+
+    HANDLE handle = CreateFileW((LPCWSTR)wpath.data(),
+                                READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                NULL,
+                                OPEN_EXISTING,
+                                FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+                                NULL);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return handle;
+    }
+
+    FILE_ATTRIBUTE_TAG_INFO tagInfo = {0};
+    if (!GetFileInformationByHandleEx(handle, FileAttributeTagInfo, &tagInfo, sizeof(tagInfo)) ||
+        (tagInfo.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+    {
+        CloseHandle(handle);
+        return INVALID_HANDLE_VALUE;
+    }
+    return handle;
+}
+
+// Resets a file's permissions to those it inherits from its folder, as "icacls <path> /reset"
+// does: a moved file keeps the update folder's, which keep the Windows 11 context menu from
+// loading the shell extension. Duplicates the app's Platform::inheritParentPermissions, as
+// src/common/win/README.md asks for helpers.
+bool mega_inherit_parent_permissions(const char* path)
+{
+    ACL emptyAcl;
+    if (!InitializeAcl(&emptyAcl, sizeof(emptyAcl), ACL_REVISION))
+    {
+        return false;
+    }
+
+    HANDLE handle = mega_open_for_permission_change(path);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return false;
+    }
+
+    // Empty and unprotected: only the entries inherited from the parent remain
+    bool reset = SetSecurityInfo(handle,
+                                 SE_FILE_OBJECT,
+                                 DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
+                                 NULL,
+                                 NULL,
+                                 &emptyAcl,
+                                 NULL) == ERROR_SUCCESS;
+    CloseHandle(handle);
+    return reset;
 }
 
 string UpdateTask::getAppDataDir()
@@ -903,6 +989,12 @@ bool UpdateTask::performUpdate()
             rollbackUpdate(int(i));
             return false;
         }
+#ifdef _WIN32
+        if (!mega_inherit_parent_permissions(origFile.c_str()))
+        {
+            LOG(LOG_LEVEL_WARNING, "Unable to reset the permissions of %s", origFile.c_str());
+        }
+#endif
         setPermissions(origFile.c_str());
 
 
@@ -1209,9 +1301,11 @@ bool UpdateTask::setPermissions(const char *path)
         return true;
     }
 
-    string wfileName;
-    utf8ToUtf16(path, &wfileName);
-    wfileName.append("", 1);
+    HANDLE handle = mega_open_for_permission_change(path);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return false;
+    }
 
     bool result = false;
     PACL pOldDACL = NULL, pNewDACL = NULL;
@@ -1225,11 +1319,24 @@ bool UpdateTask::setPermissions(const char *path)
     ea.grfInheritance = NO_INHERITANCE;
     ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
     ea.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
-    if ((GetNamedSecurityInfo((LPCWSTR)wfileName.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, &pOldDACL, NULL, &pSD) == ERROR_SUCCESS)
-            && (ea.Trustee.ptstrName = (LPWSTR)LocalAlloc(LMEM_FIXED, sidSize))
-            && CreateWellKnownSid(WinBuiltinUsersSid, NULL, ea.Trustee.ptstrName, &sidSize)
-            && (SetEntriesInAcl(1, &ea, pOldDACL, &pNewDACL) == ERROR_SUCCESS)
-            && (SetNamedSecurityInfo((LPWSTR)wfileName.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, pNewDACL, NULL) == ERROR_SUCCESS))
+    if ((GetSecurityInfo(handle,
+                         SE_FILE_OBJECT,
+                         DACL_SECURITY_INFORMATION,
+                         NULL,
+                         NULL,
+                         &pOldDACL,
+                         NULL,
+                         &pSD) == ERROR_SUCCESS) &&
+        (ea.Trustee.ptstrName = (LPWSTR)LocalAlloc(LMEM_FIXED, sidSize)) &&
+        CreateWellKnownSid(WinBuiltinUsersSid, NULL, ea.Trustee.ptstrName, &sidSize) &&
+        (SetEntriesInAcl(1, &ea, pOldDACL, &pNewDACL) == ERROR_SUCCESS) &&
+        (SetSecurityInfo(handle,
+                         SE_FILE_OBJECT,
+                         DACL_SECURITY_INFORMATION,
+                         NULL,
+                         NULL,
+                         pNewDACL,
+                         NULL) == ERROR_SUCCESS))
     {
         result = true;
         LOG(LOG_LEVEL_INFO, "Permissions updated");
@@ -1247,6 +1354,7 @@ bool UpdateTask::setPermissions(const char *path)
     {
         LocalFree((HLOCAL) pNewDACL);
     }
+    CloseHandle(handle);
     return result;
 #endif
 }

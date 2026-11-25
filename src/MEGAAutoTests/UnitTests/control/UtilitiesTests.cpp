@@ -6,7 +6,13 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QProcess>
+#include <QScopeGuard>
 #include <QTemporaryDir>
+
+#ifdef Q_OS_MACOS
+#include <unistd.h>
+#endif
 
 class UtilitiesTests
 {
@@ -237,6 +243,165 @@ TEST_CASE_METHOD(LocalFolderWritableTests,
     const QString extendedLengthPath(QLatin1String("\\\\?\\") + QDir::toNativeSeparators(root()));
 
     CHECK(Utilities::isLocalFolderWritable(extendedLengthPath));
+}
+#endif
+
+// isCaseSensitive() probes a folder the same way, with a probe folder of its own
+TEST_CASE_METHOD(LocalFolderWritableTests, "isCaseSensitive() leaves nothing behind")
+{
+    ensurePlatformCreated();
+    const int before(entryCount());
+
+    const Qt::CaseSensitivity caseSensitivity(Utilities::isCaseSensitive(root()));
+
+    CHECK(entryCount() == before);
+#if defined(Q_OS_WINDOWS)
+    CHECK(caseSensitivity == Qt::CaseInsensitive);
+#elif defined(Q_OS_LINUX)
+    CHECK(caseSensitivity == Qt::CaseSensitive);
+#elif defined(Q_OS_MACOS)
+    // Either, by volume: _PC_CASE_SENSITIVE is 1 on a case-sensitive one, 0 otherwise
+    const long sensitiveVolume(pathconf(QFile::encodeName(root()).constData(), _PC_CASE_SENSITIVE));
+    REQUIRE(sensitiveVolume >= 0);
+    CHECK(caseSensitivity == (sensitiveVolume ? Qt::CaseSensitive : Qt::CaseInsensitive));
+#else
+    Q_UNUSED(caseSensitivity)
+#endif
+}
+
+TEST_CASE_METHOD(LocalFolderWritableTests,
+                 "isCaseSensitive() leaves an existing .case_sensitive folder alone")
+{
+    ensurePlatformCreated();
+    REQUIRE(QDir(root()).mkpath(QLatin1String(".case_sensitive")));
+    const QString userFile(path(QLatin1String(".case_sensitive/user.txt")));
+    QFile file(userFile);
+    REQUIRE(file.open(QIODevice::WriteOnly));
+    REQUIRE(file.write("user data") > 0);
+    file.close();
+    const int before(entryCount());
+
+    Utilities::isCaseSensitive(root());
+
+    CHECK(QFile::exists(userFile));
+    CHECK(QFileInfo(userFile).size() == qint64(sizeof("user data") - 1));
+    CHECK(entryCount() == before);
+}
+
+TEST_CASE_METHOD(LocalFolderWritableTests, "isCaseSensitive() on a missing folder creates nothing")
+{
+    ensurePlatformCreated();
+    const QString missingFolder(path(QLatin1String("never-created")));
+
+    CHECK(Utilities::isCaseSensitive(missingFolder) == Qt::CaseInsensitive);
+
+    CHECK_FALSE(QFileInfo::exists(missingFolder));
+    CHECK(entryCount() == 0);
+}
+
+#ifdef Q_OS_WINDOWS
+TEST_CASE_METHOD(LocalFolderWritableTests,
+                 "isCaseSensitive() detects a case-sensitive folder and removes its probe")
+{
+    ensurePlatformCreated();
+    // Folders created in it inherit the attribute, the probe folder included
+    if (QProcess::execute(QLatin1String("fsutil"),
+                          {QLatin1String("file"),
+                           QLatin1String("setCaseSensitiveInfo"),
+                           QDir::toNativeSeparators(root()),
+                           QLatin1String("enable")}) != 0)
+    {
+        SKIP("Unable to make a folder case-sensitive");
+    }
+    const int before(entryCount());
+
+    CHECK(Utilities::isCaseSensitive(root()) == Qt::CaseSensitive);
+
+    CHECK(entryCount() == before);
+}
+
+TEST_CASE_METHOD(LocalFolderWritableTests,
+                 "isCaseSensitive() probes a folder beyond MAX_PATH and removes its probe")
+{
+    ensurePlatformCreated();
+    // QTemporaryDir creates the probe folder through the extended-length namespace, so it
+    // exists however long the path is; the probe is then opened, filled and removed by path,
+    // which past MAX_PATH only works through that same namespace. Without it, the probe is
+    // refused and its folder left behind in the folder the user picked.
+    // Case-insensitive is also the answer of a refused probe, so only a case-sensitive folder
+    // proves that the probe was opened and both of its files created. The attribute is set on
+    // the root while it is still empty and short, and the folders created in it inherit it.
+    const bool caseSensitiveFolder(QProcess::execute(QLatin1String("fsutil"),
+                                                     {QLatin1String("file"),
+                                                      QLatin1String("setCaseSensitiveInfo"),
+                                                      QDir::toNativeSeparators(root()),
+                                                      QLatin1String("enable")}) == 0);
+    if (!caseSensitiveFolder)
+    {
+        WARN("Unable to make a folder case-sensitive: only the removal of the probe is checked");
+    }
+    constexpr int MAX_PATH_LENGTH = 260;
+    QString longFolder(root());
+    while (longFolder.size() < MAX_PATH_LENGTH)
+    {
+        longFolder += QLatin1Char('/') + QString(100, QLatin1Char('d'));
+    }
+    REQUIRE(QDir().mkpath(longFolder));
+    const auto entries = [&longFolder]()
+    {
+        return QDir(longFolder)
+            .entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+    };
+    REQUIRE(entries().isEmpty());
+
+    CHECK(Utilities::isCaseSensitive(longFolder) ==
+          (caseSensitiveFolder ? Qt::CaseSensitive : Qt::CaseInsensitive));
+
+    CHECK(entries().isEmpty());
+}
+
+TEST_CASE("removeRecursively() does not touch what a junction in the folder points to")
+{
+    QTemporaryDir tempDir;
+    REQUIRE(tempDir.isValid());
+    const auto createFile = [](const QString& filePath)
+    {
+        REQUIRE(QFileInfo(filePath).dir().mkpath(QLatin1String(".")));
+        QFile file(filePath);
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        file.close();
+    };
+
+    const QString userData(tempDir.filePath(QLatin1String("user-data")));
+    const QString privateFile(userData + QLatin1String("/private.txt"));
+    createFile(privateFile);
+    const QString folder(tempDir.filePath(QLatin1String("cache/2026-01-01")));
+    const QString cachedFile(folder + QLatin1String("/file.txt"));
+    createFile(cachedFile);
+
+    const QString junction(folder + QLatin1String("/linked"));
+    // mklink /J needs no privilege, unlike a symbolic link
+    if (QProcess::execute(QLatin1String("cmd"),
+                          {QLatin1String("/c"),
+                           QLatin1String("mklink"),
+                           QLatin1String("/J"),
+                           QDir::toNativeSeparators(junction),
+                           QDir::toNativeSeparators(userData)}) != 0)
+    {
+        SKIP("Unable to create a junction");
+    }
+    // Removes the junction only, if it is left, before QTemporaryDir cleans up
+    const auto removeJunction(qScopeGuard(
+        [&junction]()
+        {
+            QDir().rmdir(junction);
+        }));
+
+    const bool removed(Utilities::removeRecursively(folder));
+
+    INFO("Removed: " << removed << ", junction left: " << QFileInfo(junction).isJunction());
+    CHECK(QFile::exists(privateFile));
+    CHECK_FALSE(QFile::exists(cachedFile));
 }
 #endif
 
