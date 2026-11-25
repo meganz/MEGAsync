@@ -328,6 +328,18 @@ TEST_CASE_METHOD(LocalFolderWritableTests,
     // exists however long the path is; the probe is then opened, filled and removed by path,
     // which past MAX_PATH only works through that same namespace. Without it, the probe is
     // refused and its folder left behind in the folder the user picked.
+    // Case-insensitive is also the answer of a refused probe, so only a case-sensitive folder
+    // proves that the probe was opened and both of its files created. The attribute is set on
+    // the root while it is still empty and short, and the folders created in it inherit it.
+    const bool caseSensitiveFolder(QProcess::execute(QLatin1String("fsutil"),
+                                                     {QLatin1String("file"),
+                                                      QLatin1String("setCaseSensitiveInfo"),
+                                                      QDir::toNativeSeparators(root()),
+                                                      QLatin1String("enable")}) == 0);
+    if (!caseSensitiveFolder)
+    {
+        WARN("Unable to make a folder case-sensitive: only the removal of the probe is checked");
+    }
     constexpr int MAX_PATH_LENGTH = 260;
     QString longFolder(root());
     while (longFolder.size() < MAX_PATH_LENGTH)
@@ -342,7 +354,8 @@ TEST_CASE_METHOD(LocalFolderWritableTests,
     };
     REQUIRE(entries().isEmpty());
 
-    CHECK(Utilities::isCaseSensitive(longFolder) == Qt::CaseInsensitive);
+    CHECK(Utilities::isCaseSensitive(longFolder) ==
+          (caseSensitiveFolder ? Qt::CaseSensitive : Qt::CaseInsensitive));
 
     CHECK(entries().isEmpty());
 }
