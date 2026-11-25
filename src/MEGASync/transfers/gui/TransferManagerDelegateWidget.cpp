@@ -538,11 +538,13 @@ TransferBaseDelegateWidget::ActionHoverType TransferManagerDelegateWidget::mouse
 
         if (mQuickActionsResolved && getData()->isCompleted())
         {
-            // The local file may have been deleted or moved since the row was completed:
-            // re-check it when the hover starts, not on every mouse move
+            // The local file may have been deleted or moved, and the node removed
+            // from the cloud, since the row was completed: re-check both when the
+            // hover starts, not on every mouse move
             if (!mIsHover)
             {
                 update |= refreshShowInFolderAction();
+                update |= refreshGetLinkAction();
             }
 
             // Same feedback as Pause/Clear: the hovered action takes the hover color
@@ -690,17 +692,29 @@ void TransferManagerDelegateWidget::resolveQuickActions()
 
     const bool isCompleted = getData()->isCompleted();
     mUi->tShowInFolderTransfer->setProperty(ACTION_BUTTONS_VISIBILITY, isCompleted);
-    // A link needs a node the account owns: incoming shares and removed nodes have none to
-    // share, which is the same rule the transfers list of the main dialog applies
-    mUi->tGetLinkTransfer->setProperty(ACTION_BUTTONS_VISIBILITY,
-                                       isCompleted && getData()->isPublicNode());
+    mUi->tGetLinkTransfer->setProperty(ACTION_BUTTONS_VISIBILITY, false);
 
     if (isCompleted)
     {
         setActionTransferIcon(mUi->tGetLinkTransfer, GET_LINK_ICON, ACTION_TOKEN);
         mUi->tGetLinkTransfer->setToolTip(InfoDialogTransferDelegateWidget::copyLinkTooltipText());
         refreshShowInFolderAction();
+        refreshGetLinkAction();
     }
+}
+
+bool TransferManagerDelegateWidget::refreshGetLinkAction()
+{
+    // A link needs a node the account owns: incoming shares and removed nodes
+    // have none to share, which is the same rule the transfers list of the main
+    // dialog applies
+    const bool canGetLink = getData()->isCompleted() && getData()->isPublicNode();
+    if (mUi->tGetLinkTransfer->property(ACTION_BUTTONS_VISIBILITY).toBool() == canGetLink)
+    {
+        return false;
+    }
+    mUi->tGetLinkTransfer->setProperty(ACTION_BUTTONS_VISIBILITY, canGetLink);
+    return true;
 }
 
 bool TransferManagerDelegateWidget::refreshShowInFolderAction()
@@ -804,7 +818,15 @@ void TransferManagerDelegateWidget::on_tShowInFolderTransfer_clicked()
 
 void TransferManagerDelegateWidget::on_tGetLinkTransfer_clicked()
 {
-    if (isDataStillValid())
+    if (!isDataStillValid())
+    {
+        return;
+    }
+
+    // The node may have been removed while the pointer rested on the row, where the
+    // hover re-check does not run: never request a link for a node that is gone
+    refreshGetLinkAction();
+    if (mUi->tGetLinkTransfer->property(ACTION_BUTTONS_VISIBILITY).toBool())
     {
         emit getLinkTransfer();
     }
