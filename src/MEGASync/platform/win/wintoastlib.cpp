@@ -219,22 +219,6 @@ namespace Util {
         return link;
     }
 
-    std::wstring findShellLink(const std::wstring& appname)
-    {
-        // Get "Start Menu/Programs" path for current user
-        std::wstring link = getShellLinkPath(appname, CURRENT_USER);
-
-        if (!PathFileExistsW(link.c_str()))
-        {
-            // Get "Start Menu/Programs" path for all users
-            link = getShellLinkPath(appname, ALL_USERS);
-
-            if (!PathFileExistsW(link.c_str()))  link.clear();
-        }
-
-        return link;
-    }
-
     inline PCWSTR AsString(ComPtr<IXmlDocument> &xmlDocument) {
         HSTRING xml;
         ComPtr<IXmlNodeSerializer> ser;
@@ -442,6 +426,12 @@ std::wstring WinToast::configureAUMI(_In_ const std::wstring &companyName,
     return aumi;
 }
 
+// What became of the Start Menu shortcut, in MEGAsync.log
+static void logShortcut(int logLevel, const QString& message)
+{
+    mega::MegaApi::log(logLevel, message.toUtf8().constData());
+}
+
 bool getCreateLinkUserPreference(const std::wstring &appName)
 {
     // Load user preference
@@ -493,17 +483,47 @@ enum WinToast::ShortcutResult WinToast::createShortcut() {
         }
     }
 
-    bool wasChanged;
-    HRESULT hr = validateShellLinkHelper(wasChanged);
-    if (SUCCEEDED(hr))
-        return wasChanged ? SHORTCUT_WAS_CHANGED : SHORTCUT_UNCHANGED;
+    // This user's shortcut first, then the one for all users. A valid shortcut for all users is
+    // only read: other users may not change it.
+    const std::vector<std::wstring> candidates{Util::getShellLinkPath(_appName, Util::CURRENT_USER),
+                                               Util::getShellLinkPath(_appName, Util::ALL_USERS)};
+    const ShellLinkResolution link(resolveShellLink(candidates, _aumi));
+    switch (link.outcome)
+    {
+        case ShellLinkResolution::Outcome::Valid:
+            return SHORTCUT_UNCHANGED;
+        case ShellLinkResolution::Outcome::Repaired:
+            logShortcut(mega::MegaApi::LOG_LEVEL_INFO,
+                        QString::fromUtf8("Start Menu shortcut given the app's identity: %1")
+                            .arg(QString::fromStdWString(link.path)));
+            return SHORTCUT_WAS_CHANGED;
+        case ShellLinkResolution::Outcome::NotRepairable:
+            // A shortcut for all users made by an installer that did not set the identity, as on
+            // an installation updated in-app since: only installing again sets it. Until then,
+            // only a shortcut of this user's own can carry the identity, so the user is asked
+            // below, as when there is no shortcut.
+            logShortcut(mega::MegaApi::LOG_LEVEL_WARNING,
+                        QString::fromUtf8("Start Menu shortcut %1 lacks the app's identity, and "
+                                          "this user cannot change it (error 0x%2): a shortcut "
+                                          "for this user is needed until MEGAsync is installed "
+                                          "again")
+                            .arg(QString::fromStdWString(link.path))
+                            .arg(static_cast<quint32>(link.error), 8, 16, QLatin1Char('0')));
+            break;
+        case ShellLinkResolution::Outcome::NotFound:
+            logShortcut(mega::MegaApi::LOG_LEVEL_INFO,
+                        QString::fromUtf8("No Start Menu shortcut found"));
+            break;
+    }
 
-    // If shortcut was not found, get user preference for creating one
+    // No shortcut with the identity, or one for all users that this user cannot give it to: get
+    // user preference for creating one for this user (asked at each start until answered "Yes"
+    // or "No (never ask again)")
     bool create = getCreateLinkUserPreference(_appName);
     if (!create)
         return SHORTCUT_CREATE_SKIPPED;
 
-    hr = createShellLinkHelper();
+    HRESULT hr = createShellLinkHelper();
     if (SUCCEEDED(hr))
         return SHORTCUT_WAS_CREATED;
     return SHORTCUT_CREATE_FAILED;
@@ -524,65 +544,156 @@ bool WinToast::initialize() {
     return _isInitialized;
 }
 
-HRESULT	WinToast::validateShellLinkHelper(_Out_ bool& wasChanged) {
-    const std::wstring& path = Util::findShellLink(_appName);
-    if (path.empty())
+namespace WinToastLib
+{
+ShellLinkCheck checkShellLink(const std::wstring& path, const std::wstring& aumi, HRESULT* error)
+{
+    const auto unreadable = [error](HRESULT hr)
     {
-#ifndef NDEBUG
-        const std::wstring& defaultPath = Util::getShellLinkPath(_appName, Util::CURRENT_USER);
-        DEBUG_MSG("Error, shell link not found. Try to create a new one in: " << defaultPath.c_str());
-#endif
-        return E_FAIL;
+        if (error)
+        {
+            *error = hr;
+        }
+        return ShellLinkCheck::Unreadable;
+    };
+
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+    {
+        const DWORD lastError = GetLastError();
+        if (lastError == ERROR_FILE_NOT_FOUND || lastError == ERROR_PATH_NOT_FOUND)
+        {
+            return ShellLinkCheck::NotFound;
+        }
+        return unreadable(HRESULT_FROM_WIN32(lastError));
     }
 
-    // Let's load the file as shell link to validate.
-    // - Create a shell link
-    // - Create a persistant file
-    // - Load the path as data for the persistant file
-    // - Read the property AUMI and validate with the current
-    // - Review if AUMI is equal.
-    ComPtr<IShellLink> shellLink;
-    HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&shellLink));
-    if (SUCCEEDED(hr)) {
-        ComPtr<IPersistFile> persistFile;
+    ComPtr<IShellLinkW> shellLink;
+    HRESULT hr =
+        CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&shellLink));
+    ComPtr<IPersistFile> persistFile;
+    if (SUCCEEDED(hr))
+    {
         hr = shellLink.As(&persistFile);
-        if (SUCCEEDED(hr)) {
-            hr = persistFile->Load(path.c_str(), STGM_READWRITE);
-            if (SUCCEEDED(hr)) {
-                ComPtr<IPropertyStore> propertyStore;
-                hr = shellLink.As(&propertyStore);
-                if (SUCCEEDED(hr)) {
-                    PROPVARIANT appIdPropVar;
-                    hr = propertyStore->GetValue(PKEY_AppUserModel_ID, &appIdPropVar);
-                    if (SUCCEEDED(hr)) {
-                        WCHAR AUMI[MAX_PATH];
-                        hr = DllImporter::PropVariantToString(appIdPropVar, AUMI, MAX_PATH);
-                        wasChanged = false;
-                        if (FAILED(hr) || _aumi != AUMI) {
-                            // AUMI Changed for the same app, let's update the current value! =)
-                            wasChanged = true;
-                            PropVariantClear(&appIdPropVar);
-                            hr = InitPropVariantFromString(_aumi.c_str(), &appIdPropVar);
-                            if (SUCCEEDED(hr)) {
-                                hr = propertyStore->SetValue(PKEY_AppUserModel_ID, appIdPropVar);
-                                if (SUCCEEDED(hr)) {
-                                    hr = propertyStore->Commit();
-                                    if (SUCCEEDED(hr) && SUCCEEDED(persistFile->IsDirty())) {
-                                        hr = persistFile->Save(path.c_str(), TRUE);
-                                    }
-                                }
-                            }
-                        }
-                        PropVariantClear(&appIdPropVar);
-                    }
-                }
-            }
-        }
     }
+    if (SUCCEEDED(hr))
+    {
+        hr = persistFile->Load(path.c_str(), STGM_READ);
+    }
+    ComPtr<IPropertyStore> propertyStore;
+    if (SUCCEEDED(hr))
+    {
+        hr = shellLink.As(&propertyStore);
+    }
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    if (SUCCEEDED(hr))
+    {
+        hr = propertyStore->GetValue(PKEY_AppUserModel_ID, &value);
+    }
+    if (FAILED(hr))
+    {
+        PropVariantClear(&value);
+        return unreadable(hr);
+    }
+
+    // VT_EMPTY when the shortcut carries no identity
+    const bool matches = value.vt == VT_LPWSTR && value.pwszVal && aumi == value.pwszVal;
+    PropVariantClear(&value);
+    return matches ? ShellLinkCheck::Matches : ShellLinkCheck::OtherId;
+}
+
+HRESULT setShellLinkAppUserModelId(const std::wstring& path, const std::wstring& aumi)
+{
+    ComPtr<IShellLinkW> shellLink;
+    HRESULT hr =
+        CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&shellLink));
+    ComPtr<IPersistFile> persistFile;
+    if (SUCCEEDED(hr))
+    {
+        hr = shellLink.As(&persistFile);
+    }
+    if (SUCCEEDED(hr))
+    {
+        hr = persistFile->Load(path.c_str(), STGM_READWRITE);
+    }
+    ComPtr<IPropertyStore> propertyStore;
+    if (SUCCEEDED(hr))
+    {
+        hr = shellLink.As(&propertyStore);
+    }
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    if (SUCCEEDED(hr))
+    {
+        hr = InitPropVariantFromString(aumi.c_str(), &value);
+    }
+    if (SUCCEEDED(hr))
+    {
+        hr = propertyStore->SetValue(PKEY_AppUserModel_ID, value);
+    }
+    if (SUCCEEDED(hr))
+    {
+        hr = propertyStore->Commit();
+    }
+    if (SUCCEEDED(hr))
+    {
+        hr = persistFile->Save(path.c_str(), TRUE);
+    }
+    PropVariantClear(&value);
     return hr;
 }
 
+ShellLinkResolution resolveShellLink(const std::vector<std::wstring>& candidates,
+                                     const std::wstring& aumi)
+{
+    struct Found
+    {
+        std::wstring path;
+        ShellLinkCheck check;
+        HRESULT error;
+    };
 
+    std::vector<Found> found;
+    for (const std::wstring& path: candidates)
+    {
+        if (path.empty())
+        {
+            continue;
+        }
+
+        HRESULT error(S_OK);
+        const ShellLinkCheck check(checkShellLink(path, aumi, &error));
+        if (check == ShellLinkCheck::Matches)
+        {
+            return {ShellLinkResolution::Outcome::Valid, path, S_OK};
+        }
+        if (check != ShellLinkCheck::NotFound)
+        {
+            found.push_back({path, check, error});
+        }
+    }
+
+    // None carries the identity: give it to the first one this user may change
+    ShellLinkResolution result;
+    for (const Found& link: found)
+    {
+        HRESULT error(link.error);
+        if (link.check == ShellLinkCheck::OtherId)
+        {
+            error = setShellLinkAppUserModelId(link.path, aumi);
+            if (SUCCEEDED(error))
+            {
+                return {ShellLinkResolution::Outcome::Repaired, link.path, S_OK};
+            }
+        }
+        if (result.outcome == ShellLinkResolution::Outcome::NotFound)
+        {
+            result = {ShellLinkResolution::Outcome::NotRepairable, link.path, error};
+        }
+    }
+    return result;
+}
+}
 
 HRESULT	WinToast::createShellLinkHelper() {
 	WCHAR   exePath[MAX_PATH]{L'\0'};
