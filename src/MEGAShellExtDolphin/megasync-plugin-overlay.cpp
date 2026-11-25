@@ -1,148 +1,144 @@
-#include <KFileItem>
+#include "megasync-plugin-common.h"
+#include <KConfigGroup>
+#include <KDesktopFile>
 #include <KOverlayIconPlugin>
 #include <KPluginFactory>
 
-#include <KConfigGroup>
-#include <KDesktopFile>
-#include <QDir>
-#include <QMetaEnum>
-#include <QStandardPaths>
-#include <QtNetwork/QAbstractSocket>
-#include <QtNetwork/QLocalSocket>
+#include <QFile>
+#include <QFileInfo>
+#include <QLocalSocket>
+#include <QTimer>
+#include <QUrl>
 
-typedef enum {
-    RESPONSE_SYNCED  = 0,
-    RESPONSE_PENDING = 1,
-    RESPONSE_SYNCING = 2,
-    RESPONSE_IGNORED = 3,
-    RESPONSE_PAUSED  = 4,
-    RESPONSE_DEFAULT = 9,
-    RESPONSE_ERROR   = 10,
-} FileState;
+using namespace MegaExt;
 
-const char OP_PATH_STATE  = 'P'; //Path state
-const char OP_INIT        = 'I'; //Init operation
-const char OP_END         = 'E'; //End operation
-const char OP_UPLOAD      = 'F'; //File-Folder upload
-const char OP_LINK        = 'L'; //paste Link
-const char OP_SHARE       = 'S'; //Share folder
-const char OP_SEND        = 'C'; //Copy to user
-const char OP_STRING      = 'T'; //Get Translated String
-const char OP_VIEW        = 'V'; //View on MEGA
-const char OP_PREVIOUS    = 'R'; //View previous versions
-
-class MegasyncDolphinOverlayPlugin : public KOverlayIconPlugin
+class MegasyncDolphinOverlayPlugin: public KOverlayIconPlugin
 {
     Q_PLUGIN_METADATA(IID "io.mega.megasync-plugin-overlay" FILE "megasync-plugin-overlay.json")
 
     Q_OBJECT
 
-    typedef QHash<QByteArray, QByteArray> StatusMap;
-    StatusMap m_status;
-    QLocalSocket sockNotifyServer;
-    QString sockPathNofityServer;
+    static constexpr int NOTIFY_RECONNECT_INTERVAL_MS = 5000;
 
-    QLocalSocket sockExtServer;
-    QString sockPathExtServer;
+    QLocalSocket mNotifySocket;
+    QString mNotifySocketPath;
+    QTimer mNotifyReconnectTimer;
+
+    Client mClient;
 
 private Q_SLOTS:
 
-    static void sockNotifyServer_connected()
+    void onNotifySocketConnected()
     {
-        qDebug("MEGASYNCOVERLAYPLUGIN: connected to Notify Server");
+        qCDebug(MegaExt::log) << "MEGASYNCOVERLAYPLUGIN: connected to Notify Server";
+        mNotifyReconnectTimer.stop();
     }
 
-    static void sockNotifyServer_disconnected()
+    void onNotifySocketDisconnected()
     {
-        qDebug("MEGASYNCOVERLAYPLUGIN: disconnected from Notify Server");
+        qCDebug(MegaExt::log) << "MEGASYNCOVERLAYPLUGIN: disconnected from Notify Server";
+        mNotifyReconnectTimer.start();
     }
 
-    static void sockNotifyServer_error(QLocalSocket::LocalSocketError err)
+    void onNotifySocketError()
     {
-        const auto metaEnum = QMetaEnum::fromType<QAbstractSocket::SocketError>();
-        qCritical("MEGASYNCOVERLAYPLUGIN: error in connection to notify server: %s", metaEnum.valueToKey(err));
-    }
-
-    static void sockExtServer_connected()
-    {
-        qDebug("MEGASYNCOVERLAYPLUGIN: connected to Ext Server");
-    }
-
-    static void sockExtServer_disconnected()
-    {
-        qDebug("MEGASYNCOVERLAYPLUGIN: disconnected from Ext Server");
-    }
-
-    static void sockExtServer_error(QLocalSocket::LocalSocketError err)
-    {
-        const auto metaEnum = QMetaEnum::fromType<QAbstractSocket::SocketError>();
-        qCritical("MEGASYNCOVERLAYPLUGIN: error in connection to ext server: %s", metaEnum.valueToKey(err));
-    }
-
-    void notifiedfromServer()
-    {
-        // qDebug("MEGASYNCOVERLAYPLUGIN: notifiedfromServer");
-
-        while(sockNotifyServer.canReadLine())
+        // This is the usual case when the Desktop App is not running
+        qCDebug(MegaExt::log) << "MEGASYNCOVERLAYPLUGIN: error in connection to notify server:"
+                              << mNotifySocket.errorString();
+        if (mNotifySocket.state() != QLocalSocket::ConnectedState)
         {
-            char type[1];
-            sockNotifyServer.read(type, 1); //TODO: control errors
+            mNotifyReconnectTimer.start();
+        }
+    }
 
-            // QString action = QLatin1String("unknown");
+    void connectToNotifyServer()
+    {
+        if (mNotifySocket.state() == QLocalSocket::UnconnectedState)
+        {
+            mNotifySocket.connectToServer(mNotifySocketPath);
+        }
+    }
 
-            // switch(*type) {
-            // case 'P': // item state changed
-            //     action = QLatin1String("item state changed");
-            //     break;
-            // case 'A': // sync folder added
-            //     action = QLatin1String("sync folder added");
-            //     break;
-            // case 'D': // sync folder deleted
-            //     action = QLatin1String("sync folder deleted");
-            //     break;
-            // default:
-            //     qCritical("MEGASYNCOVERLAYPLUGIN: unexpected read from notifyServer. type=%s", type);
-            //     break;
-            // }
+    void onNotification()
+    {
+        while (mNotifySocket.canReadLine())
+        {
+            // A notification is one line: its type followed by a path
+            QByteArray line = mNotifySocket.readLine();
+            if (line.endsWith('\n'))
+            {
+                line.chop(1);
+            }
+            if (line.size() < 2)
+            {
+                continue;
+            }
 
-            const auto url = QString::fromUtf8(sockNotifyServer.readLine().trimmed());
+            const char type = line.at(0);
+            const auto path = QString::fromUtf8(line.mid(1));
 
-            // qDebug("MEGASYNCOVERLAYPLUGIN: Server notified <%s>: %s",action.toUtf8().constData(), url.toUtf8().constData());
+            switch (type)
+            {
+                case NOTIFY_ITEM_CHANGED:
+                    break;
+                case NOTIFY_SYNC_ADDED:
+                case NOTIFY_SYNC_DELETED:
+                    // "." is sent when there are no syncs
+                    if (path == QLatin1String("."))
+                    {
+                        continue;
+                    }
+                    // Refresh the sync folder itself
+                    break;
+                default:
+                    qCDebug(MegaExt::log)
+                        << "MEGASYNCOVERLAYPLUGIN: unexpected notification type" << type;
+                    continue;
+            }
 
-            Q_EMIT overlaysChanged(QUrl::fromLocalFile(url), getOverlays(QUrl::fromLocalFile(url)));
+            const auto url = QUrl::fromLocalFile(path);
+            Q_EMIT overlaysChanged(url, getOverlays(url));
         }
     }
 
 public:
-
-    MegasyncDolphinOverlayPlugin()
+    MegasyncDolphinOverlayPlugin():
+        mNotifySocketPath(socketPath(QLatin1String("notify.socket")))
     {
-        qDebug("MEGASYNCOVERLAYPLUGIN: Loading plugin ... ");
+        qCDebug(MegaExt::log) << "MEGASYNCOVERLAYPLUGIN: Loading plugin ... ";
 
-        connect(&sockNotifyServer, &QLocalSocket::connected, this, &MegasyncDolphinOverlayPlugin::sockNotifyServer_connected);
-        connect(&sockNotifyServer, &QLocalSocket::disconnected, this, &MegasyncDolphinOverlayPlugin::sockNotifyServer_disconnected);
+        connect(&mNotifySocket,
+                &QLocalSocket::connected,
+                this,
+                &MegasyncDolphinOverlayPlugin::onNotifySocketConnected);
+        connect(&mNotifySocket,
+                &QLocalSocket::disconnected,
+                this,
+                &MegasyncDolphinOverlayPlugin::onNotifySocketDisconnected);
+        connect(&mNotifySocket,
+                &QLocalSocket::readyRead,
+                this,
+                &MegasyncDolphinOverlayPlugin::onNotification);
+        connect(&mNotifySocket,
+                &QLocalSocket::errorOccurred,
+                this,
+                &MegasyncDolphinOverlayPlugin::onNotifySocketError);
 
-        connect(&sockNotifyServer,  &QLocalSocket::readyRead, this, &MegasyncDolphinOverlayPlugin::notifiedfromServer);
-        connect(&sockNotifyServer,  &QLocalSocket::errorOccurred, this, &MegasyncDolphinOverlayPlugin::sockNotifyServer_error);
+        // The Desktop App may be started, or restarted, after the file manager
+        mNotifyReconnectTimer.setInterval(NOTIFY_RECONNECT_INTERVAL_MS);
+        connect(&mNotifyReconnectTimer,
+                &QTimer::timeout,
+                this,
+                &MegasyncDolphinOverlayPlugin::connectToNotifyServer);
 
-        connect(&sockExtServer, &QLocalSocket::connected, this, &MegasyncDolphinOverlayPlugin::sockExtServer_connected);
-        connect(&sockExtServer, &QLocalSocket::disconnected, this, &MegasyncDolphinOverlayPlugin::sockExtServer_disconnected);
-        connect(&sockExtServer, &QLocalSocket::errorOccurred, this, &MegasyncDolphinOverlayPlugin::sockExtServer_error);
-
-        sockPathNofityServer = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
-        sockPathNofityServer.append(QDir::separator())
-            .append(QLatin1String("data/Mega Limited/MEGAsync/notify.socket"));
-        sockNotifyServer.connectToServer(sockPathNofityServer);
-
-        sockPathExtServer = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
-        sockPathExtServer.append(QDir::separator())
-            .append(QLatin1String("data/Mega Limited/MEGAsync/mega.socket"));
-        sockExtServer.connectToServer(sockPathExtServer);
+        connectToNotifyServer();
     }
 
-    ~MegasyncDolphinOverlayPlugin()
+    ~MegasyncDolphinOverlayPlugin() override
     {
-        sockNotifyServer.close();
+        mNotifyReconnectTimer.stop();
+        mNotifySocket.disconnect(this);
+        mNotifySocket.abort();
     }
 
     QStringList getOverlays(const QUrl& url) override
@@ -152,174 +148,81 @@ public:
             return {};
         }
 
-        auto restoreDefaultIconIfNeeded = [&](const QString& qStrURL/*, int state*/)
-        {
-            // qDebug("MEGASYNCOVERLAYPLUGIN: getOverlays <%s>: %d",
-            //        qStrURL.toUtf8().constData(),
-            //        state);
-            const auto icon_path = getFolderIconPath(qStrURL);
-            if (!icon_path.isEmpty())
-            {
-                // qDebug() << "MEGASYNCOVERLAYPLUGIN: icon_path =" << icon_path;
-                if (icon_path == QLatin1String("mega") ||
-                    (icon_path.contains(QLatin1String("/usr/share/icons")) &&
-                     icon_path.contains(QLatin1String("apps/mega.png"))))
-                {
-                    // qDebug() << "MEGASYNCOVERLAYPLUGIN: Restore " << qStrURL << " to default icon";
-                    // Restore to default icon
-                    changeFolderIcon(qStrURL, QString());
-                }
-            }
-        };
+        const QFileInfo fileInfo(url.toLocalFile());
 
-        QStringList r;
-
-        const auto qStrURL = url.toLocalFile();
-        const auto state = getState(qStrURL);
-
-        switch (state)
+        switch (getState(fileInfo))
         {
             case RESPONSE_SYNCED:
-                r << QLatin1String("mega-dolphin-synced");
-                // qDebug("MEGASYNCOVERLAYPLUGIN: getOverlays <%s>: mega-dolphin-synced", cStrURL);
-                break;
+                return {QLatin1String("mega-dolphin-synced")};
             case RESPONSE_PENDING:
-                r << QLatin1String("mega-dolphin-pending");
-                // qDebug("MEGASYNCOVERLAYPLUGIN: getOverlays <%s>: mega-dolphin-pending", cStrURL);
-                break;
+                return {QLatin1String("mega-dolphin-pending")};
             case RESPONSE_SYNCING:
-                r << QLatin1String("mega-dolphin-syncing");
-                // qDebug("MEGASYNCOVERLAYPLUGIN: getOverlays <%s>: mega-dolphin-syncing", cStrURL);
-                break;
+                return {QLatin1String("mega-dolphin-syncing")};
             case RESPONSE_DEFAULT:
-                // qDebug("MEGASYNCOVERLAYPLUGIN: getOverlays <%s>: mega-dolphin-default", cStrURL);
-                // Fallthrough
             case RESPONSE_IGNORED:
-                // qDebug("MEGASYNCOVERLAYPLUGIN: getOverlays <%s>: mega-dolphin-ignored", cStrURL);
-                restoreDefaultIconIfNeeded(qStrURL/*, state*/);
+                if (fileInfo.isDir())
+                {
+                    restoreDefaultFolderIcon(fileInfo.filePath());
+                }
                 break;
-
             case RESPONSE_ERROR:
             default:
-            {
                 // Don't change or remove the icon if MEGASync is not running
-                // qDebug("MEGASYNCOVERLAYPLUGIN: getOverlays <%s>: mega-dolphin-error", cStrURL);
                 break;
-            }
         }
 
-        return r;
+        return {};
     }
 
 private:
-
-    int getState(const QString& path)
+    int getState(const QFileInfo& fileInfo)
     {
-        QString res;
-        res = sendRequest(OP_PATH_STATE, QFileInfo(path).canonicalFilePath());
+        const auto canonicalPath = fileInfo.canonicalFilePath();
+        if (canonicalPath.isEmpty())
+        {
+            return RESPONSE_ERROR;
+        }
 
-        return res.isEmpty() ? RESPONSE_ERROR : res.toInt();
+        bool ok = false;
+        const int state = mClient.sendRequest(OP_PATH_STATE, canonicalPath).toInt(&ok);
+
+        return ok ? state : RESPONSE_ERROR;
     }
 
-    // send request and receive response from Extension server
-    // Return newly-allocated response string
-    QString sendRequest(char type, const QString& command)
+    // Remove the MEGA icon from a folder which is not synced
+    static void restoreDefaultFolderIcon(const QString& folderPath)
     {
-        const int waitTime = -1; // This (instead of a timeout) makes dolphin hang until the location for
-                           // an upload is selected  (will be corrected in megasync>3.0.1).
-                           // Otherwise megaync segafaults accesing client socket
-
-        if(!sockExtServer.isOpen())
+        const QString desktopFilePath = folderPath + QLatin1String("/.directory");
+        if (!QFile::exists(desktopFilePath))
         {
-            sockExtServer.connectToServer(sockPathExtServer);
-            if(!sockExtServer.waitForConnected(waitTime))
-            {
-                return {};
-            }
-        }
-
-        const auto req = QString::fromLatin1("%1:%2").arg(type).arg(command);
-
-        sockExtServer.write(req.toUtf8());
-        sockExtServer.flush();
-
-        if(!sockExtServer.waitForReadyRead(waitTime))
-        {
-            sockExtServer.close();
-            return {};
-        }
-
-        // Answer is latin1 encoded
-        return QString::fromLatin1(sockExtServer.readAll());
-    }
-
-    // Function to get folder icon path
-    static QString getFolderIconPath(const QString& folderPath)
-    {
-        if (folderPath.isEmpty())
-        {
-            return {};
-        }
-
-        QString iconPath;
-        KDesktopFile desktopFile(folderPath + QLatin1String("/.directory"));
-        if (desktopFile.hasGroup(QLatin1String("Desktop Entry")))
-        {
-            KConfigGroup group = desktopFile.group(QLatin1String("Desktop Entry"));
-            iconPath = group.readEntry(QLatin1String("Icon"), QString());
-        }
-
-        return iconPath;
-    }
-
-    static void changeFolderIcon(const QString& folderPath, const QString& iconPath)
-    {
-        if (folderPath.isEmpty())
-        {
-            // qDebug() << "MegasyncDolphinOverlayPlugin::changeFolderIcon - Folder path is empty. "
-            //             "Aborting icon change.";
             return;
         }
 
-        QString desktopFilePath = folderPath + QLatin1String("/.directory");
         KDesktopFile desktopFile(desktopFilePath);
-
-        if (desktopFile.hasGroup(QLatin1String("Desktop Entry")))
+        if (!desktopFile.hasGroup(QLatin1String("Desktop Entry")))
         {
-            KConfigGroup group = desktopFile.group(QLatin1String("Desktop Entry"));
+            return;
+        }
 
-            if (iconPath.isEmpty())
-            {
-                group.deleteEntry(QLatin1String("Icon"));
-                // qDebug() << "MegasyncDolphinOverlayPlugin::changeFolderIcon - Icon removed.";
+        KConfigGroup group = desktopFile.group(QLatin1String("Desktop Entry"));
+        const auto iconPath = group.readEntry(QLatin1String("Icon"), QString());
+        const bool isMegaIcon = iconPath == QLatin1String("mega") ||
+                                (iconPath.contains(QLatin1String("/usr/share/icons")) &&
+                                 iconPath.contains(QLatin1String("apps/mega.png")));
+        if (!isMegaIcon)
+        {
+            return;
+        }
 
-                // Ensure changes are written to the file
-                group.sync();
+        group.deleteEntry(QLatin1String("Icon"));
+        // Ensure changes are written to the file
+        group.sync();
 
-                QFile desktopFileHandle(desktopFilePath);
-                // Check if the file is empty after syncing changes
-                const bool fileIsEmpty = desktopFileHandle.size() == 0;
-
-                if (fileIsEmpty)
-                {
-                    // qDebug() << "MegasyncDolphinOverlayPlugin::changeFolderIcon - .directory file "
-                    //             "is empty, removing it.";
-                    desktopFileHandle.remove();
-                }
-                else
-                {
-                    // qDebug() << "MegasyncDolphinOverlayPlugin::changeFolderIcon - .directory file "
-                    //             "is not empty, leaving it.";
-                }
-            }
-            else
-            {
-                group.writeEntry(QLatin1String("Icon"), iconPath);
-                // qDebug() << "MegasyncDolphinOverlayPlugin::changeFolderIcon - Icon set to:"
-                //          << iconPath;
-                // Ensure changes are written to the file
-                group.sync();
-            }
+        // Remove the file if nothing is left in it
+        QFile desktopFileHandle(desktopFilePath);
+        if (desktopFileHandle.size() == 0)
+        {
+            desktopFileHandle.remove();
         }
     }
 };

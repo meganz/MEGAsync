@@ -335,6 +335,7 @@ ln -s ../../src/MEGAShellExtDolphin/megasync-plugin-overlay.json $EXT_NAME/megas
 ln -s ../../src/MEGAShellExtDolphin/data $EXT_NAME/data
 ln -s ../../src/MEGAShellExtDolphin/CMakeLists.txt $EXT_NAME/CMakeLists.txt
 ln -s ../../src/MEGAShellExtDolphin/megasync-plugin.h $EXT_NAME/megasync-plugin.h
+ln -s ../../src/MEGAShellExtDolphin/megasync-plugin-common.h $EXT_NAME/megasync-plugin-common.h
 ln -s ../MEGAsync/MEGAsync/debian.copyright $EXT_NAME/debian.copyright
 
 export GZIP=-9

@@ -12,10 +12,12 @@ include(GenerateExportHeader)
 set(CMAKE_AUTOMOC ON)
 
 set(MEGA_PLUGIN_OVERLAY_SOURCES
+    megasync-plugin-common.h
     megasync-plugin-overlay.cpp
 )
 
 set(MEGA_PLUGIN_SOURCES
+    megasync-plugin-common.h
     megasync-plugin.h
     megasync-plugin.cpp
 )
