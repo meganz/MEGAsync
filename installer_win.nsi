@@ -523,6 +523,8 @@ FunctionEnd
     System::Call '$1->2()'
   ${EndIf}
   ${If} $0 <> 0
+    ; As 0x80070005, the form error lists use, instead of a signed decimal
+    IntFmt $0 "0x%08X" $0
     DetailPrint "Setting the app's identity on ${LINK} failed ($0)"
   ${EndIf}
   Pop $6

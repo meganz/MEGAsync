@@ -427,7 +427,7 @@ std::wstring WinToast::configureAUMI(_In_ const std::wstring &companyName,
 }
 
 // What became of the Start Menu shortcut, in MEGAsync.log
-void logShortcut(int logLevel, const QString& message)
+static void logShortcut(int logLevel, const QString& message)
 {
     mega::MegaApi::log(logLevel, message.toUtf8().constData());
 }
@@ -498,11 +498,15 @@ enum WinToast::ShortcutResult WinToast::createShortcut() {
                             .arg(QString::fromStdWString(link.path)));
             return SHORTCUT_WAS_CHANGED;
         case ShellLinkResolution::Outcome::NotRepairable:
-            // A shortcut for all users made by an installer that did not set the identity: only
-            // installing again sets it
+            // A shortcut for all users made by an installer that did not set the identity, as on
+            // an installation updated in-app since: only installing again sets it. Until then,
+            // only a shortcut of this user's own can carry the identity, so the user is asked
+            // below, as when there is no shortcut.
             logShortcut(mega::MegaApi::LOG_LEVEL_WARNING,
                         QString::fromUtf8("Start Menu shortcut %1 lacks the app's identity, and "
-                                          "this user cannot change it (error 0x%2)")
+                                          "this user cannot change it (error 0x%2): a shortcut "
+                                          "for this user is needed until MEGAsync is installed "
+                                          "again")
                             .arg(QString::fromStdWString(link.path))
                             .arg(static_cast<quint32>(link.error), 8, 16, QLatin1Char('0')));
             break;
@@ -512,7 +516,9 @@ enum WinToast::ShortcutResult WinToast::createShortcut() {
             break;
     }
 
-    // No shortcut with the identity: get user preference for creating one for this user
+    // No shortcut with the identity, or one for all users that this user cannot give it to: get
+    // user preference for creating one for this user (asked at each start until answered "Yes"
+    // or "No (never ask again)")
     bool create = getCreateLinkUserPreference(_appName);
     if (!create)
         return SHORTCUT_CREATE_SKIPPED;
