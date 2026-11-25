@@ -5771,6 +5771,11 @@ Nhập một tên khác.</translation>
         <translation>Chuyển các tệp của&#xa0;bạn từ các dịch&#xa0;vụ lưu&#xa0;trữ đám&#xa0;mây khác vào&#xa0;thẳng MEGA, được mã&#xa0;hóa hoàn&#xa0;toàn. Bắt&#xa0;đầu chỉ với vài cú nhấp&#xa0;chuột.</translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>Chuyển các tệp của&#xa0;bạn từ các dịch&#xa0;vụ lưu&#xa0;trữ đám&#xa0;mây khác vào thẳng MEGA, được mã&#xa0;hóa hoàn&#xa0;toàn. Bắt&#xa0;đầu chỉ với vài cú nhấp&#xa0;chuột.</translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>Tên dài hơn 32 ký&#xa0;tự không được hỗ&#xa0;trợ</translation>
@@ -6348,6 +6353,19 @@ Nhập một tên khác.</translation>
 - Cải&#xa0;tiến các tab Đồng&#xa0;Bộ và Sao&#xa0;Lưu trong Thiết&#xa0;Đặt.
 - Cải&#xa0;thiện hỗ&#xa0;trợ Wayland.
 - Sửa lỗi và cải&#xa0;thiện hiệu&#xa0;suất.</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- Cập&#xa0;nhật ứng&#xa0;dụng để sử&#xa0;dụng Qt 6.
+- Khôi&#xa0;phục các cột Ngày đã&#xa0;thêm và Sửa&#xa0;đổi lần&#xa0;cuối trong bộ chọn tải&#xa0;xuống.
+- Ứng&#xa0;dụng hiện yêu&#xa0;cầu Windows&#xa0;10 phiên&#xa0;bản 1809 trở lên, hoặc macOS 12 trở lên.
+- Sửa lỗi, cải&#xa0;thiện tính ổn&#xa0;định và bảo&#xa0;mật.
+</translation>
     </message>
 </context>
 <context>
@@ -7214,7 +7232,7 @@ Bạn có vẫn muốn xóa nó đi không?</translation>
     <message>
         <source>Always keep physical control of your master key (e.g. on a client device, external storage, or print).</source>
         <translatorcomment>Label to inform the user to keep physical control of the master key.</translatorcomment>
-        <translation>Luôn&#xa0;luôn giữ kiểm&#xa0;soát bản&#xa0;sao của Chìa&#xa0;Khóa Phục&#xa0;Hồi để&#xa0;phòng bị mất (vd: trong máy&#xa0;tính, ổ&#xa0;đĩa ngoài, hoặc in&#xa0;ra).</translation>
+        <translation>Luôn&#xa0;luôn giữ kiểm&#xa0;soát bản&#xa0;sao của Chìa&#xa0;khóa phục&#xa0;hồi để&#xa0;phòng bị mất (vd: trong máy&#xa0;tính, ổ&#xa0;đĩa ngoài, hoặc in&#xa0;ra).</translation>
     </message>
     <message>
         <source>Are you sure?</source>
@@ -7384,12 +7402,12 @@ Bạn có vẫn muốn xóa nó đi không?</translation>
     <message>
         <source>Export Master key</source>
         <translatorcomment>Title of dialog to export master key for the current user.</translatorcomment>
-        <translation>Xuất Chìa&#xa0;Khóa Phục&#xa0;Hồi</translation>
+        <translation>Xuất Chìa&#xa0;khóa phục&#xa0;hồi</translation>
     </message>
     <message>
         <source>Exporting the master key and keeping it in a secure location enables you to set a new password without data loss.</source>
         <translatorcomment>Label to inform the user to keep the master key in a secure location.</translatorcomment>
-        <translation>Xuất ra Chìa Khóa Phục Hồi và giữ chìa khóa này ở một nơi an toàn và dễ nhớ sẽ giúp bạn tránh việc mất dữ liệu khi quên mật khẩu.</translation>
+        <translation>Xuất ra Chìa&#xa0;khóa phục&#xa0;hồi và giữ chìa khóa này ở một nơi an toàn và dễ nhớ sẽ giúp bạn tránh việc mất dữ liệu khi quên mật khẩu.</translation>
     </message>
     <message>
         <source>File management</source>
@@ -7554,7 +7572,7 @@ Bạn có vẫn muốn xóa nó đi không?</translation>
     <message>
         <source>Recovery Key</source>
         <translatorcomment>Section title for MEGA recovery key download in Security pane.</translatorcomment>
-        <translation>Chìa khóa phục hồi</translation>
+        <translation>Chìa&#xa0;khóa phục&#xa0;hồi</translation>
     </message>
     <message>
         <source>Remove files older than</source>
@@ -7706,7 +7724,7 @@ Bạn có vẫn muốn xóa nó đi không?</translation>
     <message>
         <source>Your password is not stored by MEGA and we cannot recover it for you. To avoid losing access to your account, save your Recovery Key in a safe place.</source>
         <translatorcomment>Informative text message shown in the Recovery Key section in Security pane, inviting the user to save the Recovery Key in a safe place.</translatorcomment>
-        <translation>MEGA không lưu&#xa0;trữ mật&#xa0;khẩu vì thế sẽ không&#xa0;có cách nào tra&#xa0;cứu và phục&#xa0;hồi lại. Để&#xa0;tránh mất khả&#xa0;năng truy&#xa0;cập vào tài&#xa0;khoản, nên tải và lưu&#xa0;lại Chìa&#xa0;Khóa Phục&#xa0;Hồi ở nơi an&#xa0;toàn và dễ&#xa0;nhớ.</translation>
+        <translation>MEGA không lưu&#xa0;trữ mật&#xa0;khẩu vì thế sẽ không&#xa0;có cách nào tra&#xa0;cứu và phục&#xa0;hồi lại. Để&#xa0;tránh mất khả&#xa0;năng truy&#xa0;cập vào tài&#xa0;khoản, nên tải và lưu&#xa0;lại Chìa&#xa0;khóa phục&#xa0;hồi ở nơi an&#xa0;toàn và dễ&#xa0;nhớ.</translation>
     </message>
     <message numerus="yes">
         <source>day</source>
@@ -8999,7 +9017,7 @@ Làm mới danh&#xa0;sách.</translation>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation>Bạn không&#xa0;có quyền toàn&#xa0;diện để sử&#xa0;dụng thư&#xa0;mục chia&#xa0;sẻ này và không&#xa0;thể đồng&#xa0;bộ được. </translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

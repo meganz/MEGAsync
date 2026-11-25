@@ -93,12 +93,12 @@
     <message>
         <source>Access to shared folder was removed</source>
         <translatorcomment>Label to indicate that the access to a shared folder has been removed by the owner</translatorcomment>
-        <translation>공유된 폴더의 접근이 삭제되었습니다</translation>
+        <translation>공유 폴더 접근 권한 삭제됨</translation>
     </message>
     <message>
         <source>Access to shared folder was removed by [A]</source>
         <translatorcomment>Label to indicate that the access for a shared folder has been removed by [A]. Keep placeholder. It will be replaced at runtime with specific email.</translatorcomment>
-        <translation>공유된 폴더에 대한 접근이 [A]에 의해 삭제되었습니다</translation>
+        <translation>공유 폴더 접근 권한이 [A] 님에 의해 삭제됨</translation>
     </message>
     <message>
         <source>Contact Accepted</source>
@@ -178,12 +178,12 @@
     <message>
         <source>Shared Folder Activity</source>
         <translatorcomment>Generic label to indicate that there is activity in a shared folder but the name of the shared folder is not available.</translatorcomment>
-        <translation>공유된 폴더 활동</translation>
+        <translation>공유 폴더 활동</translation>
     </message>
     <message>
         <source>Shared folder updated</source>
         <translatorcomment>Label to indicate that a shared folder was updated. CON-295</translatorcomment>
-        <translation>공유된 폴더 업데이트됨</translation>
+        <translation>공유 폴더 업데이트됨</translation>
     </message>
     <message>
         <source>Takedown Notice</source>
@@ -290,7 +290,7 @@
     <message>
         <source>[A] has left the shared folder</source>
         <translatorcomment>Label to indicate that [A] has left a shared folder. Placeholder will be replaced by email of the user that left the folder.</translatorcomment>
-        <translation>[A]님이 공유된 폴더를 떠났습니다</translation>
+        <translation>[A] 님이 공유 폴더를 나감</translation>
     </message>
     <message numerus="yes">
         <source>[A] removed %n item</source>
@@ -817,7 +817,7 @@
     <message>
         <source>MEGA Imports</source>
         <translatorcomment>Default folder for imports from MEGA links to the cloud drive. SNC-4139</translatorcomment>
-        <translation>MEGA 들여오기</translation>
+        <translation>MEGA 가져오기</translation>
     </message>
     <message>
         <source>MEGA Uploads</source>
@@ -987,12 +987,12 @@
     <message>
         <source>Access to shared folder was removed</source>
         <translatorcomment>Label to indicate that the access for a shared folder has been removed.</translatorcomment>
-        <translation>공유된 폴더의 접근이 삭제되었습니다</translation>
+        <translation>공유 폴더 접근 권한 제거됨</translation>
     </message>
     <message>
         <source>Access to shared folder was removed by [A]</source>
         <translatorcomment>Label to indicate that the access for a shared folder has been removed by [A]. Keep placeholder. It will be replaced at runtime with specific email.</translatorcomment>
-        <translation>공유된 폴더에 대한 접근이 [A]에 의해 삭제되었습니다</translation>
+        <translation>공유 폴더 접근 권한이 [A] 님에 의해 제거됨</translation>
     </message>
     <message>
         <source>Account Suspended</source>
@@ -1072,17 +1072,17 @@
     <message>
         <source>Shared Folder Activity</source>
         <translatorcomment>Generic label to indicate that there is activity in a shared folder but the name of the shared folder is not available.</translatorcomment>
-        <translation>공유된 폴더 활동</translation>
+        <translation>공유 폴더 활동</translation>
     </message>
     <message>
         <source>Shared Folder Received</source>
         <translatorcomment>Title of the notification when a shared folder has been received</translatorcomment>
-        <translation>공유된 폴더 수신됨</translation>
+        <translation>공유 폴더 받음</translation>
     </message>
     <message>
         <source>Shared Folder Removed</source>
         <translatorcomment>Title of the notification when a shared folder has been removed</translatorcomment>
-        <translation>공유된 폴더 제거됨</translation>
+        <translation>공유 폴더 제거됨</translation>
     </message>
     <message>
         <source>Shared Folder Updated</source>
@@ -1201,7 +1201,7 @@
     <message>
         <source>[A] has left the shared folder</source>
         <translatorcomment>Label to indicate that [A] has left a shared folder. Placeholder will be replaced by email of the user that left the folder.</translatorcomment>
-        <translation>[A]님이 공유된 폴더를 떠났습니다</translation>
+        <translation>[A] 님이 공유 폴더를 나감</translation>
     </message>
     <message>
         <source>[A] sent you a contact request</source>
@@ -2151,7 +2151,7 @@ Check your email inbox for instructions on unlocking your account and tips on ho
     <message>
         <source>Import to my cloud drive</source>
         <translatorcomment>Label to indicate if the user wants to import the selected MEGA link(s) to his cloud drive.</translatorcomment>
-        <translation>내 클라우드 드라이브로 들여오기</translation>
+        <translation>내 클라우드 드라이브로 가져오기</translation>
     </message>
     <message>
         <source>Not found</source>
@@ -3174,7 +3174,7 @@ Please wait for the upload to complete.</source>
     <message>
         <source>Import from another cloud</source>
         <translatorcomment>Menu action to open the cloud-to-MEGA migration tool. SNC-6703</translatorcomment>
-        <translation>다른 클라우드에서 들여오기</translation>
+        <translation>다른 클라우드에서 가져오기</translation>
     </message>
     <message>
         <source>Install update</source>
@@ -3194,22 +3194,22 @@ Please wait for the upload to complete.</source>
     <message>
         <source>Link can&apos;t be imported, invalid key or decryption error</source>
         <translatorcomment>Error message when there is a decryption error importing a MEGA link. SNC-3673.</translatorcomment>
-        <translation>링크를 들여올 수 없습니다. 키가 잘못 되었거나 복호화 오류입니다.</translation>
+        <translation>링크를 가져올 수 없습니다. 키가 잘못 되었거나 복호화 오류입니다.</translation>
     </message>
     <message>
         <source>Link can&apos;t be imported, your storage is full</source>
         <translatorcomment>Error message when there is an error importing a MEGA link because the storage quota is exceeded. SNC-3673.</translatorcomment>
-        <translation>저장소가 가득 차서 링크를 들여올 수 없습니다</translation>
+        <translation>저장소가 가득 차서 링크를 가져올 수 없습니다</translation>
     </message>
     <message>
         <source>Link can&apos;t be imported: %1</source>
         <translatorcomment>Error message when there is a generic error importing a MEGA link. %1 the error message coming from the SDK. SNC-3673.</translatorcomment>
-        <translation>링크를 들여올 수 없습니다. 오류: %1</translation>
+        <translation>링크를 가져올 수 없습니다. 오류: %1</translation>
     </message>
     <message>
         <source>Link import error</source>
         <translatorcomment>Title of the error message when there is an error importing a MEGA link. SNC-3673.</translatorcomment>
-        <translation>링크 들여오기 오류</translation>
+        <translation>링크 가져오기 오류</translation>
     </message>
     <message>
         <source>Locked account</source>
@@ -4009,7 +4009,7 @@ https://mega.co.nz/#sync</source>
     <message>
         <source>Share without full access</source>
         <translatorcomment>SDK error label shown when trying to sync into a shared folder without full access.</translatorcomment>
-        <translation>MEGA의 공유된 폴더에 전체 권한이 없습니다</translation>
+        <translation>MEGA의 공유 폴더에 대한 전체 권한이 없습니다</translation>
     </message>
     <message>
         <source>Syncing of exFAT, FAT32, FUSE and LIFS file systems is not supported by MEGA on macOS.</source>
@@ -5099,7 +5099,7 @@ Enter a different name</source>
         <source>Leave this shared folder?</source>
         <translatorcomment>Title of the confirmation messagebox to leave an inshared folder. CON-1255</translatorcomment>
         <translation>
-            <numerusform>이 공유된 폴더를 나갈까요?</numerusform>
+            <numerusform>이 공유 폴더를 나갈까요?</numerusform>
         </translation>
     </message>
     <message>
@@ -5162,12 +5162,12 @@ Enter a different name</source>
     <message>
         <source>This folder is read and write. Ask for full access to sync</source>
         <translatorcomment>Informational message in the node selector shown for a read-and-write shared folder, indicating full access is needed to sync it. SNC-6420</translatorcomment>
-        <translation>이 폴더는 읽기와 쓰기만 가능합니다. 동기화를 위해 전체 접근 권한을 요청하세요</translation>
+        <translation>이 폴더는 읽기와 쓰기만 가능합니다. 동기화를 위해 전체 권한을 요청하세요</translation>
     </message>
     <message>
         <source>This folder is read-only. Ask for full access to sync</source>
         <translatorcomment>Informational message in the node selector shown for a read-only shared folder, indicating full access is needed to sync it. SNC-6420</translatorcomment>
-        <translation>이 폴더는 읽기 전용입니다. 동기화를 위해 전체 접근 권한을 요청하세요</translation>
+        <translation>이 폴더는 읽기 전용입니다. 동기화를 위해 전체 권한을 요청하세요</translation>
     </message>
     <message>
         <source>Upload</source>
@@ -5232,7 +5232,7 @@ Enter a different name</source>
     <message>
         <source>You can only sync a shared folder if you’ve been given full access</source>
         <translatorcomment>Description message on the view when there are no items in the sync view. It says you don´t have shared folders with the needed rights. SNC-5804</translatorcomment>
-        <translation>전체 접근 권한이 있어야 공유된 폴더를 동기화할 수 있습니다</translation>
+        <translation>전체 권한이 있어야 공유 폴더를 동기화할 수 있습니다</translation>
     </message>
 </context>
 <context>
@@ -5329,7 +5329,7 @@ Enter a different name</source>
     <message>
         <source>Access to a shared folder was removed</source>
         <translatorcomment>Title of a checkbox for disconnectig notifications</translatorcomment>
-        <translation>공유된 폴더의 접근 권한 삭제</translation>
+        <translation>공유 폴더 접근 권한 제거됨</translation>
     </message>
     <message>
         <source>Added or removed files</source>
@@ -5771,6 +5771,11 @@ Enter a different name</source>
         <translation>당신의 파일을 다른 클라우드 저장소 서비스에서 MEGA로 바로 가져와서, 완벽하게 암호화하세요. 몇번의 클릭이면 시작됩니다.</translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>당신의 파일을 다른 클라우드 저장소 서비스에서 MEGA로 바로 가져와서, 완벽하게 암호화하세요. 몇번의 클릭이면 시작됩니다.</translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>32자를 초과하는 이름은 지원되지 않습니다</translation>
@@ -6034,7 +6039,7 @@ Enter a different name</source>
     <message>
         <source>Importing links is temporarily disabled.</source>
         <translatorcomment>Label to indicate that import links feature is temporarily disabled due to a situation of over transfer quota. User will be able to import but not to download.</translatorcomment>
-        <translation>링크 들여오기가 일시적으로 해제되었습니다.</translation>
+        <translation>링크 가져오기가 일시적으로 비활성화되었습니다.</translation>
     </message>
     <message>
         <source>Storage full</source>
@@ -6089,7 +6094,7 @@ Enter a different name</source>
     <message>
         <source>You have exceeded the available transfer quota for your account. You can import links but transfers will remain queued until there is enough bandwidth on your account.</source>
         <translatorcomment>Informative label to indicate the user has exceeded the available transfer quota limit, letting to import links but not download until there is enough bandwidth for the account.</translatorcomment>
-        <translation>계정의 이용 가능 전송 할당량을 초과하였습니다. 링크를 들여올 수 있지만 계정에 전송 할당량이 확보될 때까지 대기 상태로 유지됩니다.</translation>
+        <translation>계정의 이용 가능 전송 할당량을 초과하였습니다. 링크를 가져올 수 있지만 계정에 전송 할당량이 확보될 때까지 대기 상태로 유지됩니다.</translation>
     </message>
 </context>
 <context>
@@ -6348,6 +6353,19 @@ Enter a different name</source>
 - 설정 대화창의 동기화와 백업 탭을 개조하였습니다.
 - Wayland 지원을 향상하였습니다.
 - 버그를 수정하고 성능을 향상하였습니다.</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- 앱이 Qt 6을 이용하도록 업데이트했습니다.
+- 다운로드 선택기에 추가된 날짜와 최종 수정일 열을 복원하였습니다.
+- 앱이 이제 Windows 10 버전 1809 이상, 또는 macOS 12 이상을 요구하게 되었습니다.
+- 버그를 수정하고, 안정성과 보안을 향상하였습니다.
+</translation>
     </message>
 </context>
 <context>
@@ -6960,7 +6978,7 @@ Do you want to delete it anyway?</source>
     <message>
         <source>Move this folder from backups to another location in your cloud drive to get full access to your data. This folder will stop being backed up.</source>
         <translatorcomment>Radio button description</translatorcomment>
-        <translation>당신의 데이터에 대한 전체 접근 권한을 받으려면 이 폴더를 클라우드 드라이브로 옮기세요. 앞으로는 백업되지 않습니다.</translation>
+        <translation>당신의 데이터에 대한 전체 권한을 받으려면 이 폴더를 클라우드 드라이브로 옮기세요. 앞으로는 백업되지 않습니다.</translation>
     </message>
     <message>
         <source>Move this folder to your Cloud drive to get full access to your data. It will no longer be backed up.</source>
@@ -8999,7 +9017,7 @@ Please, refresh the list.</source>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation>이 공유된 폴더에 전체 권한이 없기 때문에 동기화할 수 없습니다. </translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -9254,12 +9272,12 @@ Please, ensure that you don&apos;t use characters like &apos;\&apos; &apos;/&apo
     <message>
         <source>Only shared folders with full access can be synced</source>
         <translatorcomment>Informational message in the sync node selector indicating only full-access shared folders can be synced. SNC-6420</translatorcomment>
-        <translation>전체 접근 권한이 있는 공유된 폴더만 동기화할 수 있습니다</translation>
+        <translation>전체 권한이 있는 공유 폴더만 동기화할 수 있습니다</translation>
     </message>
     <message>
         <source>Select a full access shared folder to sync</source>
         <translatorcomment>Guidance message in the sync node selector prompting the user to choose a full-access shared folder to sync. SNC-6420</translatorcomment>
-        <translation>동기화할 전체 접근 권한이 있는 공유된 폴더를 선택하세요</translation>
+        <translation>동기화할 전체 권한이 있는 공유 폴더를 선택하세요</translation>
     </message>
     <message>
         <source>You need Full access right to be able to sync the selected folder.</source>
@@ -10382,7 +10400,7 @@ Please delete the folder sync from settings to cancel them.</source>
     <message>
         <source>Select a shared folder to upload your items to</source>
         <translatorcomment>Guidance banner in the upload node selector, shown in Incoming Shares when no folder is selected, prompting the user to pick a shared folder as the upload destination. SNC-6420</translatorcomment>
-        <translation>항목을 업로드할 공유된 폴더를 선택하세요</translation>
+        <translation>항목을 업로드할 공유 폴더를 선택하세요</translation>
     </message>
     <message>
         <source>You need Read &amp; Write or Full access rights to be able to upload to the selected folder.</source>

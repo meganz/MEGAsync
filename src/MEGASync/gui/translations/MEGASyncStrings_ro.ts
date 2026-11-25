@@ -5925,6 +5925,11 @@ Introdu un alt nume.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>Numele mai lungi de 32 de caractere nu sunt acceptate</translation>
@@ -6504,6 +6509,15 @@ Introdu un alt nume.</translation>
 - Filele Sincronizare și Backup reconcepute în fereastra Setări.
 - Suport Wayland îmbunătățit.
 - Corectări de erori și îmbunătățiri de performanță.</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -9187,7 +9201,7 @@ Actualizați lista.</translation>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation>Nu ai permisiunea de acces complet la acest folder partajat și nu îl poți sincroniza.</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

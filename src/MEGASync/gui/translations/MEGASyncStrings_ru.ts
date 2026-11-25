@@ -5925,6 +5925,11 @@ Enter a different name</source>
         <translation>Перенесите файлы из другого облачного сервиса прямо в MEGA с полным шифрованием. Начните в несколько кликов.</translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>Перенесите файлы из другого облачного сервиса прямо в MEGA с полным шифрованием. Начните в несколько кликов.</translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>Названия длиннее 32 символов не поддерживаются</translation>
@@ -6504,6 +6509,19 @@ Enter a different name</source>
 - Обновлены вкладки «Синхронизация» и «Резервное копирование» в диалоговом окне Настройки.
 - Улучшена поддержка Wayland.
 - Исправления ошибок и улучшения производительности.</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- Приложение переведено на Qt 6.
+- В окне выбора папки для скачивания восстановлены столбцы «Дата добавления» и «Дата изменения».
+- Теперь для работы приложения требуется Windows 10 версии 1809 или новее либо macOS 12 или новее.
+- Исправлены ошибки, повышены стабильность и безопасность.
+</translation>
     </message>
 </context>
 <context>
@@ -7814,7 +7832,7 @@ Do you want to delete it anyway?</source>
     <message>
         <source>Update automatically</source>
         <translatorcomment>Label to let the user enable automatic updates with a checkbox.</translatorcomment>
-        <translation>Автоматически обновлять</translation>
+        <translation>Обновлять автоматически</translation>
     </message>
     <message>
         <source>Upgrade</source>
@@ -9187,7 +9205,7 @@ Please, refresh the list.</source>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation>У вас нет полного доступа к этой общей папке, и вы не можете её синхронизировать.</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

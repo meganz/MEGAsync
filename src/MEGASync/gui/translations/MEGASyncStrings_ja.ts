@@ -5770,6 +5770,11 @@ Enter a different name</source>
         <translation>ファイルを別のクラウドストレージサービスからMEGAへ直接移動できます。ファイルは完全に暗号化されます。数回クリックするだけで開始できます。</translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>ファイルを別のクラウドストレージサービスからMEGAへ直接移動できます。ファイルは完全に暗号化されます。数回クリックするだけで開始できます。</translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>32文字を超える名前はサポートされていません</translation>
@@ -6347,6 +6352,19 @@ Enter a different name</source>
 - 設定ダイアログ内の「同期」および「バックアップ」タブの刷新
 - Waylandサポートの向上
 - バグ修正とパフォーマンスの向上</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- アプリをQt 6に対応させました。
+- ダウンロード選択画面に「追加日」と「最終更新日」の列を再表示しました。
+- Windows 10 バージョン1809以降、または macOS 12以降が必要になりました。
+- バグを修正し、安定性とセキュリティを向上させました。
+</translation>
     </message>
 </context>
 <context>

@@ -5848,6 +5848,11 @@ Introduzca un nombre diferente.</translation>
         <translation>Transfiere tus archivos desde otro servicio de almacenamiento en la nube directamente a MEGA, totalmente cifrados. Empieza con solo unos clics.</translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>Transfiere tus archivos desde otro servicio de almacenamiento en la nube directamente a MEGA, totalmente cifrados. Empieza con solo unos clics.</translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>No se admiten nombres de más de 32 caracteres</translation>
@@ -6426,6 +6431,19 @@ Introduzca un nombre diferente.</translation>
 - Pestañas Sincronización y Backup rediseñadas en el cuadro de diálogo de Ajustes.
 - Soporte mejorado para Wayland.
 - Correcciones de errores y mejoras de rendimiento.</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- App actualizada para usar Qt 6.
+- Se han vuelto a añadir las columnas Fecha de inclusión y Última modificación en el selector de descargas.
+- La aplicación ahora requiere Windows 10 versión 1809 o posterior, o macOS 12 o posterior.
+- Correcciones de errores, mejoras de estabilidad y de seguridad.
+</translation>
     </message>
 </context>
 <context>

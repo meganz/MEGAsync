@@ -5848,6 +5848,11 @@ Enter a different name.</translation>
         <translation>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>Names longer than 32 characters are not supported</translation>
@@ -6426,6 +6431,19 @@ Enter a different name.</translation>
 - Revamped Sync and Backup tabs in the Settings dialog.
 - Improved Wayland support.
 - Bug fixes and performance improvements.</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- Updated the app to use Qt 6.
+- Restored the Date added and Last modified columns in the Download picker.
+- The app now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</translation>
     </message>
 </context>
 <context>
@@ -9093,7 +9111,7 @@ Refresh the list.</translation>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation>You don’t have full access permission to this shared folder and can’t sync it. </translation>
+        <translation>You don’t have full access permission to this shared folder and can’t sync it.</translation>
     </message>
 </context>
 <context>
