@@ -99,7 +99,11 @@ void MegaTransferDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
 
 bool MegaTransferDelegate::event(QEvent *event)
 {
-    if(auto hoverEvent = dynamic_cast<MegaDelegateHoverEvent*>(event))
+    // The hover events are posted: the proxy can have started sorting or filtering in another
+    // thread before they are delivered, and its rows must not be read until it finishes. The view
+    // is hidden meanwhile: the hover is set again when the rows are painted or the mouse moves
+    auto hoverEvent = dynamic_cast<MegaDelegateHoverEvent*>(event);
+    if (hoverEvent && !mProxyModel->isWorking())
     {
         switch (static_cast<int>(hoverEvent->type()))
         {
