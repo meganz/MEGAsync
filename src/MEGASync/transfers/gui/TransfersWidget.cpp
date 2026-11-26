@@ -543,30 +543,42 @@ void TransfersWidget::onRowsAboutToBeMoved(int scrollTo)
 
 void TransfersWidget::selectAndScrollToMovedTransfer(QAbstractItemView::ScrollHint scrollHint)
 {
-    QTimer::singleShot(200, this, [this, scrollHint]()
-    {
-        if(!mScrollToAfterMovingRow.isEmpty())
+    QTimer::singleShot(
+        200,
+        this,
+        [this, scrollHint]()
         {
-            foreach(auto row, mScrollToAfterMovingRow)
+            // The proxy can be sorting in another thread: onModelChanged() calls this again when it
+            // finishes, with the rows still pending
+            if (mProxyModel->isWorking())
             {
-                auto d = MegaSyncApp->getTransfersModel()->getTransferByTag(row);
-                if(d)
-                {
-                    auto rowIndex = MegaSyncApp->getTransfersModel()->index(
-                        MegaSyncApp->getTransfersModel()->getRowByTransferTag(d->mTag),
-                        0);
-                    if(rowIndex.isValid())
-                    {
-                        auto proxyIndex = mProxyModel->mapFromSource(rowIndex);
-                        ui->tvTransfers->selectionModel()->select(proxyIndex, QItemSelectionModel::SelectionFlag::Select);
-                        ui->tvTransfers->scrollTo(proxyIndex, scrollHint);
-                    }
-                }
+                return;
             }
 
-            mScrollToAfterMovingRow.clear();
-        }
-    });
+            if (!mScrollToAfterMovingRow.isEmpty())
+            {
+                foreach(auto row, mScrollToAfterMovingRow)
+                {
+                    auto d = MegaSyncApp->getTransfersModel()->getTransferByTag(row);
+                    if (d)
+                    {
+                        auto rowIndex = MegaSyncApp->getTransfersModel()->index(
+                            MegaSyncApp->getTransfersModel()->getRowByTransferTag(d->mTag),
+                            0);
+                        if (rowIndex.isValid())
+                        {
+                            auto proxyIndex = mProxyModel->mapFromSource(rowIndex);
+                            ui->tvTransfers->selectionModel()->select(
+                                proxyIndex,
+                                QItemSelectionModel::SelectionFlag::Select);
+                            ui->tvTransfers->scrollTo(proxyIndex, scrollHint);
+                        }
+                    }
+                }
+
+                mScrollToAfterMovingRow.clear();
+            }
+        });
 }
 
 void TransfersWidget::onPauseResumeTransfer(bool pause)

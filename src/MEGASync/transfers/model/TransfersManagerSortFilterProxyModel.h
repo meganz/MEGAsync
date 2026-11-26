@@ -117,6 +117,9 @@ protected:
 private:
         ThreadPool* mThreadPool;
         QFutureWatcher<void> mFilterWatcher;
+        // Set in the main thread from the start of a sort/filter job until its result has been
+        // taken into account (onModelSortedFiltered)
+        bool mIsWorking = false;
         bool mTearingDown = false;
         QString mFilterText;
         mutable QPointer<QMimeData> mInternalMoveMimeData;

@@ -94,6 +94,7 @@ void TransfersManagerSortFilterProxyModel::sort(int sortCriterion, Qt::SortOrder
     }
 
     emit layoutAboutToBeChanged();
+    mIsWorking = true;
     QFuture<void> sorting = QtConcurrent::run([this]()
     {
         startProcessingInOtherThread();
@@ -165,6 +166,7 @@ void TransfersManagerSortFilterProxyModel::invalidateModel()
     }
 
     emit layoutAboutToBeChanged();
+    mIsWorking = true;
     QFuture<void> filtered = QtConcurrent::run([this](){
         startProcessingInOtherThread();
 
@@ -201,6 +203,10 @@ void TransfersManagerSortFilterProxyModel::blockMutexesAndSignals(bool value)
 
 void TransfersManagerSortFilterProxyModel::onModelSortedFiltered()
 {
+    // Before the signals: the loading view only shows the list again when the model is not
+    // working
+    mIsWorking = false;
+
     auto sourceM = qobject_cast<TransfersModel*>(sourceModel());
     if(sourceM)
     {
@@ -709,7 +715,11 @@ qsizetype TransfersManagerSortFilterProxyModel::activeTransfers() const
 
 bool TransfersManagerSortFilterProxyModel::isWorking() const
 {
-    return mFilterWatcher.isRunning();
+    // Not mFilterWatcher.isRunning(): it is false as soon as the job returns in the other thread,
+    // before onModelSortedFiltered() runs. The indexes created before the job are not valid
+    // anymore by then (filtering deletes the mappings they point to), and the events posted with
+    // them (hover) are delivered before the finished signal: they must still be discarded
+    return mIsWorking;
 }
 
 bool TransfersManagerSortFilterProxyModel::isDragging() const
