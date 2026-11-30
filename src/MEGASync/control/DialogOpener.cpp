@@ -140,6 +140,18 @@ void DialogOpener::showMessageDialog(QPointer<QmlMessageDialogWrapper> wrapper,
 
 void DialogOpener::keepMessageDialogOnTop(QWidget* justShown, bool activate)
 {
+    // A tray popup (the guest dialog, see QmlDialogManager::openGuestDialog) hides itself as
+    // soon as it is deactivated: activating the message dialog over it would close it right
+    // after it was shown. It opts out of raiseAllDialogs() for the same reason.
+    if (justShown)
+    {
+        auto shownInfo = findDialogInfo(static_cast<QObject*>(justShown));
+        if (shownInfo && shownInfo->ignoreRaiseAllAction())
+        {
+            return;
+        }
+    }
+
     // Several message dialogs can be open at once (see showMessageDialog). The newest one is
     // the modal that blocks the others, so it is the one to keep on top. Dialogs are appended
     // as they are shown, hence the reverse search.
