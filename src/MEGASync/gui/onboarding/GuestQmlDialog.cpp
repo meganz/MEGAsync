@@ -2,6 +2,9 @@
 
 #include "Platform.h"
 
+#include <QEvent>
+#include <QTimer>
+
 GuestQmlDialog::GuestQmlDialog(QWindow *parent)
     : QmlDialog(parent)
 {
@@ -11,9 +14,51 @@ GuestQmlDialog::GuestQmlDialog(QWindow *parent)
     // window recreation that setFlags() triggers once the HWND is created.
     setFlags(flags() | Qt::FramelessWindowHint | Qt::Tool);
 
-    QObject::connect(this, &GuestQmlDialog::activeChanged, [=]() {
-        emit guestActiveChanged(this->isActive());
-    });
+    connect(this, &GuestQmlDialog::activeChanged, this, &GuestQmlDialog::onActiveChanged);
+}
+
+void GuestQmlDialog::onActiveChanged()
+{
+    const bool active = isActive();
+
+    // Message dialogs are application-modal, so Qt blocks this window while one is open. A
+    // deactivation that arrives while blocked is not a dismissal: the modal dialog took the
+    // focus, either because the user is answering it or because the platform forwards to it
+    // the focus this window receives (Windows). The popup is kept on screen, inert, until the
+    // modal dialog is closed (see event()).
+    if (!active && mBlockedByModalWindow)
+    {
+        return;
+    }
+
+    emit guestActiveChanged(active);
+}
+
+bool GuestQmlDialog::event(QEvent* event)
+{
+    if (event->type() == QEvent::WindowBlocked)
+    {
+        mBlockedByModalWindow = true;
+    }
+    else if (event->type() == QEvent::WindowUnblocked)
+    {
+        mBlockedByModalWindow = false;
+
+        // Back to the usual behaviour: the popup hides itself unless it is the active window.
+        // Queued, as the activation that follows the closing of the modal dialog may be for
+        // this window.
+        QTimer::singleShot(0,
+                           this,
+                           [this]()
+                           {
+                               if (isVisible() && !isActive() && !mBlockedByModalWindow)
+                               {
+                                   emit guestActiveChanged(false);
+                               }
+                           });
+    }
+
+    return QmlDialog::event(event);
 }
 
 bool GuestQmlDialog::isHiddenForLongTime() const

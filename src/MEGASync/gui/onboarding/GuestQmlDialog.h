@@ -19,11 +19,15 @@ public slots:
     void realocate();
 
 protected:
+    bool event(QEvent* event) override;
     void showEvent(QShowEvent* event) override;
     void hideEvent(QHideEvent* event) override;
 
 private:
+    void onActiveChanged();
+
     qint64 mLastHideTime = 0;
+    bool mBlockedByModalWindow = false;
 };
 
 #endif // GUESTQMLDIALOG_H
