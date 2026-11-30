@@ -3283,12 +3283,16 @@ QModelIndex NodeSelectorModel::getIndexFromNode(const std::shared_ptr<mega::Mega
 
 void NodeSelectorModel::rootItemsLoaded()
 {
+    // Cleared first: endResetModel() invalidates the persistent indexes before it notifies
+    // anyone, so whatever a modelReset() listener queues belongs to the new root items.
+    mResetInProgress = false;
     endResetModel();
 }
 
 void NodeSelectorModel::addRootItems()
 {
     sendBlockUiSignal(true);
+    mResetInProgress = true;
     beginResetModel();
     createRootNodes();
 }

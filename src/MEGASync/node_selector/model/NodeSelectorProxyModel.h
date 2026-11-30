@@ -8,6 +8,7 @@
 #include <QCollator>
 #include <QEventLoop>
 #include <QFutureWatcher>
+#include <QPersistentModelIndex>
 #include <QSortFilterProxyModel>
 
 #include <memory>
@@ -68,14 +69,23 @@ signals:
 private:
     QModelIndex findIndexInParentList(mega::MegaNode* NodeToFind,
                                       QModelIndex sourceModelParent = QModelIndex());
+    void startSortJob();
     QCollator mCollator;
     int mSortColumn;
     Qt::SortOrder mOrder;
     QFutureWatcher<void> mFilterWatcher;
-    QModelIndexList mItemsToMap;
+    // Both lists are only touched from the GUI thread; the concurrent sort job works on its
+    // own copy. mItemsToMap: levels loaded that no job has taken yet. mItemsBeingMapped:
+    // the ones given to the job that is running (or has just finished).
+    QList<QPersistentModelIndex> mItemsToMap;
+    QModelIndexList mItemsBeingMapped;
     bool mExpandMapped;
     bool mForceInvalidate;
     bool mPendingSortIsLevelLoad;
+    // sort() was called while a job was running: run another one when it finishes.
+    bool mSortRequestedWhileWorking;
+    // layoutAboutToBeChanged() was emitted and its layoutChanged() is still to come.
+    bool mLayoutChangeAnnounced;
     bool mTearingDown = false;
 
 private slots:

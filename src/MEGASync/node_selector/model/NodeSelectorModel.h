@@ -395,6 +395,14 @@ public:
     virtual void firstLoad() = 0;
     void rootItemsLoaded();
 
+    // Between addRootItems() and rootItemsLoaded() the root items are being replaced: any
+    // index taken before is about to dangle, and Qt only invalidates the persistent ones
+    // when the reset ends.
+    bool isResetInProgress() const
+    {
+        return mResetInProgress;
+    }
+
     virtual bool hasTopRootIndex()
     {
         return true;
@@ -620,6 +628,7 @@ private:
     bool mExtraSpaceRemoved;
     bool mRemovingPreviousExtraSpace;
     bool mExtraSpaceEnabled;
+    bool mResetInProgress = false;
 };
 
 Q_DECLARE_METATYPE(std::shared_ptr<mega::MegaNodeList>)
