@@ -9,13 +9,17 @@
 #include <QDebug>
 #include <QScopeGuard>
 
+#include <utility>
+
 NodeSelectorProxyModel::NodeSelectorProxyModel(QObject* parent):
     QSortFilterProxyModel(parent),
     mSortColumn(NodeSelectorModel::Column::NODE),
     mOrder(Qt::AscendingOrder),
     mExpandMapped(true),
     mForceInvalidate(false),
-    mPendingSortIsLevelLoad(false)
+    mPendingSortIsLevelLoad(false),
+    mSortRequestedWhileWorking(false),
+    mLayoutChangeAnnounced(false)
 {
     mCollator.setCaseSensitivity(Qt::CaseInsensitive);
     mCollator.setNumericMode(true);
@@ -88,51 +92,96 @@ void NodeSelectorProxyModel::sort(int column, Qt::SortOrder order)
     // If it is already blocked, it is ignored.
     getMegaModel()->sendBlockUiSignal(true);
 
-    emit layoutAboutToBeChanged();
-    if (mFilterWatcher.isFinished())
+    // A job is still running: it cannot take this request (new column/order, or levels
+    // queued in mItemsToMap by invalidateModel()). Remember it, so onModelSortedFiltered()
+    // runs another job as soon as this one is done.
+    if (!mFilterWatcher.isFinished())
     {
-        QFuture<void> filtered = QtConcurrent::run(
-            [this, column, order]()
-            {
-                auto itemModel = dynamic_cast<NodeSelectorModel*>(sourceModel());
-                if (itemModel)
-                {
-                    // This job runs on a QtConcurrent pool thread and reads the source model
-                    // (rowCount/index/parent/data) across many calls to build the mapping. Hold
-                    // the source data mutex for the whole job so the NodeRequester worker cannot
-                    // insert/remove/reallocate items between those reads: without cross-call
-                    // consistency the mapping ends up referencing source rows that no longer
-                    // match, and a later QTreeView::drawTree faults in proxy_to_source().
-                    itemModel->lockDataMutex(true);
-                    blockSignals(true);
-                    sourceModel()->blockSignals(true);
-                    // Release the mutex and restore signals on every exit path, including an
-                    // exception (e.g. std::bad_alloc while rebuilding the mapping): otherwise the
-                    // recursive mutex would stay locked forever and deadlock the worker and GUI
-                    // threads on their next access, and the source model would stay silent.
-                    auto restore = qScopeGuard(
-                        [this, itemModel]()
-                        {
-                            blockSignals(false);
-                            sourceModel()->blockSignals(false);
-                            itemModel->lockDataMutex(false);
-                        });
-                    invalidateFilter();
-                    QSortFilterProxyModel::sort(column, order);
-                    for (auto it = mItemsToMap.crbegin(); it != mItemsToMap.crend(); ++it)
-                    {
-                        auto proxyIndex = mapFromSource((*it));
-                        hasChildren(proxyIndex);
-                    }
-                    mItemsToMap.clear();
-                    if (mForceInvalidate)
-                    {
-                        invalidate();
-                    }
-                }
-            });
-        mFilterWatcher.setFuture(filtered);
+        mSortRequestedWhileWorking = true;
+        return;
     }
+
+    // One layoutAboutToBeChanged() per layoutChanged(). A job can also start here after the
+    // previous one returned but before its finished() was delivered: setFuture() then drops
+    // that notification, so the announcement already made is closed by the new job.
+    if (!mLayoutChangeAnnounced)
+    {
+        mLayoutChangeAnnounced = true;
+        emit layoutAboutToBeChanged();
+    }
+    startSortJob();
+}
+
+void NodeSelectorProxyModel::startSortJob()
+{
+    // GUI thread only. Hand the job its own snapshot of everything it needs: the members
+    // keep being written from the GUI thread while the job runs (invalidateModel() appends
+    // to mItemsToMap on every level load), and a QList growing under a running iteration
+    // leaves the job walking freed memory.
+    //
+    // The queued indexes are persistent because they can wait here for a whole job, and
+    // some row removals (an incoming share or a search result going away) are not held back
+    // while the proxy is working: the model invalidates the ones it removes, and an invalid
+    // index maps to the root like the placeholders the model already sends.
+    const auto queuedItems = std::exchange(mItemsToMap, {});
+    mItemsBeingMapped.clear();
+    // While the model is being reset the queued indexes still look valid, but their items
+    // are being replaced: drop them, the levels of the new root items are announced again.
+    const auto megaModel = getMegaModel();
+    if (megaModel && !megaModel->isResetInProgress())
+    {
+        mItemsBeingMapped.reserve(queuedItems.size());
+        for (const QPersistentModelIndex& queuedItem: queuedItems)
+        {
+            mItemsBeingMapped.append(queuedItem);
+        }
+    }
+    mSortRequestedWhileWorking = false;
+
+    QFuture<void> filtered = QtConcurrent::run(
+        [this,
+         column = mSortColumn,
+         order = mOrder,
+         itemsToMap = mItemsBeingMapped,
+         forceInvalidate = mForceInvalidate]()
+        {
+            auto itemModel = dynamic_cast<NodeSelectorModel*>(sourceModel());
+            if (itemModel)
+            {
+                // This job runs on a QtConcurrent pool thread and reads the source model
+                // (rowCount/index/parent/data) across many calls to build the mapping. Hold
+                // the source data mutex for the whole job so the NodeRequester worker cannot
+                // insert/remove/reallocate items between those reads: without cross-call
+                // consistency the mapping ends up referencing source rows that no longer
+                // match, and a later QTreeView::drawTree faults in proxy_to_source().
+                itemModel->lockDataMutex(true);
+                blockSignals(true);
+                sourceModel()->blockSignals(true);
+                // Release the mutex and restore signals on every exit path, including an
+                // exception (e.g. std::bad_alloc while rebuilding the mapping): otherwise the
+                // recursive mutex would stay locked forever and deadlock the worker and GUI
+                // threads on their next access, and the source model would stay silent.
+                auto restore = qScopeGuard(
+                    [this, itemModel]()
+                    {
+                        blockSignals(false);
+                        sourceModel()->blockSignals(false);
+                        itemModel->lockDataMutex(false);
+                    });
+                invalidateFilter();
+                QSortFilterProxyModel::sort(column, order);
+                for (auto it = itemsToMap.crbegin(); it != itemsToMap.crend(); ++it)
+                {
+                    auto proxyIndex = mapFromSource((*it));
+                    hasChildren(proxyIndex);
+                }
+                if (forceInvalidate)
+                {
+                    invalidate();
+                }
+            }
+        });
+    mFilterWatcher.setFuture(filtered);
 }
 
 void NodeSelectorProxyModel::onSortIndicatorChanged(int column, Qt::SortOrder order)
@@ -376,7 +425,8 @@ NodeSelectorModel* NodeSelectorProxyModel::getMegaModel() const
 
 bool NodeSelectorProxyModel::isWorking() const
 {
-    return mFilterWatcher.isRunning();
+    // Also between a job and the one that follows it (see onModelSortedFiltered()).
+    return mFilterWatcher.isRunning() || (mSortRequestedWhileWorking && !mTearingDown);
 }
 
 bool NodeSelectorProxyModel::canBeDeleted() const
@@ -412,12 +462,23 @@ void NodeSelectorProxyModel::invalidateModel(
     {
         mItemsToMap.append(parent.second);
     }
-    mForceInvalidate = force;
+    // Sticky until onModelSortedFiltered() consumes it: a level loaded while a forced
+    // job is running must not make the proxy forget to report that job to the model.
+    mForceInvalidate = mForceInvalidate || force;
     sort(mSortColumn, mOrder);
 }
 
 void NodeSelectorProxyModel::onModelSortedFiltered()
 {
+    // Something was requested while the job was running (see sort()): the result we have
+    // is already outdated, so run the next job before telling anyone. The UI stays blocked
+    // and the pending flags are kept for the job that ends the chain.
+    if (mSortRequestedWhileWorking && !mTearingDown)
+    {
+        startSortJob();
+        return;
+    }
+
     // Consume the flag atomically so a re-entry while emitting signals
     // cannot leave it stuck in an inconsistent state.
     const bool sortFromLevelLoad = mPendingSortIsLevelLoad;
@@ -433,6 +494,7 @@ void NodeSelectorProxyModel::onModelSortedFiltered()
 
     mForceInvalidate = false;
 
+    mLayoutChangeAnnounced = false;
     emit layoutChanged();
 
     if (mExpandMapped)
@@ -441,8 +503,8 @@ void NodeSelectorProxyModel::onModelSortedFiltered()
     }
     else
     {
-        emit navigateReady(mItemsToMap.isEmpty() ? QModelIndex() :
-                                                   mapFromSource(mItemsToMap.first()));
+        emit navigateReady(mItemsBeingMapped.isEmpty() ? QModelIndex() :
+                                                         mapFromSource(mItemsBeingMapped.first()));
         mExpandMapped = true;
     }
 
@@ -458,7 +520,7 @@ void NodeSelectorProxyModel::onModelSortedFiltered()
     }
 
     getMegaModel()->sendBlockUiSignal(false);
-    mItemsToMap.clear();
+    mItemsBeingMapped.clear();
 }
 
 NodeSelectorProxyModelSync::NodeSelectorProxyModelSync(QObject* parent):
