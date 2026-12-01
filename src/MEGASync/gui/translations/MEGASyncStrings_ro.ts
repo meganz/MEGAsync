@@ -5927,7 +5927,7 @@ Introdu un alt nume.</translation>
     <message>
         <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
         <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translation>Mutați-vă fișierele de la un alt serviciu de stocare în cloud direct în MEGA, complet criptate. Începeți în câteva clicuri.</translation>
     </message>
     <message>
         <source>Names longer than 32 characters are not supported</source>
@@ -6517,7 +6517,11 @@ Introdu un alt nume.</translation>
 - Bug fixes, stability and security improvements.
 </source>
         <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translation>- Aplicație actualizată pentru a utiliza Qt 6.
+- Coloanele Data adăugării și Ultima modificare au fost restabilite în selectorul de descărcări.
+- Aplicația necesită acum Windows 10 versiunea 1809 sau mai recentă ori macOS 12 sau mai recent.
+- Remedieri de erori și îmbunătățiri ale stabilității și securității.
+</translation>
     </message>
 </context>
 <context>

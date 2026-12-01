@@ -9111,7 +9111,7 @@ Aktualisieren Sie die Liste.</translation>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translation>Sie haben keinen Vollzugriff auf diesen freigegebenen Ordner und können ihn daher nicht synchronisieren.</translation>
     </message>
 </context>
 <context>

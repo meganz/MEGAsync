@@ -5773,7 +5773,7 @@ Enter a different name</source>
     <message>
         <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
         <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
-        <translation>將檔案從其它雲端儲存服務直接移到MEGA，享有零知識加密保護。輕鬆點擊幾下即可開始。</translation>
+        <translation>將檔案從其它雲端儲存服務直接搬移到MEGA，享有零知識加密保護。輕鬆點擊幾下即可開始。</translation>
     </message>
     <message>
         <source>Names longer than 32 characters are not supported</source>
@@ -9017,7 +9017,7 @@ Please, refresh the list.</source>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translation>您沒有此共享資料夾的完全存取權限，因此無法進行同步。</translation>
     </message>
 </context>
 <context>

@@ -6358,7 +6358,11 @@ Enter a different name</source>
 - Bug fixes, stability and security improvements.
 </source>
         <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translation>- อัปเกรดจาก Qt 5 เป็น Qt 6
+- นำคอลัมน์วันที่เพิ่มและวันที่แก้ไขล่าสุดกลับมาแสดงในหน้าต่างตัวเลือกการดาวน์โหลด
+- รองรับการทำงานบน Windows 10 เวอร์ชัน 1809 ขึ้นไป หรือ macOS 12 ขึ้นไป
+- แก้ไขข้อผิดพลาด รวมถึงปรับปรุงความเสถียรและความปลอดภัย
+</translation>
     </message>
 </context>
 <context>
@@ -9010,7 +9014,7 @@ Please, refresh the list.</source>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translation>คุณไม่มีสิทธิ์เข้าถึงแบบเต็มที่ในโฟลเดอร์ที่แชร์นี้ จึงไม่สามารถซิงค์โฟลเดอร์ได้</translation>
     </message>
 </context>
 <context>

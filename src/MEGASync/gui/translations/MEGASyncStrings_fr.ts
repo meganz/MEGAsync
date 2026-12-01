@@ -6439,7 +6439,11 @@ Saisissez un nom différent.</translation>
 - Bug fixes, stability and security improvements.
 </source>
         <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translation>- Application mise à jour pour utiliser Qt 6.
+- Les colonnes Date d’ajout et Dernière modification ont été rétablies dans le sélecteur de téléchargements.
+- L’application nécessite désormais Windows 10 version 1809 ou ultérieure, ou macOS 12 ou ultérieur.
+- Corrections de bugs, améliorations de la stabilité et de la sécurité.
+</translation>
     </message>
 </context>
 <context>
