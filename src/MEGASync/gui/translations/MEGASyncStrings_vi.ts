@@ -5122,7 +5122,7 @@ Nhập một tên khác.</translation>
     <message>
         <source>New folder</source>
         <translatorcomment>Button label to create a New folder at your MEGA cloud drive. Keep capital letters. String as short as possible.</translatorcomment>
-        <translation>Thư Mục Mới</translation>
+        <translation>Thư mục mới</translation>
     </message>
     <message>
         <source>No folders in Cloud drive</source>
@@ -6362,7 +6362,7 @@ Nhập một tên khác.</translation>
 </source>
         <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
         <translation>- Cập&#xa0;nhật ứng&#xa0;dụng để sử&#xa0;dụng Qt 6.
-- Khôi&#xa0;phục các cột Ngày đã&#xa0;thêm và Sửa&#xa0;đổi lần&#xa0;cuối trong bộ chọn tải&#xa0;xuống.
+- Khôi&#xa0;phục các cột Ngày đã&#xa0;thêm và Sửa&#xa0;đổi lần&#xa0;cuối trong bộ chọn Tải&#xa0;xuống.
 - Ứng&#xa0;dụng hiện yêu&#xa0;cầu Windows&#xa0;10 phiên&#xa0;bản 1809 trở lên, hoặc macOS 12 trở lên.
 - Sửa lỗi, cải&#xa0;thiện tính ổn&#xa0;định và bảo&#xa0;mật.
 </translation>
@@ -9017,7 +9017,7 @@ Làm mới danh&#xa0;sách.</translation>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translation>Bạn không&#xa0;có quyền toàn&#xa0;diện để sử&#xa0;dụng thư&#xa0;mục chia&#xa0;sẻ này và không&#xa0;thể đồng&#xa0;bộ được.</translation>
     </message>
 </context>
 <context>

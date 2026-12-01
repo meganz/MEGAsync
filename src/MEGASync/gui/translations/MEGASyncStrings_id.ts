@@ -5773,7 +5773,7 @@ Masukkan nama yang berbeda.</translation>
     <message>
         <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
         <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translation>Pindahkan file Anda dari layanan penyimpanan cloud lain langsung ke MEGA, terenkripsi sepenuhnya. Mulai hanya dengan beberapa klik.</translation>
     </message>
     <message>
         <source>Names longer than 32 characters are not supported</source>
@@ -6361,7 +6361,11 @@ Masukkan nama yang berbeda.</translation>
 - Bug fixes, stability and security improvements.
 </source>
         <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translation>- Aplikasi diperbarui untuk menggunakan Qt 6.
+- Kolom Tanggal ditambahkan dan Terakhir diubah dikembalikan di pemilih unduhan.
+- Aplikasi sekarang memerlukan Windows 10 versi 1809 atau yang lebih baru, atau macOS 12 atau yang lebih baru.
+- Perbaikan bug serta peningkatan stabilitas dan keamanan.
+</translation>
     </message>
 </context>
 <context>

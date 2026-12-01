@@ -6361,7 +6361,7 @@ Enter a different name</source>
 - Bug fixes, stability and security improvements.
 </source>
         <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
-        <translation>- 将应用程序更新以使用 Qt 6。
+        <translation>- 应用程序更新以使用 Qt 6。
 - 在下载选择器中恢复了“添加日期”和“最后修改日期”列。
 - 应用现在需要 Windows 10 版本 1809 或更高版本，或 macOS 12 和更高版本。
 - 错误修复、稳定性和安全性改进。
@@ -9017,7 +9017,7 @@ Please, refresh the list.</source>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translation>您对这个共享文件夹没有完全访问权限，无法同步。</translation>
     </message>
 </context>
 <context>
