@@ -5848,6 +5848,11 @@ Voer een andere naam in.</translation>
         <translation>Verplaats uw bestanden van een andere cloudopslagdienst rechtstreeks naar MEGA, volledig gecodeerd. Ga in een paar klikken aan de slag.</translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>Verplaats uw bestanden van een andere cloudopslagdienst rechtstreeks naar MEGA, volledig gecodeerd. Ga in een paar klikken aan de slag.</translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>Namen die langer zijn dan 32 tekens worden niet ondersteund</translation>
@@ -6426,6 +6431,19 @@ Voer een andere naam in.</translation>
 - Vernieuwde tabbladen voor synchronisatie en back-up in het Instellingenvenster.
 - Verbeterde Wayland-ondersteuning.
 - Bugfixes en prestatieverbeteringen.</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- De app is bijgewerkt naar Qt 6.
+- De kolommen &apos;Datum toegevoegd&apos; en &apos;Laatst gewijzigd&apos; zijn teruggeplaatst in het venster voor het selecteren van downloads.
+- De app vereist nu Windows 10 versie 1809 (of nieuwer) dan wel macOS 12 (of nieuwer).
+- Foutoplossingen, evenals verbeteringen in stabiliteit en beveiliging.
+</translation>
     </message>
 </context>
 <context>
@@ -9093,7 +9111,7 @@ Vernieuw de lijst.</translation>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation>U heeft geen volledige toegang tot deze gedeelde map en kunt deze niet synchroniseren </translation>
+        <translation>U heeft geen volledige toegang tot deze gedeelde map en kunt deze niet synchroniseren.</translation>
     </message>
 </context>
 <context>

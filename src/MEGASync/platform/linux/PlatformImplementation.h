@@ -5,9 +5,6 @@
 #include "ExtServer.h"
 #include "NotifyServer.h"
 
-#include <xcb/xcb.h>
-#include <xcb/xproto.h>
-
 #ifndef QT_NO_DBUS
 #include <QDBusMessage>
 #endif
@@ -26,10 +23,6 @@ public:
     bool startOnStartup(bool value) override;
     bool isStartOnStartupActive() override;
     bool isTilingWindowManager() override;
-    bool isWayland() override;
-    QPoint initialDialogPosition(const QSize& dialogSize) const override;
-    QPoint initialDialogPosition(const QSize& dialogSize,
-                                 const QRect& parentGeometry) const override;
     void moveDialog(QWidget* dialog, const QPoint& pos, QWindow* visualParent = nullptr) override;
     bool showInFolder(QString pathIn) override;
     bool createFolderRestrictedToOwner(const QString& folder, QString* errorMessage) override;
@@ -78,7 +71,6 @@ public:
     static QString gnomeCaptureFolderName();
 
 private:
-    static xcb_atom_t getAtom(xcb_connection_t* const connection, const char* name);
     bool isFedoraWithGnome();
     void promptFedoraGnomeUser();
     bool installAppIndicatorForFedoraGnome();

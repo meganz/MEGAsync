@@ -1,12 +1,12 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15 as Qml
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
 
-import common 1.0
+import common
 
-import components.texts 1.0 as Texts
-import components.images 1.0
-import components.toolTips 1.0
+import components.texts as Texts
+import components.images
+import components.toolTips
 
 FocusScope {
     id: root
@@ -30,6 +30,10 @@ FocusScope {
     property bool secondaryError: false
     property string rightIconSource: ""
     property string leftIconSource: ""
+
+    // Select the whole value when the field gains focus, so the first
+    // keystrokes replace it (spinbox-like). Opt-in per field.
+    property bool selectAllOnFocus: false
 
     // Opt-in clear ("x") button rendered left of the right icon while the
     // field has content (SNC-2109).
@@ -80,7 +84,7 @@ FocusScope {
         color: enabled ? colors.title : colors.titleDisabled
     }
 
-    Qml.TextField {
+    TextField {
         id: textField
 
         function calculatePaddingWithIcon(iconPresent) {
@@ -125,6 +129,12 @@ FocusScope {
             root.pressed();
         }
 
+        onActiveFocusChanged: {
+            if (root.selectAllOnFocus && activeFocus) {
+                selectAll();
+            }
+        }
+
         onAccepted: {
             root.accepted();
         }
@@ -145,20 +155,6 @@ FocusScope {
             border {
                 color: textField.activeFocus ? colors.focus : "transparent"
                 width: sizes.focusBorderWidth
-            }
-
-            SvgImage {
-                id: leftIcon
-
-                anchors {
-                    top: focusBorder.top
-                    left: focusBorder.left
-                    topMargin: sizes.iconMargin
-                    leftMargin: sizes.iconMargin
-                }
-                color: enabled ? colors.icon : colors.iconDisabled
-                sourceSize: sizes.iconSize
-                z: 2
             }
 
             Rectangle {
@@ -196,58 +192,74 @@ FocusScope {
                     width: sizes.borderWidth
                 }
             }
-
-            SvgImage {
-                id: rightIcon
-
-                anchors {
-                    top: focusBorder.top
-                    right: focusBorder.right
-                    topMargin: sizes.iconMargin
-                    rightMargin: sizes.iconMargin
-                }
-                sourceSize: sizes.iconSize
-                color: enabled ? colors.icon : colors.iconDisabled
-                z: 2
-
-                MouseArea {
-                    id: rightIconMouseArea
-
-                    anchors.fill: parent
-                    enabled: rightIcon.visible
-                    cursorShape: rightIcon.visible ? Qt.PointingHandCursor : Qt.ArrowCursor
-                }
-            }
-
-            SvgImage {
-                id: clearIcon
-
-                anchors {
-                    top: focusBorder.top
-                    right: rightIcon.visible ? rightIcon.left : focusBorder.right
-                    topMargin: sizes.iconMargin
-                    rightMargin: rightIcon.visible ? sizes.iconTextSeparation : sizes.iconMargin
-                }
-                source: Images.cross
-                sourceSize: sizes.iconSize
-                color: enabled ? colors.icon : colors.iconDisabled
-                visible: root.clearEnabled && textField.text.length > 0
-                z: 2
-
-                MouseArea {
-                    id: clearIconMouseArea
-
-                    anchors.fill: parent
-                    enabled: clearIcon.visible
-                    cursorShape: clearIcon.visible ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: {
-                        textField.clear();
-                        textField.forceActiveFocus();
-                    }
-                }
-            }
-
         } // Rectangle: focusBorder
+
+        // Icons live outside `background`: Qt 6 delivers pointer events to negative-z
+        // children (Controls set background z=-1) AFTER the control itself, so a MouseArea
+        // inside the background never receives the press (the TextField eats it).
+        SvgImage {
+            id: leftIcon
+
+            anchors {
+                top: textField.top
+                left: textField.left
+                topMargin: sizes.iconMargin
+                leftMargin: sizes.iconMargin
+            }
+            color: enabled ? colors.icon : colors.iconDisabled
+            sourceSize: sizes.iconSize
+            z: 2
+        }
+
+        SvgImage {
+            id: rightIcon
+
+            anchors {
+                top: textField.top
+                right: textField.right
+                topMargin: sizes.iconMargin
+                rightMargin: sizes.iconMargin
+            }
+            sourceSize: sizes.iconSize
+            color: enabled ? colors.icon : colors.iconDisabled
+            z: 2
+
+            MouseArea {
+                id: rightIconMouseArea
+
+                anchors.fill: parent
+                enabled: rightIcon.visible
+                cursorShape: rightIcon.visible ? Qt.PointingHandCursor : Qt.ArrowCursor
+            }
+        }
+
+        SvgImage {
+            id: clearIcon
+
+            anchors {
+                top: textField.top
+                right: rightIcon.visible ? rightIcon.left : textField.right
+                topMargin: sizes.iconMargin
+                rightMargin: rightIcon.visible ? sizes.iconTextSeparation : sizes.iconMargin
+            }
+            source: Images.cross
+            sourceSize: sizes.iconSize
+            color: enabled ? colors.icon : colors.iconDisabled
+            visible: root.clearEnabled && textField.text.length > 0
+            z: 2
+
+            MouseArea {
+                id: clearIconMouseArea
+
+                anchors.fill: parent
+                enabled: clearIcon.visible
+                cursorShape: clearIcon.visible ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: {
+                    textField.clear();
+                    textField.forceActiveFocus();
+                }
+            }
+        }
 
         Keys.onPressed: event => {
             if(event.key === Qt.Key_Backspace) {
@@ -267,7 +279,7 @@ FocusScope {
             }
         }
 
-    } // Qml.TextField: textField
+    } // T.TextField: textField
 
     Texts.HintText {
         id: hintItem

@@ -510,8 +510,8 @@ bool StalledIssueDelegate::eventFilter(QObject *object, QEvent *event)
             if(mouseButtonEvent->button() == Qt::LeftButton
                     && mouseButtonEvent->modifiers() == Qt::KeyboardModifier::NoModifier)
             {
-                auto viewPos = mView->mapFromGlobal(mouseButtonEvent->globalPos());
-                auto index = mView->indexAt(viewPos);
+                auto viewPos = mView->mapFromGlobal(mouseButtonEvent->globalPosition());
+                auto index = mView->indexAt(viewPos.toPoint());
 
                 if(index.isValid() && !index.parent().isValid())
                 {

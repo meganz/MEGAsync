@@ -26,8 +26,8 @@ Suggests: nautilus-megasync, dolphin-megasync, nemo-megasync, thunar-megasync
 # plus it speeds up building process
 #!BuildIgnore: post-build-checks
     BuildRequires: update-desktop-files
-    BuildRequires: libqt5-qtbase-devel, libqt5-linguist-devel, libqt5-qtsvg-devel, libqt5-qtx11extras-devel, libqt5-qtdeclarative-devel
-    Requires: libQt5Core5 libqt5-qtquickcontrols libqt5-qtquickcontrols2 libqt5-qtgraphicaleffects
+    BuildRequires: qt6-base-devel, qt6-base-private-devel, qt6-declarative-devel, qt6-svg-devel, qt6-linguist-devel, qt6-statemachine-devel
+    Requires: qt6-imageformats
     BuildRequires: kernel-devel
 %else
     BuildRequires: python3, kernel-headers
@@ -60,8 +60,8 @@ BuildRequires: python313
         %define __brp_check_rpaths QA_RPATHS=0x0002 /usr/lib/rpm/check-rpaths
     %endif
 
-    BuildRequires: qt5-qtbase-devel qt5-qttools-devel, qt5-qtsvg-devel, qt5-qtx11extras-devel, qt5-qtdeclarative-devel
-    Requires: qt5-qtbase >= 5.15, qt5-qtsvg, qt5-qtdeclarative, qqc2-desktop-style, qt5-qtquickcontrols, qt5-qtquickcontrols2, qt5-qtgraphicaleffects
+    BuildRequires: qt6-qtbase-devel, qt6-qtbase-private-devel, qt6-qtdeclarative-devel, qt6-qtsvg-devel, qt6-qttools-devel, qt6-qtscxml-devel
+    Requires: qt6-qtbase, qt6-qtdeclarative, qt6-qtimageformats, qt6-qtsvg, qt6-qtscxml
 
 %endif
 
@@ -73,8 +73,14 @@ BuildRequires: python313
 #CentOS/RedHat/AlmaLinux
 %if 0%{?centos_version} || 0%{?scientificlinux_version} || 0%{?rhel_version}
     BuildRequires: desktop-file-utils
-    BuildRequires: qt5-qtbase-devel qt5-qttools-devel, qt5-linguist, qt5-qtsvg-devel, qt5-qtx11extras-devel, qt5-qtdeclarative-devel
-    Requires: qt5-qtbase qt5-qtquickcontrols qt5-qtquickcontrols2 qt5-qtdeclarative qt5-qtgraphicaleffects
+    %if (0%{?rhel} == 9) || (0%{?rhel_version} == 900) || (0%{?centos_version} == 900)
+        # The Qt6 shipped by EL9 is too old: build against the qt6-mega package
+        # (Qt in /opt/mega) and deploy the Qt libraries with the application.
+        BuildRequires: qt6-mega
+    %else
+        BuildRequires: qt6-qtbase-devel, qt6-qtbase-private-devel, qt6-qtdeclarative-devel, qt6-qtsvg-devel, qt6-qttools-devel, qt6-qtscxml-devel
+        Requires: qt6-qtbase, qt6-qtdeclarative, qt6-qtimageformats, qt6-qtsvg, qt6-qtscxml
+    %endif
 %endif
 
 
@@ -99,7 +105,7 @@ sed -i -E "s/VER_BUILD_ID([[:space:]]+)([0-9]*)/VER_BUILD_ID\1${mega_build_id}/g
     %define extradefines %{nil}
 %endif
 
-%if 0%{?centos_version} && 0%{?centos_version} < 800
+%if (0%{?centos_version} && 0%{?centos_version} < 800) || (0%{?rhel} == 9) || (0%{?rhel_version} == 900) || (0%{?centos_version} == 900)
     %define qtinstall "-DDEPLOY_QT_LIBRARIES=ON"
     %define qtprefix "-DCMAKE_PREFIX_PATH=/opt/mega/"
 %else

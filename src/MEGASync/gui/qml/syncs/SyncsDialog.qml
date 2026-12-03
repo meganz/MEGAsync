@@ -1,13 +1,13 @@
-import QtQuick 2.0
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
-import common 1.0
-import components.views 1.0
+import common
+import components.views
 
-import SyncsComponents 1.0
-import SyncInfo 1.0
-import ServiceUrls 1.0
+import SyncsComponents
+import SyncInfo
+import ServiceUrls
 
 SyncsQmlDialog {
     id: window

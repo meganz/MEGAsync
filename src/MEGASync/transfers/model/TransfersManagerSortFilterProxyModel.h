@@ -80,8 +80,10 @@ protected slots:
         void onPauseResumeTransfer();
         void onRetryTransfer();
         void onOpenTransfer();
+        void onShowInFolderTransfer();
+        void onGetLinkTransfer();
 
-protected:
+    protected:
         bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;
         bool lessThan(const QModelIndex& left, const QModelIndex& right) const override;
         QMimeData* mimeData(const QModelIndexList &indexes) const override;
@@ -115,6 +117,9 @@ protected:
 private:
         ThreadPool* mThreadPool;
         QFutureWatcher<void> mFilterWatcher;
+        // Set in the main thread from the start of a sort/filter job until its result has been
+        // taken into account (onModelSortedFiltered)
+        bool mIsWorking = false;
         bool mTearingDown = false;
         QString mFilterText;
         mutable QPointer<QMimeData> mInternalMoveMimeData;

@@ -18,7 +18,7 @@ public:
     explicit BackupCandidatesComponent(QObject* parent = 0);
     ~BackupCandidatesComponent();
 
-    QUrl getQmlUrl() override;
+    QmlModuleType getQmlModuleType() override;
 
     static void registerQmlModules();
 

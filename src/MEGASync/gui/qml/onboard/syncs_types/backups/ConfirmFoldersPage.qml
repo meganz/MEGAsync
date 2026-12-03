@@ -1,7 +1,7 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
-import BackupsComponent 1.0
+import common
+import BackupsComponent
 
 ConfirmFoldersPageForm {
     id: root

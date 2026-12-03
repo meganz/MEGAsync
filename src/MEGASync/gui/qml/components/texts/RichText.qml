@@ -1,6 +1,6 @@
-import QtQuick 2.15 as Qml
+import QtQuick as Qml
 
-import common 1.0
+import common
 
 Text {
     id: root
@@ -15,7 +15,7 @@ Text {
     property bool visited: false
     property var visitedLinks: ({})
     property bool underlineLink: false
-    property color urlColor: linkColorFor(url.toString())
+    property Qml.color urlColor: linkColorFor(url.toString())
     property string rawText: ""
 
     signal linkClicked
@@ -180,7 +180,7 @@ Text {
 
     color: enabled ? ColorTheme.textPrimary : ColorTheme.textDisabled
     text: renderText()
-    textFormat: Qml.Text.RichText
+    textFormat: Text.RichText
 
     onLinkActivated: (clickedUrl) => {
         if((clickedUrl !== "" && clickedUrl !== root.defaultUrl) || manageClick) {
@@ -204,7 +204,7 @@ Text {
         placeFocusBorder();
     }
 
-    Qml.Keys.onPressed: {
+    Qml.Keys.onPressed: (event) => {
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
             linkActivated("");
         }

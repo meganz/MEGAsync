@@ -1,8 +1,8 @@
-import QtQuick 2.15
+import QtQuick
 
-import components.steps 1.0
+import components.steps
 
-import BackupCandidates 1.0
+import BackupCandidates
 
 BackupsFlow {
     id: root

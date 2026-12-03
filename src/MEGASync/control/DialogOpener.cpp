@@ -5,34 +5,42 @@
 #include "QmlDialogWrapper.h"
 
 #include <QApplication>
-#include <QOperatingSystemVersion>
 #include <QQuickWindow>
 #include <QTimer>
+
+#ifdef Q_OS_WINDOWS
+#include <windows.h>
+#endif
 
 QList<std::shared_ptr<DialogOpener::DialogInfoBase>> DialogOpener::mOpenedDialogs = QList<std::shared_ptr<DialogOpener::DialogInfoBase>>();
 QQueue<std::shared_ptr<DialogOpener::DialogInfoBase>> DialogOpener::mDialogsQueue = QQueue<std::shared_ptr<DialogOpener::DialogInfoBase>>();
 QMap<QString, DialogOpener::GeometryInfo> DialogOpener::mSavedGeometries = QMap<QString, DialogOpener::GeometryInfo>();
+QElapsedTimer DialogOpener::mForegroundRaiseAllowed;
 
-
-#ifdef Q_OS_WINDOWS
-ExternalDialogOpener::ExternalDialogOpener()
-    : QWidget(nullptr, Qt::SubWindow)
+void DialogOpener::allowForegroundRaise()
 {
-    if(QOperatingSystemVersion::current() <= QOperatingSystemVersion::Windows10)
-    {
-        setAttribute(Qt::WA_DeleteOnClose, true);
-        setWindowFlag(Qt::WindowStaysOnBottomHint, true);
-        setWindowFlag(Qt::FramelessWindowHint, true);
-        setFixedSize(0,0);
-        show();
-        raise();
-        activateWindow();
-    }
+    mForegroundRaiseAllowed.start();
 }
 
-ExternalDialogOpener::~ExternalDialogOpener()
+#ifdef Q_OS_WINDOWS
+namespace
 {
-    close();
+// How long the dialogs opened after an external request may take the foreground: long enough
+// for the ones opened asynchronously (e.g. once the nodes of a link are fetched) or in a row.
+constexpr qint64 FOREGROUND_RAISE_ALLOWED_MS = 10000;
+}
+
+bool DialogOpener::canTakeForeground()
+{
+    if (mForegroundRaiseAllowed.isValid() &&
+        !mForegroundRaiseAllowed.hasExpired(FOREGROUND_RAISE_ALLOWED_MS))
+    {
+        return true;
+    }
+
+    DWORD foregroundProcess = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &foregroundProcess);
+    return foregroundProcess == GetCurrentProcessId();
 }
 #endif
 
@@ -66,7 +74,7 @@ void DialogOpener::showMessageDialog(QPointer<QmlMessageDialogWrapper> wrapper,
                                 &QmlDialogWrapperBase::finished,
                                 blocker,
                                 &QObject::deleteLater);
-                qApp->setActiveWindow(dialog);
+                dialog->activateWindow();
             }
 #endif
 
@@ -79,6 +87,9 @@ void DialogOpener::showMessageDialog(QPointer<QmlMessageDialogWrapper> wrapper,
             auto dialogInfo = showDialogImpl(dialog, false, false);
             if (dialogInfo)
             {
+                // The property is stored on the wrapper widget (see
+                // QmlDialogWrapper::setShowWhenCreated), the same object read
+                // by the ignoreGeometry check in showDialogImpl().
                 if (QmlDialogWrapperUtilities::isShowWhenCreated(dialog))
                 {
                     emit dialog->wrapper()->dataReady();
@@ -124,6 +135,56 @@ void DialogOpener::showMessageDialog(QPointer<QmlMessageDialogWrapper> wrapper,
         {
             showWrapper(wrapper, msgInfo->ignoreCloseAll());
         }
+    }
+}
+
+void DialogOpener::keepMessageDialogOnTop(QWidget* justShown, bool activate)
+{
+    // A tray popup (the guest dialog, see QmlDialogManager::openGuestDialog) hides itself as
+    // soon as it is deactivated: activating the message dialog over it would close it right
+    // after it was shown. It opts out of raiseAllDialogs() for the same reason.
+    if (justShown)
+    {
+        auto shownInfo = findDialogInfo(static_cast<QObject*>(justShown));
+        if (shownInfo && shownInfo->ignoreRaiseAllAction())
+        {
+            return;
+        }
+    }
+
+    // Several message dialogs can be open at once (see showMessageDialog). The newest one is
+    // the modal that blocks the others, so it is the one to keep on top. Dialogs are appended
+    // as they are shown, hence the reverse search.
+    const QString classType = className<QmlMessageDialogWrapper>();
+    auto newest = std::find_if(mOpenedDialogs.crbegin(),
+                               mOpenedDialogs.crend(),
+                               [&classType](const std::shared_ptr<DialogInfoBase>& dialogInfo)
+                               {
+                                   return dialogInfo->getDialogClass() == classType;
+                               });
+    auto info = newest != mOpenedDialogs.crend() ?
+                    std::dynamic_pointer_cast<DialogInfo<QmlMessageDialogWrapper>>(*newest) :
+                    nullptr;
+    if (!info)
+    {
+        return;
+    }
+
+    // The isVisible() guard skips a ShowWhenCreated dialog whose window has not
+    // mapped yet (requestActivate() on a hidden window warns): such a dialog
+    // needs no help anyway, since it shows (and self-raises, see
+    // QmlDialog::placeAndRaise) after the window that was just shown.
+    //
+    // Wayland ignores the restacking: raise() is a no-op once a top-level is mapped,
+    // and setTransientParent() never reaches the compositor. Racing callers must
+    // hold their own window back instead — see
+    // QmlDialogManager::runUnblockedByMessageDialog(). Activation does reach the
+    // compositor (xdg-activation), and spends the single-use token a tray action
+    // carries, hence activate = false for callers that need it for another window.
+    QWidget* messageDialog = info->getDialog();
+    if (messageDialog && messageDialog != justShown && info->isVisible())
+    {
+        info->raise(true, activate);
     }
 }
 

@@ -317,7 +317,7 @@ protected:
         emit clicked();
     }
 
-    void enterEvent(QEvent*)
+    void enterEvent(QEnterEvent*)
     {
 #ifndef __APPLE__
         if (mEnterCursorOverride)
@@ -467,7 +467,6 @@ public:
     static QString getDefaultBasePath();
     static QString joinLogZipFiles(mega::MegaApi *megaApi, const QDateTime *timestampSince = nullptr, QString appendHashReference = QString());
 
-    static void adjustToScreenFunc(QPoint position, QWidget* what);
     static QString getReadableStringFromTs(mega::MegaIntegerList* list);
     static QString getReadablePlanFromId(int identifier, bool shortPlan = false);
     static void animateFadeout(QWidget *object, int msecs = 700);
@@ -652,10 +651,6 @@ private:
 
     static long long getNearestUnit(long long bytes);
 
-    // Detect folder case sensitivity utils
-    static void createFile(const QDir& path, const QString& filename);
-    static uint8_t getFileCount(QDir path);
-
     // Platform dependent functions
 
 public:
@@ -686,11 +681,17 @@ public:
 
     static QIcon getCachedPixmap(QString fileName);
     static QIcon getIcon(const QString& iconName, AttributeTypes attribute);
+    // devicePixelRatio: the pixel ratio to render for; -1 uses the application's (highest)
+    // ratio. Pass the target's ratio to draw the pixmap 1:1 (e.g. painter->device()'s).
     static QPixmap getColoredPixmap(const QString& iconName,
                                     AttributeTypes attributes,
                                     const QString& token,
-                                    const QSize& size);
-    static QPixmap getPixmap(const QString& iconName, AttributeTypes attribute, const QSize& size);
+                                    const QSize& size,
+                                    qreal devicePixelRatio = -1.0);
+    static QPixmap getPixmap(const QString& iconName,
+                             AttributeTypes attribute,
+                             const QSize& size,
+                             qreal devicePixelRatio = -1.0);
     static QString getPixmapName(const QString& iconName,
                                  AttributeTypes attribute,
                                  bool addResourcePrefix = true);

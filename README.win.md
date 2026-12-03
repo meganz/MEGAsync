@@ -2,15 +2,14 @@
 
 # Windows instructions
 
-For MEGA Desktop App development we are targeting Windows 10 and 11, although we are providing
-packages for other versions as well; please check the main README file for a definitive
+For MEGA Desktop App development we are targeting Windows 10 and 11; please check the main README file for a definitive
 list.
 
 # Tools
 
 Downloading the latest stable versions of these tools should generally be OK.
 
-## Visual Studio 2019
+## Visual Studio 2022
 
 Install the Community Edition via the Visual Studio Installer. If you have a
 Professional license, that works too. Along with the core editor package you
@@ -54,7 +53,7 @@ using the Git Bash version of the Git Tools package.
 
 # Third-Party dependencies
 
-## Qt 5 SDK
+## Qt 6 SDK
 
 You can install Qt Creator using the Qt Online Installer from:
 https://www.qt.io/download-qt-installer
@@ -62,16 +61,8 @@ https://www.qt.io/download-qt-installer
 You will have to create an account, even if you only install the Community
 Editions.
 
-We are currently using Qt 5.15 (LTS). The latest pre-built version provided by the Qt company is 5.15.2,
-and is available from the Qt Maintenance Tool (in the "Archive" category).
-
-You can also build a more recent version of Qt using:
-
-```
-cd contrib\build_qt\windows
-.\build-qt.cmd
-```
-The scripts expects to find `python` (version 3), `perl` and `jom` in the `PATH` environment variable.
+We are currently using Qt 6.8 (LTS). The latest pre-built version provided by the Qt company is 6.8.3,
+and is available from the Qt Maintenance Tool.
 
 ## VCPKG
 
@@ -85,6 +76,8 @@ mkdir c:\mega\
 cd c:\mega\
 git clone https://github.com/microsoft/vcpkg
 ```
+
+Alternatively, once you have the source, `prepare_vcpkg.sh` at the root of the repository (run it from Git Bash) clones VCPKG once and checks out the baseline of `vcpkg.json` in its own folder, `<base>\vcpkg_<baseline>`, next to the repository or under `--base <dir>`. It prints the path to use as `VCPKG_ROOT`.
 
 # Get the source
 
@@ -106,7 +99,7 @@ The MEGA SDK is fetched recursively from https://github.com/meganz/sdk.git
 Run CMake to configure the project. We will build in a separate directory, outside of the source tree.
 ```
 cd c:\mega\
-cmake -DCMAKE_GENERATOR_PLATFORM=x64 -DCMAKE_PREFIX_PATH='C:\Qt\5.15.17\x64' -DVCPKG_ROOT='c:\mega\vcpkg' -S 'c:\mega\desktop' -B 'c:\mega\build-x64'
+cmake -DCMAKE_GENERATOR_PLATFORM=x64 -DCMAKE_PREFIX_PATH='C:\Qt\6.8.3\msvc2022_64' -DVCPKG_ROOT='c:\mega\vcpkg' -S 'c:\mega\desktop' -B 'c:\mega\build-x64'
 ```
 Adapt with the paths from your system:
 ```

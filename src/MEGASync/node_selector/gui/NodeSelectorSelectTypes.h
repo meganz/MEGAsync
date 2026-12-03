@@ -197,6 +197,9 @@ public:
     TabTypes allowedTabTypes() override;
     bool isDownloadAllowed() const override;
     QString okButtonText() const override;
+
+    // Download lists files, so the date columns keep their header label and are sortable.
+    QSet<int> nonInteractiveColumns() const override;
 };
 
 class SyncType: public FilePickerType

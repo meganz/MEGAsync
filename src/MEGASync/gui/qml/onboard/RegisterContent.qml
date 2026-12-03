@@ -1,11 +1,11 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import components.checkBoxes 1.0
-import components.textFields 1.0
+import components.checkBoxes
+import components.textFields
 
-import ServiceUrls 1.0
+import ServiceUrls
 
 Column {
     id: root

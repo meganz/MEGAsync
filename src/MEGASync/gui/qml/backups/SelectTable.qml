@@ -1,16 +1,16 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
-import QtQuick.Controls 2.15
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
 
-import common 1.0
+import common
 
-import components.checkBoxes 1.0
-import components.texts 1.0 as Texts
-import components.images 1.0
-import components.buttons 1.0
+import components.checkBoxes
+import components.texts as Texts
+import components.images
+import components.buttons
 
-import BackupCandidatesProxyModel 1.0
-import ChooseLocalFolder 1.0
+import BackupCandidatesProxyModel
+import ChooseLocalFolder
 
 Item {
     id: root
@@ -203,7 +203,7 @@ Item {
             anchors.fill: parent
             hoverEnabled: false
             cursorShape: Qt.ArrowCursor
-            onClicked: {
+            onClicked: (mouse)=> {
                 mouse.accepted = false;
             }
         }

@@ -37,9 +37,9 @@ BackupCandidatesComponent::~BackupCandidatesComponent()
     }
 }
 
-QUrl BackupCandidatesComponent::getQmlUrl()
+QmlModuleType BackupCandidatesComponent::getQmlModuleType()
 {
-    return QUrl(QString::fromUtf8("qrc:/backups/BackupsDialog.qml"));
+    return {QStringLiteral("backups"), QStringLiteral("BackupsDialog")};
 }
 
 void BackupCandidatesComponent::registerQmlModules()

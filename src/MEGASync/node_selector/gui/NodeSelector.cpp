@@ -221,7 +221,7 @@ void NodeSelector::onbNewFolderClicked()
                     // It seems that the NodeSelector is not activated when the
                     // NewFolderDialog is closed, so the ui->tMegaFolders is
                     // not correctly focused
-                    qApp->setActiveWindow(this);
+                    activateWindow();
 #endif
 
                     // Set the focus to the view to allow the user to press
@@ -1278,19 +1278,23 @@ void NodeSelector::connectViewConfiguration(NodeSelectorTreeViewWidget* widget,
             Qt::UniqueConnection);
     // After a deferred root commit (first entry into a not-yet-cached folder), the header and
     // column visibility must be recomputed against the now-valid committed root.
-    connect(
-        widget,
-        &NodeSelectorTreeViewWidget::rootIndexChanged,
-        this,
-        [this, widget, configure]()
-        {
-            if (widget == getCurrentTreeViewWidget())
+    connect(widget,
+            &NodeSelectorTreeViewWidget::rootIndexChanged,
+            this,
+            [this, widget, configure]()
             {
-                (this->*configure)(widget);
-                refreshHeader(widget);
-            }
-        },
-        Qt::UniqueConnection);
+                if (widget == getCurrentTreeViewWidget())
+                {
+                    (this->*configure)(widget);
+                    refreshHeader(widget);
+                    // Navigation (not row selection) can land on a folder that is itself a valid
+                    // destination (e.g. the Cloud Drive root as an upload target). No
+                    // selectionChanged fires in that case, so recompute the Ok button here.
+                    // Qt5 masked this with a spurious selectionChanged on model reset; Qt6 no
+                    // longer emits it.
+                    updateOkButtonState(widget);
+                }
+            });
 }
 
 void NodeSelector::configureTableColumns(NodeSelectorTreeViewWidget* widget)
@@ -1329,6 +1333,29 @@ void NodeSelector::setIncomingShareColumnsVisibility(NodeSelectorTreeViewWidget*
 
     widget->setColumnHidden(NodeSelectorModel::Column::USER, !visible);
     widget->setColumnHidden(NodeSelectorModel::Column::ACCESS, !visible);
+}
+
+void NodeSelector::setDateColumnsVisibility(NodeSelectorTreeViewWidget* widget)
+{
+    if (!widget)
+    {
+        return;
+    }
+
+    // Hide the date columns on the Incoming Shares top-level list (the share roots), where
+    // USER/ACCESS are shown instead. They remain visible everywhere else.
+    const bool incomingSharesTopRoot =
+        widget->getTabType() == NodeSelectorTreeViewWidget::TabItem::SHARES &&
+        !widget->getCurrentRootIndex().isValid();
+
+    // The search view mirrors the Incoming Shares tab columns while its chip is active.
+    const bool searchingIncomingShares =
+        widget == mSearchWidget && mActiveSearchTabType == TabType::INCOMING_SHARE;
+
+    widget->setColumnHidden(NodeSelectorModel::Column::ADDED_DATE,
+                            incomingSharesTopRoot || searchingIncomingShares);
+    widget->setColumnHidden(NodeSelectorModel::Column::LAST_MODIFIED_DATE,
+                            incomingSharesTopRoot || searchingIncomingShares);
 }
 
 void NodeSelector::configureSearchWidget(TabType type)

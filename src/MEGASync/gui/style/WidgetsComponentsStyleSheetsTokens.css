@@ -245,6 +245,22 @@ selection-background-color: #fff3f4f4; /*colorToken.surface-1*/
 selection-color: #ff333333; /*colorToken.text-primary*/
 outline: none;
 }
+
+QComboBox[type="mega"] QAbstractItemView::item
+{
+background-color: transparent;
+border: none;
+outline: none;
+}
+
+QComboBox[type="mega"] QAbstractItemView::item:selected,
+QComboBox[type="mega"] QAbstractItemView::item:hover
+{
+background-color: #fff3f4f4; /*colorToken.surface-1*/
+color: #ff333333; /*colorToken.text-primary*/
+border: none;
+outline: none;
+}
 /*
     QRadioButton
 */
@@ -684,7 +700,7 @@ border-color: #ff797c80; /*colorToken.border-disabled*/
 
 QSpinBox::up-arrow
 {
-image: url(:spinbox_up_arrow);
+image: url(:/spinbox_up_arrow);
 }
 
 QSpinBox::down-arrow

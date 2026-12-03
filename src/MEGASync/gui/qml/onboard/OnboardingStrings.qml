@@ -1,5 +1,5 @@
 pragma Singleton
-import QtQuick 2.15
+import QtQuick
 
 QtObject {
     id: root
@@ -68,7 +68,7 @@ QtObject {
     readonly property string passwordEasilyGuessedError: qsTr("Your password is too easily guessed. You need to make it stronger.")
     readonly property string passwordEasilyGuessed: qsTr("Your password is easily guessed. You need to make it stronger.")
     readonly property string finalPageButtonBackup: qsTr("Automatically update your files from your computers to MEGA cloud. Backup items in MEGA cloud can't be modified or deleted from MEGA cloud.")
-    readonly property string finalPageButtonImportFromCloud: qsTr("Move your files from Google Drive straight into MEGA, fully encrypted. Start in a few clicks.")
+    readonly property string finalPageButtonImportFromCloud: qsTr("Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.")
     readonly property string finalPageButtonSelectiveSync: qsTr("Sync selected folders between your computer with MEGA cloud, any change from one side will apply to another side.")
     readonly property string finalPageButtonSync: qsTr("Sync your files between your computers with MEGA cloud, any change from one side will apply to another side.")
     readonly property string letsGetYouSetUp: qsTr("Let's get you set up")

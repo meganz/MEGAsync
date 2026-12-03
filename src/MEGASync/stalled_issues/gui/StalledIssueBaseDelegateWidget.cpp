@@ -54,13 +54,16 @@ void StalledIssueBaseDelegateWidget::render(const QStyleOptionViewItem &,
 
 void StalledIssueBaseDelegateWidget::updateUi(const QModelIndex& index, const StalledIssueVariant & issueData)
 {
-    MegaSyncApp->getStalledIssuesModel()->UiItemUpdate(mCurrentIndex, index);
-
+    // Take the new index and data before telling the model, so anything the notification
+    // triggers synchronously finds this widget consistent (case, index and data of one issue).
+    const QModelIndex previousIndex(mCurrentIndex);
     if(mCurrentIndex != index)
     {
         mCurrentIndex = QPersistentModelIndex(index);
         mData = issueData;
     }
+
+    MegaSyncApp->getStalledIssuesModel()->UiItemUpdate(previousIndex, index);
 
     refreshUi();
 }

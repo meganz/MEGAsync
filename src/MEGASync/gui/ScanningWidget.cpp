@@ -3,18 +3,6 @@
 #include "BlurredShadowEffect.h"
 #include "TransferMetaData.h"
 #include "ui_ScanningWidget.h"
-#include "Utilities.h"
-
-#include <QMovie>
-
-namespace
-{
-constexpr qreal RATIO_2X(2.0);
-constexpr qreal RATIO_3X(3.0);
-const QLatin1String SCANNING_FILE(":/animations/scanning.gif");
-const QLatin1String SCANNING_FILE_2X(":/animations/scanning@2x.gif");
-const QLatin1String SCANNING_FILE_3X(":/animations/scanning@3x.gif");
-}
 
 ScanningWidget::ScanningWidget(QWidget *parent) :
     QWidget(parent),
@@ -111,23 +99,4 @@ QString ScanningWidget::formattedNode(const QString &name)
     const QString quote = QString::fromLatin1("");
     const QChar ellipsis(0x2026);
     return quote + name + quote + ellipsis;
-}
-
-QString ScanningWidget::getScanningFileName() const
-{
-    QString gifFile;
-    qreal ratio(Utilities::getDevicePixelRatio());
-    if (ratio >= RATIO_2X && ratio < RATIO_3X)
-    {
-        gifFile = SCANNING_FILE_2X;
-    }
-    else if (ratio >= RATIO_3X)
-    {
-        gifFile = SCANNING_FILE_3X;
-    }
-    else
-    {
-        gifFile = SCANNING_FILE;
-    }
-    return gifFile;
 }

@@ -1,19 +1,19 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
-import QtQuick.Controls 2.15
-import QtQuick.Window 2.15
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
+import QtQuick.Window
 
-import common 1.0
+import common
 
-import components.images 1.0
-import components.texts 1.0 as Texts
-import components.buttons 1.0 as Buttons
-import components.checkBoxes 1.0
-import components.comboBoxes 1.0
-import components.textFields 1.0
+import components.images
+import components.texts as Texts
+import components.buttons as Buttons
+import components.checkBoxes
+import components.comboBoxes
+import components.textFields
 
-import QmlDialog 1.0
-import ExclusionRulesModel 1.0
+import QmlDialog
+import ExclusionRulesModel
 
 QmlDialog {
     id: root
@@ -30,17 +30,19 @@ QmlDialog {
     modality: Qt.NonModal
     color: ColorTheme.surface1
 
-    Component.onCompleted: {
-        x = Screen.width / 2 - width / 2;
-        y = Screen.height / 2 - height / 2;
-        visible = true;
-    }
-
     AddRuleDialog {
         id: addExclusionRule
 
         visible: false
 
+        // This instance is created directly in QML (not through DialogOpener /
+        // QmlDialogWrapper), so QmlDialog::attachToParentWindow() never runs and
+        // no transient parent is wired up automatically. Without it, the dialog's
+        // Qt.WindowModal modality has no parent window to block against: on Qt6
+        // that behaves as non-modal, so the dialog stops blocking input and slips
+        // behind the Manage Exclusions window. Bind it to root explicitly. We use
+        // the public slot rather than the transientParent property because that
+        // QWindow property is revisioned (2,13) and not exposed at QmlDialog 1.0.
         Component.onCompleted: attachToParentWindow(root)
 
         onAccepted: {
@@ -227,6 +229,7 @@ QmlDialog {
                     leftMargin: 8 - sizeLimitComboBox.sizes.focusBorderWidth - lowLimitValue.sizes.focusBorderWidth
                 }
                 sizes.iconMargin: 6
+                selectAllOnFocus: true
                 text:  Utilities.formatNumber(syncExclusionsAccess.minimumAllowedSize, 2)
                 enabled: sizeRuleCheckbox.checked
                 implicitWidth: 48
@@ -244,9 +247,13 @@ QmlDialog {
                     }
                 }
                 onEditingFinished: {
-                    if(text.trim() !== "" && parseFloat(text) > 0){
+                    saveValue();
+                }
+
+                function saveValue() {
+                    if (enabled && text.trim() !== "" && parseFloat(text) > 0){
                         syncExclusionsAccess.minimumAllowedSize = text;
-                    } 
+                    }
                     else {
                         text = 1;
                     }
@@ -309,6 +316,7 @@ QmlDialog {
                     regularExpression: RegexExpressions.allow3DigitsOnly
                 }
                 sizes.iconMargin: 6
+                selectAllOnFocus: true
                 onTextChanged: {
                     var maxLength =(text.indexOf('.') !== -1)? 4 : 3;
                     if(text.length > maxLength){
@@ -316,9 +324,13 @@ QmlDialog {
                     }
                 }
                 onEditingFinished: {
-                    if(text.trim() !== "" && parseFloat(text) > 0){
+                    saveValue();
+                }
+
+                function saveValue() {
+                    if (enabled && text.trim() !== "" && parseFloat(text) > 0){
                         syncExclusionsAccess.maximumAllowedSize = text;
-                    } 
+                    }
                     else {
                         text = 1;
                     }
@@ -481,6 +493,9 @@ QmlDialog {
             anchors.bottom: parent.bottom
             text: ExclusionsStrings.done
             onClicked: {
+                upperLimitValue.saveValue();
+                lowLimitValue.saveValue();
+
                 syncExclusionsAccess.rulesModel.applyChanges();
                 root.accepted();
                 root.close();

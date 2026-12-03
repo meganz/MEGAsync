@@ -486,11 +486,16 @@ void StalledIssuesModel::appendCachedIssuesToModel(
                         &StalledIssuesModel::onAsyncIssueSolvingFinished,
                         Qt::UniqueConnection);
 
-                connect(issue.getData().get(),
-                        &StalledIssue::dataUpdated,
-                        this,
-                        &StalledIssuesModel::onStalledIssueUpdated,
-                        Qt::UniqueConnection);
+                // Queued on purpose: dataUpdated is emitted from inside the delegate's
+                // sizeHint()/paint() path (UiItemUpdate -> resetUIUpdated) and the view answers
+                // dataChanged() synchronously with another sizeHint(), re-entering the widget
+                // cache while a header still has the old issue data under a new case.
+                connect(
+                    issue.getData().get(),
+                    &StalledIssue::dataUpdated,
+                    this,
+                    &StalledIssuesModel::onStalledIssueUpdated,
+                    static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::UniqueConnection));
             }
             else
             {
@@ -1497,7 +1502,10 @@ void StalledIssuesModel::ignoreItems(const QModelIndexList& list)
                         auto& manager = (*managersBySync)[syncId];
                         if (!manager)
                         {
-                            manager = std::make_shared<MegaIgnoreManager>(folderPath, false);
+                            // A missing .megaignore starts from the default rules: the SDK
+                            // only writes them when the sync has no .megaignore, so a file
+                            // holding just this rule would keep them out for good.
+                            manager = std::make_shared<MegaIgnoreManager>(folderPath, true);
                         }
 
                         auto& addedPaths = (*addedPathsBySync)[syncId];
@@ -1660,7 +1668,8 @@ void StalledIssuesModel::ignoreSymLinks()
             auto folderPath(QDir::toNativeSeparators(QString::fromUtf8(syncs->get(i)->getLocalFolder())));
             if(MegaIgnoreManager::isValid(folderPath))
             {
-                MegaIgnoreManager manager(folderPath, false);
+                // Starts a missing .megaignore from the default rules, as in ignoreItems()
+                MegaIgnoreManager manager(folderPath, true);
                 manager.addIgnoreSymLinksRule();
                 manager.applyChanges();
             }

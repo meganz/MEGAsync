@@ -1,6 +1,7 @@
 #ifndef INCOMINGSHAREHEADERWIDGET_H
 #define INCOMINGSHAREHEADERWIDGET_H
 
+#include <QIcon>
 #include <QLabel>
 #include <QPixmap>
 #include <QWidget>
@@ -13,7 +14,7 @@ class IncomingShareHeaderWidget;
 struct IncomingShareHeaderData
 {
     QString folderName;
-    QPixmap userIcon;
+    QIcon userIcon;
     QString userName;
     QString userEmail;
     QPixmap accessIcon;

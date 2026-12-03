@@ -6,12 +6,11 @@
 AddExclusionRule::AddExclusionRule(QObject *parent, const QStringList &folders)
     : QMLComponent{parent}
     , mFolders(folders)
-{
-}
+{}
 
-QUrl AddExclusionRule::getQmlUrl()
+QmlModuleType AddExclusionRule::getQmlModuleType()
 {
-    return QUrl(QString::fromUtf8("qrc:/sync_exclusions/AddRuleDialog.qml"));
+    return {QStringLiteral("sync_exclusions"), QStringLiteral("AddRuleDialog")};
 }
 
 void AddExclusionRule::copyCurrentRulesTo(const QString& sourceFolder, const QString& targetFolder)

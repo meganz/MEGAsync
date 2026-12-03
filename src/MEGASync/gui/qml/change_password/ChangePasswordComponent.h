@@ -11,7 +11,7 @@ class ChangePasswordComponent: public QMLComponent
 public:
     explicit ChangePasswordComponent(QObject* parent = nullptr);
 
-    QUrl getQmlUrl() override;
+    QmlModuleType getQmlModuleType() override;
 
     static void registerQmlModules();
 

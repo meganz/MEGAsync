@@ -11,7 +11,7 @@ class GuestContent : public QMLComponent
 public:
     explicit GuestContent(QObject *parent = 0);
 
-    QUrl getQmlUrl() override;
+    QmlModuleType getQmlModuleType() override;
 
     Q_INVOKABLE void onAboutMEGAClicked();
     Q_INVOKABLE void onPreferencesClicked();

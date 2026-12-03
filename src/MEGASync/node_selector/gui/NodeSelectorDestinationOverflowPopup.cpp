@@ -123,7 +123,7 @@ void NodeSelectorDestinationOverflowPopup::setSegments(const QStringList& segmen
         maxRowWidth = (std::max)(maxRowWidth, label->sizeHint().width());
     }
 
-    const int rowCount = segments.size();
+    const int rowCount = static_cast<int>(segments.size());
     const int visibleRows = (std::min)(MAX_VISIBLE_ROWS, rowCount);
     const bool needsScrollbar = rowCount > MAX_VISIBLE_ROWS;
     const auto margins = layout->contentsMargins();

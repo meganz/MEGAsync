@@ -46,9 +46,6 @@ const char* settingsStatusToString(QSettings::Status status)
 
 using namespace mega;
 
-#ifdef WIN32
-extern Q_CORE_EXPORT int qt_ntfs_permission_lookup;
-#endif
 const char Preferences::CLIENT_KEY[] = "FhMgXbqb";
 const QString Preferences::USER_AGENT = QString::fromUtf8("%1/%2").arg(QString::fromUtf8(VER_FILEDESCRIPTION_STR),
                                                                        QString::fromUtf8(VER_PRODUCTVERSION_STR));
@@ -64,8 +61,7 @@ const QString Preferences::CHANGELOG = QString::fromUtf8(VER_CHANGES_NOTES);
 const QString Preferences::TRANSLATION_FOLDER = QString::fromLatin1("://translations/");
 const QString Preferences::TRANSLATION_PREFIX = QString::fromLatin1("MEGASyncStrings_");
 
-int Preferences::STATE_REFRESH_INTERVAL_MS        = 10000;
-int Preferences::NETWORK_REFRESH_INTERVAL_MS      = 30000;
+int Preferences::STATE_REFRESH_INTERVAL_MS = 10000;
 int Preferences::FINISHED_TRANSFER_REFRESH_INTERVAL_MS        = 10000;
 
 long long Preferences::OQ_DIALOG_INTERVAL_MS = 604800000; // 7 daysm
@@ -99,8 +95,7 @@ int Preferences::UPDATE_INITIAL_DELAY_SECS                    = 60;
 int Preferences::UPDATE_RETRY_INTERVAL_SECS                   = 7200;
 int Preferences::UPDATE_TIMEOUT_SECS                          = 600;
 int Preferences::MAX_LOGIN_TIME_MS                            = 40000;
-int Preferences::PROXY_TEST_TIMEOUT_MS                        = 10000;
-unsigned int Preferences::MAX_IDLE_TIME_MS                    = 600000;
+int Preferences::PROXY_TEST_TIMEOUT_MS = 10000;
 unsigned int Preferences::MAX_COMPLETED_ITEMS                 = 1000;
 
 unsigned int Preferences::MUTEX_STEALER_MS                    = 0;
@@ -1595,15 +1590,13 @@ bool Preferences::canUpdate(QString filePath)
     bool value = true;
 
 #ifdef WIN32
-    qt_ntfs_permission_lookup++; // turn checking on
+    QNtfsPermissionCheckGuard permissionGuard; // turn checking on
 #endif
+
     if (!QFileInfo(filePath).isWritable())
     {
         value = false;
     }
-#ifdef WIN32
-    qt_ntfs_permission_lookup--; // turn it off again
-#endif
 
     mutex.unlock();
 
@@ -2250,7 +2243,9 @@ QStringList Preferences::getPreviousCrashes()
         mSettings->endGroup();
         currentAccount = mSettings->value(currentAccountKey).toString();
     }
-    previousCrashes = mSettings->value(previousCrashesKey).toString().split(QString::fromLatin1("\n", Qt::SkipEmptyParts));
+    previousCrashes = mSettings->value(previousCrashesKey)
+                          .toString()
+                          .split(QString::fromLatin1("\n"), Qt::SkipEmptyParts);
     if (!currentAccount.isEmpty())
     {
         mSettings->beginGroup(currentAccount);
@@ -3028,8 +3023,9 @@ void Preferences::overridePreferences(const QSettings &settings)
     overridePreference(settings, QString::fromUtf8("OS_INTERVAL_MS"), Preferences::OQ_UI_MESSAGE_INTERVAL_MS);
     overridePreference(settings, QString::fromUtf8("PAYWALL_NOTIFICATION_INTERVAL_MS"), Preferences::PAYWALL_NOTIFICATION_INTERVAL_MS);
     overridePreference(settings, QString::fromUtf8("USER_INACTIVITY_MS"), Preferences::USER_INACTIVITY_MS);
-    overridePreference(settings, QString::fromUtf8("STATE_REFRESH_INTERVAL_MS"), Preferences::STATE_REFRESH_INTERVAL_MS);
-    overridePreference(settings, QString::fromUtf8("NETWORK_REFRESH_INTERVAL_MS"), Preferences::NETWORK_REFRESH_INTERVAL_MS);
+    overridePreference(settings,
+                       QString::fromUtf8("STATE_REFRESH_INTERVAL_MS"),
+                       Preferences::STATE_REFRESH_INTERVAL_MS);
 
     overridePreference(settings, QString::fromUtf8("TRANSFER_OVER_QUOTA_DIALOG_DISABLE_DURATION_MS"), Preferences::OVER_QUOTA_DIALOG_DISABLE_DURATION);
     overridePreference(settings, QString::fromUtf8("TRANSFER_OVER_QUOTA_OS_NOTIFICATION_DISABLE_DURATION_MS"), Preferences::OVER_QUOTA_OS_NOTIFICATION_DISABLE_DURATION);
@@ -3049,8 +3045,9 @@ void Preferences::overridePreferences(const QSettings &settings)
     overridePreference(settings, QString::fromUtf8("UPDATE_RETRY_INTERVAL_SECS"), Preferences::UPDATE_RETRY_INTERVAL_SECS);
     overridePreference(settings, QString::fromUtf8("UPDATE_TIMEOUT_SECS"), Preferences::UPDATE_TIMEOUT_SECS);
     overridePreference(settings, QString::fromUtf8("MAX_LOGIN_TIME_MS"), Preferences::MAX_LOGIN_TIME_MS);
-    overridePreference(settings, QString::fromUtf8("PROXY_TEST_TIMEOUT_MS"), Preferences::PROXY_TEST_TIMEOUT_MS);
-    overridePreference(settings, QString::fromUtf8("MAX_IDLE_TIME_MS"), Preferences::MAX_IDLE_TIME_MS);
+    overridePreference(settings,
+                       QString::fromUtf8("PROXY_TEST_TIMEOUT_MS"),
+                       Preferences::PROXY_TEST_TIMEOUT_MS);
     overridePreference(settings, QString::fromUtf8("MAX_COMPLETED_ITEMS"), Preferences::MAX_COMPLETED_ITEMS);
 
     overridePreference(settings, QString::fromUtf8("MUTEX_STEALER_MS"), Preferences::MUTEX_STEALER_MS);

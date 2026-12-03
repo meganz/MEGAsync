@@ -2,10 +2,8 @@
 #define INFODIALOG_H
 
 #include "FilterAlertWidget.h"
-#include "HighDpiResize.h"
 #include "MegaDelegateHoverManager.h"
 #include "Preferences.h"
-#include "QtPositioningBugFixer.h"
 #include "state_machines/DiscountPolicy.h"
 #include "StatusInfo.h"
 #include "SyncInfo.h"
@@ -90,7 +88,6 @@ public:
     void setDiscountPolicy(QPointer<DiscountPolicy> policy);
 
     void onStorageDetailsClicked();
-    HighDpiResize<QDialog> highDpiResize;
 #ifdef _WIN32
     std::chrono::steady_clock::time_point lastWindowHideTime;
 #endif
@@ -98,15 +95,12 @@ public:
     int getLoggedInMode() const;
     void showNotifications();
 
-    void move(int x, int y);
-
     void setTransferManager(TransferManager *transferManager);
 
 private:
     InfoDialog() = delete;
     void hideEvent(QHideEvent *event) override;
-    void showEvent(QShowEvent *event) override;
-    void moveEvent(QMoveEvent *) override;
+    void showEvent(QShowEvent* event) override;
 
 public slots:
 
@@ -259,7 +253,6 @@ private:
     void setFooterState();
 
     TransferScanCancelUi* mTransferScanCancelUi = nullptr;
-    QtPositioningBugFixer qtBugFixer;
     QPointer<DiscountPolicy> mDiscountPolicy;
 };
 

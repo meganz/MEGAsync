@@ -1,11 +1,11 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import components.steps 1.0
+import components.steps
 
-import syncs 1.0
-import SyncsComponents 1.0
+import syncs
+import SyncsComponents
 
 SyncsFlow {
     id: root

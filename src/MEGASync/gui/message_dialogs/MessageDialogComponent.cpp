@@ -11,9 +11,9 @@ MessageDialogComponent::MessageDialogComponent(QObject* parent, QPointer<Message
     QmlManager::instance()->setRootContextProperty(mData.data());
 }
 
-QUrl MessageDialogComponent::getQmlUrl()
+QmlModuleType MessageDialogComponent::getQmlModuleType()
 {
-    return QUrl(QString::fromUtf8("qrc:/messageDialogs/MessageDialog.qml"));
+    return {QStringLiteral("messageDialogs"), QStringLiteral("MessageDialog")};
 }
 
 QList<QObject*> MessageDialogComponent::getInstancesFromContext()

@@ -1,0 +1,82 @@
+Quick Layouts: don't walk destroyed children on external size queries
+
+When a layout hierarchy is torn down, the outermost layout's destructor
+calls deactivateRecur(), which removes the item-change listeners of the
+still-alive nested layouts. From that point on those layouts no longer
+receive itemDestroyed() for their dying children, so their grid engine
+keeps dangling QQuickItem pointers while the layouts themselves remain
+alive and queryable for a window of time. Any external size query in
+that window - e.g. the QML debug service eagerly reading a Layout.*
+attached property (QQmlWatcher::addPropertyWatch -> QQuickLayoutAttached
+::sizeHint -> QQuickGridLayoutBase::sizeHint) - walks the stale engine
+items and dereferences freed memory (QQmlData::get on a destroyed
+QObjectPrivate).
+
+Fix, following the isReady() guard idiom already used by every other
+entry point (rearrange, invalidate, itemSiblingOrderChanged, StackLayout
+sizeHint...):
+ - deactivateRecur() first runs ensureLayoutItemsUpdated() (which needs
+   isReady() to rebuild the engine and drop children already released,
+   e.g. Repeater delegates awaiting deleteLater()), and only then flags
+   the layouts of the dying subtree as not ready so the guards start
+   protecting them. Setting the flag before the rebuild turned the purge
+   into a no-op and made the loop below dereference freed items
+   (use-after-free on SettingsDialog destruction, QT6-QA05).
+ - QQuickGridLayoutBase::sizeHint() gains the missing isReady() guard
+   (before componentComplete the engine is empty, so returning an
+   invalid QSizeF is equivalent to the old behaviour).
+ - QQuickGridLayoutBase::itemDestroyed() purges the item from the
+   engine even when the layout is not ready, only skipping the
+   invalidate(); the early return was the other path leaving stale
+   pointers behind.
+
+diff --git a/src/quicklayouts/qquicklayout.cpp b/src/quicklayouts/qquicklayout.cpp
+--- a/src/quicklayouts/qquicklayout.cpp
++++ b/src/quicklayouts/qquicklayout.cpp
+@@ -982,7 +982,17 @@
+ void QQuickLayout::deactivateRecur()
+ {
+     if (d_func()->m_hasItemChangeListeners) {
++        // Rebuild the engine item list FIRST, while the layout is still ready:
++        // children released earlier (e.g. Repeater delegates: setParentItem(nullptr)
++        // + deleteLater()) are only dropped from the engine lazily, and
++        // updateLayoutItems() is a no-op when !isReady().
+         ensureLayoutItemsUpdated();
++        // This subtree is being torn down: from this point the grid engine
++        // may hold pointers to already-destroyed children (itemDestroyed is
++        // no longer delivered once the listeners are removed), so flag the
++        // layout as not ready to let the isReady() guards protect every
++        // query path (e.g. an eager Layout.* read from the debug service).
++        d_func()->m_isReady = false;
+         for (int i = 0; i < itemCount(); ++i) {
+             QQuickItem *item = itemAt(i);
+             // When deleting a layout with children, there is no reason for the children to inform the layout that their
+diff --git a/src/quicklayouts/qquicklinearlayout.cpp b/src/quicklayouts/qquicklinearlayout.cpp
+--- a/src/quicklayouts/qquicklinearlayout.cpp
++++ b/src/quicklayouts/qquicklinearlayout.cpp
+@@ -234,6 +234,8 @@
+ QSizeF QQuickGridLayoutBase::sizeHint(Qt::SizeHint whichSizeHint) const
+ {
+     Q_D(const QQuickGridLayoutBase);
++    if (!isReady())
++        return QSizeF();
+     return d->engine.sizeHint(whichSizeHint, QSizeF(), d->styleInfo);
+ }
+ 
+@@ -417,14 +419,13 @@
+ 
+ void QQuickGridLayoutBase::itemDestroyed(QQuickItem *item)
+ {
+-    if (!isReady())
+-        return;
+     Q_D(QQuickGridLayoutBase);
+     qCDebug(lcQuickLayouts) << "QQuickGridLayoutBase::itemDestroyed";
+     if (QQuickGridLayoutItem *gridItem = d->engine.findLayoutItem(item)) {
+         removeGridItem(gridItem);
+         delete gridItem;
+-        invalidate();
++        if (isReady())
++            invalidate();
+     }
+ }
+ 

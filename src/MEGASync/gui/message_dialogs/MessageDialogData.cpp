@@ -127,6 +127,7 @@ MessageDialogInfo::MessageDialogInfo():
     enqueue(false),
     hideCloseButton(false),
     checkboxChecked(false),
+    deferOnboarding(false),
     dialogTitle(MegaSyncApp->getMEGAString()),
     ignoreCloseAll(true)
 {}

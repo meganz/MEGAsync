@@ -6,6 +6,9 @@
 #include "MegaApplication.h"
 #include "Preferences.h"
 
+#include <QGuiApplication>
+#include <QScreen>
+
 namespace UserAttributes
 {
 // AVATAR REQUEST
@@ -76,7 +79,7 @@ void Avatar::onRequestFinish(mega::MegaApi*, mega::MegaRequest* incoming_request
             if (QFile::exists(mIconPath))
             {
                 mUseImgFile = true;
-                mIcon.clear();
+                clearRenderedImages();
 
                 QString new_hash = Utilities::getFileHash(mIconPath);
 
@@ -98,7 +101,7 @@ void Avatar::onRequestFinish(mega::MegaApi*, mega::MegaRequest* incoming_request
                 QFile::remove(mIconPath);
                 mIconPath.clear();
             }
-            mIcon.clear();
+            clearRenderedImages();
             if (!mFullName)
             {
                 mFullName = FullName::requestFullName(getEmail().toUtf8().constData());
@@ -149,7 +152,7 @@ void Avatar::requestAttribute()
         // Get local avatar
         mIconPath = avatarPath;
         mUseImgFile = true;
-        mIcon.clear();
+        clearRenderedImages();
 
         if (mFullName)
         {
@@ -171,7 +174,7 @@ void Avatar::onFullNameAttributeReady()
     fillLetterInfo();
     if (!mUseImgFile && oldSymbol != mLetterAvatarInfo.symbol)
     {
-        mIcon.clear();
+        clearRenderedImages();
         emit attributeReady();
     }
 }
@@ -229,9 +232,9 @@ void Avatar::getLetterColor()
     }
 }
 
-const QPixmap& Avatar::getPixmap(const int& size) const
+const QPixmap& Avatar::getPixmap(int size, qreal devicePixelRatio) const
 {
-    auto& icon = mIcon[size];
+    auto& icon = mIcon[qMakePair(size, devicePixelRatio)];
     if (icon.isNull())
     {
         if (!mUseImgFile)
@@ -241,19 +244,76 @@ const QPixmap& Avatar::getPixmap(const int& size) const
                                                                        getEmail().at(0).toUpper(),
                                                   mLetterAvatarInfo.primaryColor,
                                                   mLetterAvatarInfo.secondaryColor,
-                                                  size);
+                                                  size,
+                                                  devicePixelRatio);
         }
         else
         {
-            icon = AvatarPixmap::maskFromImagePath(mIconPath, size);
+            const QImage& maskedImage = getMaskedImage();
+            icon = maskedImage.isNull() ?
+                       AvatarPixmap::maskFromImagePath(QString::fromUtf8(DEFAULT_AVATAR),
+                                                       size,
+                                                       devicePixelRatio) :
+                       AvatarPixmap::toDevicePixmap(maskedImage, size, devicePixelRatio);
+        }
+    }
+    return icon;
+}
 
-            // Check that the loaded image is valid. If not, force request the avatar
-            if (icon.isNull())
+const QImage& Avatar::getMaskedImage() const
+{
+    // Decode the file once, for every size and pixel ratio rendered from it
+    if (!mMaskedImageLoaded)
+    {
+        mMaskedImage = AvatarPixmap::maskedImageFromPath(mIconPath);
+        mMaskedImageLoaded = true;
+
+        // Check that the loaded image is valid. If not, force request the avatar, but only
+        // once per file content: a downloaded copy that is invalid too would otherwise be
+        // requested again on every repaint. A different file (e.g. a new avatar set by the
+        // user) gets its own retry.
+        if (!mMaskedImage.isNull())
+        {
+            mRetriedInvalidImageHash.reset();
+        }
+        else
+        {
+            const QString hash = Utilities::getFileHash(mIconPath);
+            if (mRetriedInvalidImageHash != hash)
             {
+                mRetriedInvalidImageHash = hash;
                 forceRequestAttribute();
-                icon = AvatarPixmap::maskFromImagePath(QString::fromUtf8(DEFAULT_AVATAR), size);
             }
         }
+    }
+    return mMaskedImage;
+}
+
+void Avatar::clearRenderedImages()
+{
+    mIcon.clear();
+    mMaskedImage = QImage();
+    mMaskedImageLoaded = false;
+}
+
+QIcon Avatar::getIcon(int size) const
+{
+    // The 1x pixmap gives the icon its logical size; the others let QIcon pick the
+    // pixmap matching the screen it is painted on, so it is drawn without rescaling.
+    QList<qreal> devicePixelRatios{1.0};
+    const auto screens = QGuiApplication::screens();
+    for (const QScreen* screen: screens)
+    {
+        if (!devicePixelRatios.contains(screen->devicePixelRatio()))
+        {
+            devicePixelRatios.append(screen->devicePixelRatio());
+        }
+    }
+
+    QIcon icon;
+    for (const qreal devicePixelRatio: devicePixelRatios)
+    {
+        icon.addPixmap(getPixmap(size, devicePixelRatio));
     }
     return icon;
 }

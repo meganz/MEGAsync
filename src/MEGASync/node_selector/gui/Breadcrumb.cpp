@@ -340,7 +340,7 @@ void Breadcrumb::positionOverflowPopup()
 
 int Breadcrumb::calculateVisibleStartIndex()
 {
-    const int totalSegments = mPathSegments.size();
+    const int totalSegments = static_cast<int>(mPathSegments.size());
     if (totalSegments <= 1)
     {
         return 0;

@@ -195,7 +195,10 @@ StalledIssue::ResolutionState IgnoredStalledIssue::autoSolveIssue()
             {
                 auto folderPath(QDir::toNativeSeparators(QString::fromUtf8(sync->getLocalFolder())));
 
-                MegaIgnoreManager ignoreManager(folderPath, false);
+                // A missing .megaignore starts from the default rules: the SDK only writes them
+                // when the sync has no .megaignore, so a file holding just this rule would keep
+                // them out for good.
+                MegaIgnoreManager ignoreManager(folderPath, true);
                 auto ruleRejected(false);
 
                 if(isSymLink())

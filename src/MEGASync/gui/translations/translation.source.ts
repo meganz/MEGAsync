@@ -5761,8 +5761,8 @@ Enter a different name.</translation>
         <translation>Logging in…</translation>
     </message>
     <message>
-        <source>Move your files from Google Drive straight into MEGA, fully encrypted. Start in a few clicks.</source>
-        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-6703</translatorcomment>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
         <translation>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</translation>
     </message>
     <message>
@@ -6269,14 +6269,16 @@ Enter a different name.</translation>
 <context>
     <name>Preferences</name>
     <message>
-        <source>- New: capture, annotate and instantly share screenshots straight from your desktop.
-- Changing your password now asks you to confirm before applying the change.
-- Bug fixes and performance improvements.
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
 </source>
-        <translatorcomment>Change log for version 6.7.0. SNC-6928</translatorcomment>
-        <translation>- New: capture, annotate and instantly share screenshots straight from your desktop.
-- Added an extra confirmation step when changing your password.
-- Bug fixes and performance improvements.
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- Updated the app to use Qt 6.
+- Restored the Date added and Last modified columns in the Download picker.
+- The app now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
 </translation>
     </message>
 </context>
@@ -8775,7 +8777,7 @@ Refresh the list.</translation>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation>You don’t have full access permission to this shared folder and can’t sync it. </translation>
+        <translation>You don’t have full access permission to this shared folder and can’t sync it.</translation>
     </message>
 </context>
 <context>

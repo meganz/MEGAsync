@@ -74,16 +74,6 @@ void PlatformImplementation::raiseFileFolderSelectors()
     raiseFileSelectionPanels();
 }
 
-void PlatformImplementation::adoptTrayIconExpandedInterface()
-{
-    adoptStatusItemExpandedInterface();
-}
-
-void PlatformImplementation::setTrayPrimaryActionHandler(std::function<void()> handler)
-{
-    setStatusItemPrimaryActionHandler(std::move(handler));
-}
-
 void PlatformImplementation::closeFileFolderSelectors(QWidget* parent)
 {
     closeFileSelectionPanels(parent);
@@ -271,7 +261,6 @@ bool PlatformImplementation::loadThemeResource(const QString& theme)
                QString::fromUtf8("/../Resources/Resources_common.rcc")
         << QCoreApplication::applicationDirPath() +
                QString::fromUtf8("/../Resources/Resources_qml.rcc")
-        << QCoreApplication::applicationDirPath() + QString::fromUtf8("/../Resources/qml.rcc")
         << QCoreApplication::applicationDirPath() +
                QString::fromUtf8("/../Resources/Resources_%1.rcc").arg(theme.toLower());
 

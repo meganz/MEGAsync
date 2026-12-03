@@ -1,0 +1,15 @@
+--- a/src/corelib/kernel/qiterable.h
++++ b/src/corelib/kernel/qiterable.h
+@@ -111,6 +111,12 @@
+     QTaggedIterator operator+(qsizetype j) const { return QTaggedIterator(Iterator::operator+(j)); }
+     QTaggedIterator operator-(qsizetype j) const { return QTaggedIterator(Iterator::operator-(j)); }
+     qsizetype operator-(const QTaggedIterator &j) const { return Iterator::operator-(j); }
++
++    // C++17 requires random access iterators to be subscriptable; libc++ 22+
++    // (Xcode 27) std::sort/partial_sort rely on it (__first[n]) instead of
++    // *(__first + n). Return by value: Iterator::operator*() yields a proxy
++    // (QVariantRef) or a QVariant temporary, never a real reference.
++    auto operator[](qsizetype j) const { return *(*this + j); }
+ 
+     bool operator<(const QTaggedIterator &j) { return operator-(j) < 0; }
+     bool operator>=(const QTaggedIterator &j) { return !operator<(j); }

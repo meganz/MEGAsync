@@ -1,6 +1,6 @@
-import QtQuick 2.15
+import QtQuick
 
-import LoginController 1.0
+import LoginController
 
 RegisterPageForm {
     id: root

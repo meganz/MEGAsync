@@ -1,8 +1,8 @@
-import QtQuick 2.15
+import QtQuick
 
-import LoginController 1.0
+import LoginController
 
-import ServiceUrls 1.0
+import ServiceUrls
 
 ConfirmEmailPageForm {
     id: root

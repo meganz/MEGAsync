@@ -619,11 +619,24 @@
     </message>
 </context>
 <context>
+    <name>ChangePasswordComponent</name>
+    <message>
+        <source>Done</source>
+        <translatorcomment>Done</translatorcomment>
+        <translation>Gata</translation>
+    </message>
+</context>
+<context>
     <name>ChangePasswordController</name>
     <message>
         <source>Password changed</source>
         <translatorcomment>Title of the dialog displayed when the change password process finish successful. SNC-5799</translatorcomment>
         <translation>Parola a fost schimbată</translation>
+    </message>
+    <message>
+        <source>This includes browsers, phones and other computers — signed out even if they were offline. This app stays signed in and your syncs keep running.</source>
+        <translatorcomment>Message when the password has been changed. SNC-6910</translatorcomment>
+        <translation>Ați fost deconectat de la MEGA în alte browsere și pe alte dispozitive, chiar dacă acestea erau offline. Această aplicație rămâne conectată, iar sincronizările dvs. continuă să ruleze.</translation>
     </message>
     <message>
         <source>Too many requests. Please wait.</source>
@@ -634,6 +647,11 @@
         <source>You have entered your current password, please enter a new password.</source>
         <translatorcomment>Informative message shown when user is trying to change his password with the current one. SNC-5799</translatorcomment>
         <translation>Ați introdus parola curentă, introduceți o nouă parolă</translation>
+    </message>
+    <message>
+        <source>Your password has been changed</source>
+        <translatorcomment>Message when the password has been changed. SNC-6910</translatorcomment>
+        <translation>Parola ți-a fost modificată</translation>
     </message>
     <message>
         <source>Your password has been changed.</source>
@@ -654,9 +672,59 @@
         <translation>Confirmați parola nouă</translation>
     </message>
     <message>
+        <source>Enter a new password</source>
+        <translatorcomment>Label hint displayed on input text control where the user can enter the new password. SNC-2109</translatorcomment>
+        <translation>Introduceți o parolă nouă</translation>
+    </message>
+    <message>
+        <source>Enter your 2FA code</source>
+        <translatorcomment>Label displayed next to input component to enter the 2FA code. SNC-2109</translatorcomment>
+        <translation>Introduceți codul dvs. 2FA</translation>
+    </message>
+    <message>
+        <source>Incorrect code, check your authenticator app and try again.</source>
+        <translatorcomment>Error Label displayed when the user enters and incorrect 2FA code. SNC-2109</translatorcomment>
+        <translation>Cod incorect. Verificați aplicația de autentificator și încercați din nou</translation>
+    </message>
+    <message>
+        <source>Lost your authenticator device?</source>
+        <translatorcomment>Link url label to forward to help article related with authenticator device. SNC-2109</translatorcomment>
+        <translation>Ați pierdut dispozitivul autentificator?</translation>
+    </message>
+    <message>
+        <source>Moderate password</source>
+        <translatorcomment>Label displayed next to the control to indicate that the password is moderate while its strength is being evaluated. SNC-2109</translatorcomment>
+        <translation>Moderată</translation>
+    </message>
+    <message>
         <source>New password</source>
         <translatorcomment>Label displayed next to control where the user can enter the new password. SNC-5799</translatorcomment>
         <translation>Parolă nouă</translation>
+    </message>
+    <message>
+        <source>Re-enter your password</source>
+        <translatorcomment>Label hint displayed on input text control where the user can re-enter the new password. SNC-2109</translatorcomment>
+        <translation>Reintroduceți parola</translation>
+    </message>
+    <message>
+        <source>Strong password</source>
+        <translatorcomment>Label displayed next to the control to indicate that the password is strong while its strength is being evaluated. SNC-2109</translatorcomment>
+        <translation>Puternică</translation>
+    </message>
+    <message>
+        <source>Use at least 8 characters</source>
+        <translatorcomment>Label displayed next to control to indicate the the password should have a minimum 8 characters. SNC-2109</translatorcomment>
+        <translation>Folosiți cel puțin 8 caractere</translation>
+    </message>
+    <message>
+        <source>Weak password</source>
+        <translatorcomment>Label displayed next to the control to indicate that the password is weak while its strength is being evaluated. SNC-2109</translatorcomment>
+        <translation>Slabă</translation>
+    </message>
+    <message>
+        <source>You&apos;ll be signed out of all other devices. This MEGA Desktop App session will stay signed in and your syncs won&apos;t be affected.</source>
+        <translatorcomment>Informative label displayed in the change password form to indicate that all other sessions will be closed, except the current one. SNC-6910</translatorcomment>
+        <translation>Veți fi deconectat de pe toate celelalte dispozitive. Această sesiune a Aplicației Desktop MEGA va rămâne conectată, iar sincronizările dvs. nu vor fi afectate.</translation>
     </message>
 </context>
 <context>
@@ -1762,6 +1830,11 @@
         <source>Smaller than</source>
         <translatorcomment>Drop down for specifying the range in file size exclusion rule.SAT-449</translatorcomment>
         <translation>mai mici decât</translation>
+    </message>
+    <message>
+        <source>This can&apos;t be used as an exclusion. Remove the line breaks or hidden characters and try again.</source>
+        <translatorcomment>Error hint under the value field of the add exclusion dialog, shown when the typed or pasted value contains a control character (a line break, a tab, an escape) that cannot be written as an exclusion rule.SNC-6769</translatorcomment>
+        <translation>Această valoare nu poate fi folosită ca excludere. Eliminați întreruperile de rând sau caracterele ascunse și încercați din nou.</translation>
     </message>
     <message>
         <source>Use comma (“,”) to separate multiple items</source>
@@ -5852,6 +5925,11 @@ Introdu un alt nume.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Move your files from another cloud storage service straight into MEGA, fully encrypted. Start in a few clicks.</source>
+        <translatorcomment>Onboarding button description for the cloud migration tool. SNC-7025</translatorcomment>
+        <translation>Mutați-vă fișierele de la un alt serviciu de stocare în cloud direct în MEGA, complet criptate. Începeți în câteva clicuri.</translation>
+    </message>
+    <message>
         <source>Names longer than 32 characters are not supported</source>
         <translatorcomment>Error shown in case the user types a name larger than 32 characters in the device name field CON-467</translatorcomment>
         <translation>Numele mai lungi de 32 de caractere nu sunt acceptate</translation>
@@ -6400,6 +6478,17 @@ Introdu un alt nume.</translation>
 </translation>
     </message>
     <message>
+        <source>- New: capture, annotate and instantly share screenshots straight from your desktop.
+- Changing your password now asks you to confirm before applying the change.
+- Bug fixes and performance improvements.
+</source>
+        <translatorcomment>Change log for version 6.7.0. SNC-6928</translatorcomment>
+        <translation>- Nou: capturați, adnotați și partajați instantaneu capturi de ecran direct de pe desktop.
+- A fost adăugat un pas suplimentar de confirmare la schimbarea parolei.
+- Remedieri ale erorilor și îmbunătățiri de performanță.
+</translation>
+    </message>
+    <message>
         <source>- Rename upload conflicts and duplicate same-folder items more easily.
 - Cloud Drive, sync, backup, and settings dialogs are clearer and more consistent.
 - Bug fixes and performance improvements.
@@ -6420,6 +6509,19 @@ Introdu un alt nume.</translation>
 - Filele Sincronizare și Backup reconcepute în fereastra Setări.
 - Suport Wayland îmbunătățit.
 - Corectări de erori și îmbunătățiri de performanță.</translation>
+    </message>
+    <message>
+        <source>- Upgraded from Qt 5 to Qt 6.
+- The Download picker shows the Date added and Last modified columns again.
+- Now requires Windows 10 version 1809 or later, or macOS 12 or later.
+- Bug fixes, stability and security improvements.
+</source>
+        <translatorcomment>Changelog for v7.0.0. SNC-7087</translatorcomment>
+        <translation>- Aplicație actualizată pentru a utiliza Qt 6.
+- Coloanele Data adăugării și Ultima modificare au fost restabilite în selectorul de descărcări.
+- Aplicația necesită acum Windows 10 versiunea 1809 sau mai recentă ori macOS 12 sau mai recent.
+- Remedieri de erori și îmbunătățiri ale stabilității și securității.
+</translation>
     </message>
 </context>
 <context>
@@ -7199,6 +7301,65 @@ Vrei să îl ștergi oricum?</translation>
     </message>
 </context>
 <context>
+    <name>ScreenshotLinkGenerator</name>
+    <message>
+        <source>The uploaded file could not be found</source>
+        <translatorcomment>Error message shown when creating a public link for an uploaded screenshot fails because the file cannot be found in the account. SNC-6699</translatorcomment>
+        <translation>Fișierul încărcat nu a fost găsit</translation>
+    </message>
+</context>
+<context>
+    <name>ScreenshotStrings</name>
+    <message>
+        <source>Automatically save screenshots to MEGA?</source>
+        <translatorcomment>Header of the one-time dialog asking the user to enable automatic screenshot uploads, shown when the first screenshot is detected. SNC-6699</translatorcomment>
+        <translation>Salvați automat capturile de ecran în MEGA?</translation>
+    </message>
+    <message>
+        <source>Back up your screenshots to the cloud automatically and access them across your devices.</source>
+        <translatorcomment>Description of the dialog asking the user to enable automatic screenshot uploads. SNC-6699</translatorcomment>
+        <translation>Faceți automat backup capturilor de ecran în cloud și accesați-le pe toate dispozitivele dvs.</translation>
+    </message>
+    <message>
+        <source>Enable screenshots</source>
+        <translatorcomment>Label for the button to enable automatic screenshot uploads. SNC-6699</translatorcomment>
+        <translation>Activați capturile de ecran</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translatorcomment>Label for the button to decline enabling automatic screenshot uploads. SNC-6699</translatorcomment>
+        <translation>Nu acum</translation>
+    </message>
+    <message>
+        <source>Upload screenshots</source>
+        <translatorcomment>Window title of the dialog offering to automatically upload screenshots to MEGA. SNC-6699</translatorcomment>
+        <translation>Încărcați capturi de ecran</translation>
+    </message>
+</context>
+<context>
+    <name>ScreenshotUploader</name>
+    <message>
+        <source>Could not access the Screenshots folder</source>
+        <translatorcomment>Error message shown when a screenshot upload fails because the destination Screenshots folder in the cloud drive cannot be accessed or created. SNC-6699</translatorcomment>
+        <translation>Nu se poate accesa folderul Screenshots</translation>
+    </message>
+    <message>
+        <source>The screenshot file no longer exists</source>
+        <translatorcomment>Error message shown when a screenshot upload fails because the captured file was removed before it could be uploaded. SNC-6699</translatorcomment>
+        <translation>Fișierul capturii de ecran nu mai există</translation>
+    </message>
+    <message>
+        <source>You are not logged in to MEGA</source>
+        <translatorcomment>Error message shown when a screenshot upload fails because the user is not logged in. SNC-6699</translatorcomment>
+        <translation>Nu sunteți conectat la MEGA</translation>
+    </message>
+    <message>
+        <source>Your session has expired. Please log in again</source>
+        <translatorcomment>Error message shown when a screenshot upload fails because the session is no longer valid. SNC-6699</translatorcomment>
+        <translation>Sesiunea dvs. a expirat. Autentificați-vă din nou</translation>
+    </message>
+</context>
+<context>
     <name>SearchLineEdit</name>
     <message>
         <source>Search</source>
@@ -7312,6 +7473,11 @@ Vrei să îl ștergi oricum?</translation>
         <source>Control who can access new folders and files created in the app, whether it’s just you, your group, or everyone on this device.</source>
         <translatorcomment>Descriptive text in File Management pane explaining the permissions section for new folders and files. DSN-2978</translatorcomment>
         <translation>Controlează cine poate accesa noile foldere și fișiere create în aplicație, fie doar tu, grupul tău sau toți de pe acest dispozitiv.</translation>
+    </message>
+    <message>
+        <source>Copy link to clipboard after upload</source>
+        <translatorcomment>Label for the checkbox in settings enabling copying the public link to the clipboard after a screenshot upload. SNC-6699</translatorcomment>
+        <translation>Copiați linkul în clipboard după încărcare</translation>
     </message>
     <message>
         <source>Data temporarily unavailable</source>
@@ -7577,6 +7743,16 @@ Vrei să îl ștergi oricum?</translation>
         <source>Report Issue</source>
         <translatorcomment>Button label used to submit bug reports to MEGA.</translatorcomment>
         <translation>Raportează o problemă</translation>
+    </message>
+    <message>
+        <source>Save screenshots directly to MEGA</source>
+        <translatorcomment>Label for the checkbox in settings enabling automatic screenshot uploads. SNC-6699</translatorcomment>
+        <translation>Salvați capturile de ecran direct în MEGA</translation>
+    </message>
+    <message>
+        <source>Screen shots</source>
+        <translatorcomment>Title of the screenshots section in the General settings pane. SNC-6699</translatorcomment>
+        <translation>Capturi de ecran</translation>
     </message>
     <message>
         <source>Security</source>
@@ -8407,6 +8583,11 @@ Vrei să îl ștergi oricum?</translation>
         <translatorcomment>informative text in message box shown when the user chooses to ignore files causing stall.SNC-2565</translatorcomment>
         <translation>Această acțiune va ignora această problemă și elementul nu va fi sincronizat până când problema nu a fost rezolvată.</translation>
     </message>
+    <message>
+        <source>This item can&apos;t be ignored: its name contains characters that can&apos;t be used in an exclusion. Rename or delete it to resolve this issue.</source>
+        <translatorcomment>Description of a stalled issue row, replacing the usual one when the Ignore resolution cannot be offered because the item&apos;s name contains a control character.SNC-6769</translatorcomment>
+        <translation>Acest element nu poate fi ignorat: numele său conține caractere care nu pot fi folosite într-o excludere. Redenumiți-l sau ștergeți-l pentru a rezolva problema.</translation>
+    </message>
 </context>
 <context>
     <name>StalledIssueTab</name>
@@ -8571,6 +8752,11 @@ Verify the permissions of the .megaignore file on your local sync folder locatio
         <translatorcomment>Error message displayed when sync stall solution cannot be performed.SNC-2565</translatorcomment>
         <translation>Unele probleme nu pot fi rezolvate.
 Verificați permisiunile fișierului.megaignore în locațiile folderului local de sincronizare.</translation>
+    </message>
+    <message>
+        <source>Some items can&apos;t be ignored: their names contain characters that can&apos;t be used in an exclusion. Rename or delete them to resolve these issues.</source>
+        <translatorcomment>Informative text in the message box shown after ignoring several stalled issues, when some of them could not be ignored because their names contain a control character.SNC-6769</translatorcomment>
+        <translation>Unele elemente nu pot fi ignorate: numele lor conțin caractere care nu pot fi folosite într-o excludere. Redenumiți-le sau ștergeți-le pentru a rezolva aceste probleme.</translation>
     </message>
     <message>
         <source>The issue may have been solved externally.
@@ -9019,7 +9205,7 @@ Actualizați lista.</translation>
     <message>
         <source>You don&apos;t have enough permissions for this remote folder.</source>
         <translatorcomment>Warning message indicating that a folder can´t be synced as it the remote folder is an incoming share and the current user doesn´t have enought permisions</translatorcomment>
-        <translation>Nu ai permisiunea de acces complet la acest folder partajat și nu îl poți sincroniza.</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

@@ -160,6 +160,7 @@ protected:
     virtual void configureTableColumns(NodeSelectorTreeViewWidget* widget);
     virtual void configureTypeSpecificColumns(NodeSelectorTreeViewWidget* widget);
     void setIncomingShareColumnsVisibility(NodeSelectorTreeViewWidget* widget, bool visible);
+    void setDateColumnsVisibility(NodeSelectorTreeViewWidget* widget);
 
     virtual void configureSearchWidget(TabType type);
 

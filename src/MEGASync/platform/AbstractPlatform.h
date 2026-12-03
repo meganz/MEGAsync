@@ -11,9 +11,9 @@
 #include <QRect>
 #include <QSize>
 #include <QString>
+#include <QStringList>
 #include <QWindow>
 
-#include <functional>
 #include <string>
 
 struct SelectorInfo
@@ -47,9 +47,6 @@ public:
     virtual void prepareForSync();
     virtual bool enableTrayIcon(QString executable);
     virtual void unHideTrayIcon();
-    // macOS 27 only; no-ops elsewhere. See adoptStatusItemExpandedInterface().
-    virtual void adoptTrayIconExpandedInterface();
-    virtual void setTrayPrimaryActionHandler(std::function<void()> handler);
     virtual void notifyItemChange(const QString& localPath, int newState) = 0;
     virtual void notifySyncFileChange(std::string *localPath, int newState) = 0;
     virtual bool startOnStartup(bool value) = 0;
@@ -111,7 +108,23 @@ public:
 
     virtual void disableContextMenu(bool isDisabled) {}
 
+    // Grants all users read access to a file or folder (all-users installations). A link at
+    // `fileName` is refused, not followed. Returns false on failure.
     virtual bool makePubliclyReadable(const QString& fileName);
+
+    // Resets the permissions of a file or folder to those it inherits from its parent, as
+    // "icacls <path> /reset" does (a moved file keeps those of its old location). A link at
+    // `path` is refused, not followed: the item it leads to is never changed. No-op outside
+    // Windows. Returns false on failure.
+    virtual bool inheritParentPermissions(const QString& path);
+
+    // The installation folders the installer registered, for this user and for the machine: the
+    // folders of their uninstaller entries. Empty when none is registered, and outside Windows.
+    virtual QStringList registeredInstallationFolders();
+
+    // The folder the per-user installers install into, registered or not: %LOCALAPPDATA%\MEGAsync.
+    // Empty outside Windows.
+    virtual QString defaultPerUserInstallationFolder();
 
     // Hides a file or folder from the file manager, keeping its other attributes.
     // On macOS and Linux a leading dot in the name is enough, so the base implementation is a
@@ -180,6 +193,14 @@ public:
     // process (e.g. a download request triggered from the browser). Default is a no-op;
     // platforms that need OS-specific handling override it.
     virtual void raiseToForeground(QWidget* widget) {}
+
+    // Same as above, for a QML dialog's native QWindow (message dialogs and other
+    // "show when created" QML dialogs have no QWidget of their own to raise: their
+    // visible window is a QQuickWindow). Needed e.g. for a logout message dialog
+    // triggered by a server-driven event (API_ESID) while MEGAsync is in the
+    // background. Default is a no-op; platforms that need OS-specific handling
+    // override it.
+    virtual void raiseToForeground(QWindow* window) {}
 
     virtual void setRenderingBackend() const {}
 

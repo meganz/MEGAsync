@@ -11,7 +11,10 @@
 #include "UpdateTask.h"
 
 #include <QFontDatabase>
+#include <QOperatingSystemVersion>
+#include <QQuickStyle>
 #include <QSaveFile>
+#include <QThread>
 
 #include <cassert>
 #include <iostream>
@@ -239,6 +242,13 @@ void sendUninstallEvent(std::shared_ptr<Preferences> preferences)
 }
 #endif
 
+// Maximum time (ms) the app-data folder removal below may spend retrying, i.e.
+// (kAppDataRemoveMaxRetries * kAppDataRemoveRetryDelayMs). The NSIS uninstaller's wait
+// after invoking "MEGAsync.exe /uninstall" (installer_win.nsi, Section Uninstall) must
+// be kept at least this long so it doesn't proceed before the retries are exhausted.
+constexpr int kAppDataRemoveMaxRetries = 5;
+constexpr unsigned long kAppDataRemoveRetryDelayMs = 500;
+
 void uninstall()
 {
     auto preferences = Preferences::instance();
@@ -270,7 +280,17 @@ void uninstall()
     preferences->sync();
 
     QDir dir(MegaApplication::applicationDataPath());
-    dir.removeRecursively();
+    // A just-terminated MEGASync.exe or the gfxworker process may take a moment to
+    // release the log file handles they hold inside the "logs" subfolder, so retry a
+    // few times before giving up (mirrors the retry done for the install directory).
+    for (int attempt = 0; dir.exists() && attempt < kAppDataRemoveMaxRetries; ++attempt)
+    {
+        if (dir.removeRecursively())
+        {
+            break;
+        }
+        QThread::msleep(kAppDataRemoveRetryDelayMs);
+    }
     Platform::getInstance()->uninstall();
 
 #ifdef WIN32
@@ -360,6 +380,25 @@ int main(int argc, char *argv[])
         preferences->initialize(MegaApplication::applicationDataPath());
         sendUninstallEvent(preferences);
         return 0;
+    }
+#endif
+
+#ifdef WIN32
+    // Qt 6 needs Windows 10 1809 or later: its Windows platform plugin imports APIs that
+    // older builds lack, so the application would fail to start with an obscure Qt error.
+    // Checked before any Qt GUI object exists, and after the uninstall branch so that an
+    // unsupported system can still uninstall. Builds older than 1607 never get here:
+    // Qt6Gui and Qt6Widgets already fail to load, before main() runs. So a version older
+    // than Windows 10 can only come from compatibility mode, which makes
+    // QOperatingSystemVersion report Windows 8 or older on any system: it is not checked.
+    const auto osVersion = QOperatingSystemVersion::current();
+    if (osVersion.majorVersion() == 10 && osVersion < QOperatingSystemVersion::Windows10_1809)
+    {
+        MessageBoxW(NULL,
+                    L"MEGA Desktop App requires Windows 10 version 1809 or above.",
+                    L"MEGA Desktop App",
+                    MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
+        return 1;
     }
 #endif
 
@@ -522,26 +561,21 @@ int main(int argc, char *argv[])
     // it applies. The auto-update removes them (they are not part of the update manifest),
     // so any missing link is recreated on every start.
     Platform::getInstance()->processSymLinks();
-
-    // adds thread-safety to OpenSSL
-    QSslSocket::supportsSsl();
-
     Platform::getInstance()->setRenderingBackend();
 
     Platform::getInstance()->setStartupEnvironment();
 
 #ifndef Q_OS_MACOS
-    const QString autoScreenScaleFactor = qEnvironmentVariable("QT_AUTO_SCREEN_SCALE_FACTOR");
-    if (autoScreenScaleFactor == QString::fromUtf8("0"))
+    // Qt 5 users disabled scaling with QT_AUTO_SCREEN_SCALE_FACTOR=0, which Qt 6 no longer
+    // reads. Keep that opt-out working by mapping it to its Qt 6 equivalent, unless the
+    // Qt 6 variable is already set.
+    if (qEnvironmentVariable("QT_AUTO_SCREEN_SCALE_FACTOR") == QLatin1String("0") &&
+        !qEnvironmentVariableIsSet("QT_ENABLE_HIGHDPI_SCALING"))
     {
-        logMessages.emplace_back(MegaApi::LOG_LEVEL_DEBUG,
-                                 QStringLiteral("auto screen scale factor disabled because of "
-                                                "QT_AUTO_SCREEN_SCALE_FACTOR set to 0"));
-    }
-    else
-    {
-        QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
-        QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
+        qputenv("QT_ENABLE_HIGHDPI_SCALING", "0");
+        logMessages.emplace_back(MegaApi::LOG_LEVEL_INFO,
+                                 QStringLiteral("High-DPI scaling disabled: "
+                                                "QT_AUTO_SCREEN_SCALE_FACTOR is set to 0"));
     }
 #endif
 
@@ -566,101 +600,6 @@ int main(int argc, char *argv[])
         {
             qputenv("QT_PLUGIN_PATH","/opt/mega/plugins");
         }
-    }
-#endif
-
-#if defined(Q_OS_LINUX)
-    if (!qEnvironmentVariableIsSet("DO_NOT_UNSET_XDG_SESSION_TYPE"))
-    {
-        QString sessionType = qEnvironmentVariable("XDG_SESSION_TYPE");
-        if (!sessionType.isEmpty() && sessionType == QString::fromUtf8("wayland"))
-        {
-            std::cerr << "Unsetting XDG session type" << std::endl;
-            qunsetenv("XDG_SESSION_TYPE");
-        }
-    }
-
-    // Qt5-ONLY Wayland workaround: when the app ends up on the native Wayland
-    // QPA (via "-platform wayland", QT_QPA_PLATFORM=wayland, or
-    // DO_NOT_UNSET_XDG_SESSION_TYPE keeping a wayland session above), two
-    // top-level QQuickWindows (a parent window and a modal QML dialog) fail GL
-    // context activation under Qt5's *threaded* scene-graph render loop with
-    //   "QWaylandGLContext::makeCurrent: eglError: 3002" (EGL_BAD_ACCESS)
-    // and the dialog never renders a frame, so it appears not to open at all.
-    // EGL_BAD_ACCESS means the EGL context is already current on another
-    // thread: this is a threaded-render-loop + multi-window bug, NOT a driver
-    // bug — forcing software GL (LIBGL_ALWAYS_SOFTWARE/llvmpipe) does NOT help
-    // because the loop is still threaded. The single-threaded "basic" render
-    // loop serialises GL-context use across windows and resolves it while
-    // keeping the OpenGL backend (so ShaderEffect/layers still render, unlike
-    // QT_QUICK_BACKEND=software). Evaluated AFTER the unset above so it reflects
-    // the platform the app will actually start on; never overrides a value the
-    // user/distro already set. TODO Qt6: re-evaluate — the Qt6 Wayland backend
-    // does not exhibit this multi-window makeCurrent contention.
-    if (!qEnvironmentVariableIsSet("DO_NOT_SET_QSG_RENDER_LOOP") &&
-        !qEnvironmentVariableIsSet("QSG_RENDER_LOOP"))
-    {
-        // Resolve the QPA platform the app will actually start on, following
-        // Qt's own precedence: the "-platform <name>" command-line argument
-        // wins over the QT_QPA_PLATFORM environment variable, which wins over
-        // session auto-detection (XDG_SESSION_TYPE, possibly already cleared
-        // above to steer toward XWayland). argv is parsed here because Qt has
-        // not consumed it yet (QApplication is constructed further down).
-        QString platform;
-        for (int i = 1; i < argc; ++i)
-        {
-            QString arg = QString::fromLocal8Bit(argv[i]);
-            // Qt strips one leading '-', so both -platform and --platform work.
-            if (arg.startsWith(QString::fromUtf8("--")))
-            {
-                arg.remove(0, 1);
-            }
-            if (arg == QString::fromUtf8("-platform") && (i + 1) < argc)
-            {
-                // Name may carry ":options", e.g. "wayland:no-window-decorations".
-                platform = QString::fromLocal8Bit(argv[i + 1]);
-                break;
-            }
-        }
-        if (platform.isEmpty())
-        {
-            platform = qEnvironmentVariable("QT_QPA_PLATFORM");
-        }
-
-        const bool willUseWayland =
-            platform.contains(QString::fromUtf8("wayland")) ||
-            (platform.isEmpty() &&
-             qEnvironmentVariable("XDG_SESSION_TYPE") == QString::fromUtf8("wayland"));
-        if (willUseWayland)
-        {
-            logMessages.emplace_back(
-                MegaApi::LOG_LEVEL_INFO,
-                QStringLiteral("Native Wayland detected: forcing QSG_RENDER_LOOP=basic "
-                               "to avoid EGL_BAD_ACCESS on multi-window QML dialogs"));
-            qputenv("QSG_RENDER_LOOP", "basic");
-        }
-    }
-#endif
-
-#ifndef Q_OS_MACOS
-#if defined(WIN32)
-    ScaleFactorManager scaleFactorManager(OsType::WIN);
-#endif
-
-#if defined(Q_OS_LINUX)
-    ScaleFactorManager scaleFactorManager(OsType::LINUX);
-#endif
-
-    try
-    {
-        scaleFactorManager.setScaleFactorEnvironmentVariable();
-    }
-    catch (const std::exception& exception)
-    {
-        const QString errorMessage{
-            QString::fromStdString("Error while setting scale factor environment variable: " +
-                                   std::string(exception.what()))};
-        logMessages.emplace_back(MegaApi::LOG_LEVEL_DEBUG, errorMessage);
     }
 #endif
 
@@ -694,10 +633,14 @@ int main(int argc, char *argv[])
     // Must match the installed desktop entry (/usr/share/applications/megasync.desktop).
     // Without it, Qt on Wayland derives the window app_id from the reversed organization
     // domain ("nz.co.mega.megasync"), which breaks dock/taskbar grouping and icon.
-    // Set it right before creating the application: ~QGuiApplication() clears it, and
-    // ScaleFactorManager creates and destroys a temporary QGuiApplication earlier on.
+    // Set it right before creating the application: ~QGuiApplication() clears it.
     QGuiApplication::setDesktopFileName(QString::fromUtf8("megasync"));
 #endif
+
+    // Qt 6 defaults to the platform-native Quick Controls style ("macOS",
+    // "FluentWinUI3"...), which adds its own popup insets/metrics and breaks
+    // our custom-styled controls. Qt 5 used "Basic"; keep that everywhere.
+    QQuickStyle::setStyle(QString::fromUtf8("Basic"));
 
     MegaApplication app(argc, argv);
 #if defined(Q_OS_LINUX)
@@ -709,14 +652,6 @@ int main(int argc, char *argv[])
         MegaApi::log(message.logLevel, message.message.toUtf8().constData());
     }
 
-#ifndef Q_OS_MACOS
-    const QVector<QString> scaleFactorLogMessages = scaleFactorManager.getLogMessages();
-    for (const QString& message: scaleFactorLogMessages)
-    {
-        MegaApi::log(MegaApi::LOG_LEVEL_DEBUG, message.toUtf8().constData());
-    }
-#endif
-
 #if defined(Q_OS_LINUX)
     for (const auto& screen : app.screens())
     {
@@ -727,6 +662,13 @@ int main(int argc, char *argv[])
 #endif
 
     qInstallMessageHandler(messageHandler);
+
+#ifndef Q_OS_MACOS
+    // Started once the message handler is installed so that its logs reach the MEGA log,
+    // and before the first window is created.
+    ScaleFactorManager scaleFactorManager;
+    scaleFactorManager.start();
+#endif
 
 #ifdef Q_OS_MACOS
 
@@ -745,7 +687,6 @@ int main(int argc, char *argv[])
         MegaApi::log(MegaApi::LOG_LEVEL_WARNING, "Error setting QT_SSL_USE_TEMPORARY_KEYCHAIN vble");
     }
 
-    app.setAttribute(Qt::AA_UseHighDpiPixmaps);
 #endif
 
     QString crashPath = dataDir.filePath(QString::fromUtf8("crashDumps"));

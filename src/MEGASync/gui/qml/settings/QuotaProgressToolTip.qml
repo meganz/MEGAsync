@@ -1,9 +1,9 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Window 2.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Window
 
-import common 1.0
-import components.texts 1.0 as Texts
+import common
+import components.texts as Texts
 
 Popup {
     id: root

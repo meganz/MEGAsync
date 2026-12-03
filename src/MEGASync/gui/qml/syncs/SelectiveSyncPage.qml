@@ -1,10 +1,10 @@
-import QtQuick 2.15
+import QtQuick
 
-import syncs 1.0
+import syncs
 
-import SyncsComponents 1.0
-import SyncInfo 1.0
-import ServiceUrls 1.0
+import SyncsComponents
+import SyncInfo
+import ServiceUrls
 
 SelectiveSyncPageForm {
     id: root

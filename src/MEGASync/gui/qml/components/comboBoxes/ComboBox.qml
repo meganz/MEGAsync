@@ -1,14 +1,14 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15 as Qml
-import QtGraphicalEffects 1.15
+import QtQuick
+import QtQuick.Controls as Qml
+import QtQuick.Controls.Basic as Basic
 
-import common 1.0
+import common
 
-import components.buttons 1.0 as Buttons
-import components.texts 1.0 as Texts
-import components.images 1.0
+import components.buttons as Buttons
+import components.texts as Texts
+import components.images
 
-Qml.ComboBox {
+Basic.ComboBox {
     id: root
 
     property int popupWidth: -1

@@ -6,12 +6,14 @@
 #include "TransferBaseDelegateWidget.h"
 #include "TransfersModel.h"
 
+#include <QEnterEvent>
 #include <QEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QScrollBar>
 #include <QSortFilterProxyModel>
 #include <QToolTip>
+#include <QWheelEvent>
 
 using namespace mega;
 
@@ -22,6 +24,8 @@ MegaTransferDelegate::MegaTransferDelegate(TransfersSortFilterProxyBaseModel* mo
                         mProxyModel->sourceModel())),
       mView (view)
 {
+    // To know the row under the mouse when the rows are painted
+    mView->viewport()->installEventFilter(this);
 }
 
 MegaTransferDelegate::~MegaTransferDelegate()
@@ -73,6 +77,12 @@ void MegaTransferDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
         if(data)
         {
             w->updateUi(data, row);
+
+            // The widgets are shared between the rows and keep their hover state: set the one
+            // of this row, the hover events can have been sent for a transfer that has been
+            // moved to another row since (sorted when it finishes, rows added or removed...)
+            const bool isHover = mMouseInViewport && option.rect.contains(mMousePos);
+            w->setHover(isHover, isHover ? mMousePos - pos : QPoint());
         }
 
         painter->save();
@@ -89,7 +99,11 @@ void MegaTransferDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
 
 bool MegaTransferDelegate::event(QEvent *event)
 {
-    if(auto hoverEvent = dynamic_cast<MegaDelegateHoverEvent*>(event))
+    // The hover events are posted: the proxy can have started sorting or filtering in another
+    // thread before they are delivered, and its rows must not be read until it finishes. The view
+    // is hidden meanwhile: the hover is set again when the rows are painted or the mouse moves
+    auto hoverEvent = dynamic_cast<MegaDelegateHoverEvent*>(event);
+    if (hoverEvent && !mProxyModel->isWorking())
     {
         switch (static_cast<int>(hoverEvent->type()))
         {
@@ -114,6 +128,51 @@ bool MegaTransferDelegate::event(QEvent *event)
     }
 
     return QStyledItemDelegate::event(event);
+}
+
+bool MegaTransferDelegate::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == mView->viewport())
+    {
+        switch (event->type())
+        {
+            case QEvent::Enter:
+            {
+                mMousePos = static_cast<QEnterEvent*>(event)->position().toPoint();
+                mMouseInViewport = true;
+                break;
+            }
+            case QEvent::MouseMove:
+            case QEvent::MouseButtonPress:
+            case QEvent::MouseButtonRelease:
+            {
+                mMousePos = static_cast<QMouseEvent*>(event)->pos();
+                mMouseInViewport = true;
+                break;
+            }
+            case QEvent::Wheel:
+            {
+                mMousePos = static_cast<QWheelEvent*>(event)->position().toPoint();
+                mMouseInViewport = true;
+                break;
+            }
+            case QEvent::Leave:
+            // No Leave event is received when the window is hidden while the mouse is over the
+            // view
+            case QEvent::Hide:
+            {
+                mMouseInViewport = false;
+                break;
+            }
+            default:
+                break;
+        }
+
+        // The base class handles the events of the editors
+        return false;
+    }
+
+    return QStyledItemDelegate::eventFilter(watched, event);
 }
 
 TransferBaseDelegateWidget *MegaTransferDelegate::getTransferItemWidget(const QModelIndex& index, const QSize& size) const
@@ -203,7 +262,7 @@ bool MegaTransferDelegate::editorEvent(QEvent* event, QAbstractItemModel*,
                     TransferBaseDelegateWidget* currentRow (getTransferItemWidget(index, option.rect.size()));
                     if (currentRow)
                     {
-                        QApplication::postEvent(currentRow, new QEvent(QEvent::MouseButtonDblClick));
+                        QApplication::postEvent(currentRow, me->clone());
                     }
                 }
                 break;
@@ -238,30 +297,51 @@ QSize MegaTransferDelegate::sizeHint(const QStyleOptionViewItem&,
     return QSize(772, 64);
 }
 
+TransferBaseDelegateWidget* MegaTransferDelegate::getHoverItemWidget(const QModelIndex& index,
+                                                                     const QSize& size) const
+{
+    auto item(getTransferItemWidget(index, size));
+    if (item)
+    {
+        // The widgets are shared between the rows, and the hover depends on the transfer they
+        // show: the hover of a row can be updated before it has been painted with its transfer
+        // (rows added, removed or sorted)
+        auto data(qvariant_cast<TransferItem>(index.data(Qt::DisplayRole)).getTransferData());
+        if (data)
+        {
+            item->updateUi(data, index.row());
+        }
+    }
+
+    return item;
+}
+
 void MegaTransferDelegate::onHoverLeave(const QModelIndex& index, const QRect& rect)
 {
-    auto currentRow (getTransferItemWidget(index, rect.size()));
+    auto currentRow(getHoverItemWidget(index, rect.size()));
     if(currentRow)
     {
-        currentRow->mouseHoverTransfer(false, QPoint());
+        currentRow->setHover(false, QPoint(), true);
+        mView->viewport()->update(rect);
     }
 }
 
 void MegaTransferDelegate::onHoverEnter(const QModelIndex& index, const QRect& rect)
 {
-    auto currentRow (getTransferItemWidget(index, rect.size()));
+    auto currentRow(getHoverItemWidget(index, rect.size()));
     if(currentRow)
     {
-        currentRow->mouseHoverTransfer(true, QPoint());
+        currentRow->setHover(true, QPoint(), true);
+        mView->viewport()->update(rect);
     }
 }
 
 void MegaTransferDelegate::onHoverMove(const QModelIndex &index, const QRect &rect, const QPoint& pos)
 {
-    auto currentRow (getTransferItemWidget(index, rect.size()));
+    auto currentRow(getHoverItemWidget(index, rect.size()));
     if(currentRow)
     {
-        auto hoverType = currentRow->mouseHoverTransfer(true, pos);
+        auto hoverType = currentRow->setHover(true, pos, true);
 
         if(hoverType != TransferBaseDelegateWidget::ActionHoverType::NONE)
         {
@@ -280,7 +360,8 @@ void MegaTransferDelegate::onHoverMove(const QModelIndex &index, const QRect &re
                 }
             }
 
-            mView->update(rect);
+            // The rect is in viewport coordinates
+            mView->viewport()->update(rect);
         }
         else
         {

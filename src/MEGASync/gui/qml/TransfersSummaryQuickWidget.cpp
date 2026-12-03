@@ -1,12 +1,15 @@
 
 #include "TransfersSummaryQuickWidget.h"
 
+#include "QmlModuleType.h"
+
 #include <QQuickItem>
 
 TransfersSummaryQuickWidget::TransfersSummaryQuickWidget(QWidget* parent):
     MegaQuickWidget(parent)
 {
-    setSource(QString::fromUtf8("qrc:/quick_widget/TransfersSummaryItem.qml"));
+    setSource(
+        qmlModuleTypeUrl({QStringLiteral("quick_widget"), QStringLiteral("TransfersSummaryItem")}));
 
     if (auto rootObject = this->rootObject())
     {

@@ -1,15 +1,15 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.images 1.0
-import components.texts 1.0
-import components.buttons 1.0
-import components.menus 1.0
+import components.images
+import components.texts
+import components.buttons
+import components.menus
 
-import SyncErrors 1.0
+import SyncErrors
 
 /*
   Shared error panel shown when a sync/backup item is in a FAIL state. It maps
@@ -78,10 +78,13 @@ ColumnLayout {
         color: ColorTheme.textPrimary
     }
 
-    RowLayout {
+    // A Flow (instead of a RowLayout) so the buttons wrap onto a new line when their
+    // texts are too long to fit in a single row (e.g. in longer languages).
+    Flow {
         id: buttonList
 
         spacing: root.buttonActionSpacing
+        Layout.fillWidth: true
         Layout.bottomMargin: root.errorLabelMargin - buttonFocusBorder
         Layout.rightMargin: root.errorLabelMargin
         Layout.leftMargin: Layout.bottomMargin

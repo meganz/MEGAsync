@@ -1,7 +1,7 @@
-import QtQuick 2.15
-import QtGraphicalEffects 1.15
+import QtQuick
+import QtQuick.Effects
 
-import common 1.0
+import common
 
 Button {
     id: root
@@ -92,20 +92,20 @@ Button {
                 width: (root.pressed || root.down || root.hovered || root.checked) ? 2 : 1
                 color: getBorderColor()
             }
-        }
 
-        DropShadow {
-            id: shadow
-
-            anchors.fill: buttonBackground
-            horizontalOffset: 0
-            verticalOffset: 5
-            radius: 5.0
-            samples: 11
-            cached: true
-            color: "#0d000000"
-            source: buttonBackground
-            visible: !root.hovered
+            // Keep the layer alive and toggle only the shadow: flipping
+            // layer.enabled would rebuild the FBO + blur chain on every hover
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                shadowEnabled: !root.hovered
+                shadowColor: "#0d000000"
+                shadowHorizontalOffset: 0
+                shadowVerticalOffset: 5
+                // Old DropShadow radius 5: effective blur = shadowBlur * blurMax
+                blurMax: 16
+                shadowBlur: 0.3125
+                autoPaddingEnabled: true
+            }
         }
 
     } // Rectangle: focusRect

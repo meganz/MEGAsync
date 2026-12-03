@@ -1,11 +1,11 @@
-import QtQuick 2.15
+import QtQuick
 
-import common 1.0
+import common
 
-import components.images 1.0
-import components.texts 1.0 as Texts
+import components.images
+import components.texts as Texts
 
-import ServiceUrls 1.0
+import ServiceUrls
 
 Item {
     id: root

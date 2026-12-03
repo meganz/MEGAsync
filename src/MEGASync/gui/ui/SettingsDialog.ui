@@ -4035,7 +4035,7 @@ border: none
                 <cursorShape>PointingHandCursor</cursorShape>
                </property>
                <property name="buttonSymbols">
-                <enum>QAbstractSpinBox::PlusMinus</enum>
+                <enum>QAbstractSpinBox::UpDownArrows</enum>
                </property>
                <property name="minimum">
                 <number>0</number>

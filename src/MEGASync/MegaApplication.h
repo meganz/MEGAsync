@@ -4,6 +4,7 @@
 #include "AppState.h"
 #include "AppStatsEvents.h"
 #include "BlockingStageProgressController.h"
+#include "ConnectivityMonitor.h"
 #include "DesktopNotifications.h"
 #include "DownloadFromMegaDialog.h"
 #include "DuplicatedNodeDialog.h"
@@ -43,7 +44,6 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QMenu>
-#include <QNetworkInterface>
 #include <QQueue>
 #include <QSystemTrayIcon>
 
@@ -69,6 +69,10 @@ class StatsEventHandler;
 class UserMessageController;
 class SyncReminderNotificationManager;
 class ScreenshotsController;
+class TrayGuestMenu;
+#ifdef _WIN32
+class WinTrayMenu;
+#endif
 
 enum GetUserStatsReason {
     USERSTATS_LOGGEDIN,
@@ -252,6 +256,10 @@ public slots:
     void showInterface(QString);
     void trayIconActivated(QSystemTrayIcon::ActivationReason reason);
     void onMessageClicked();
+#ifdef Q_OS_LINUX
+    // Handler for the guest tray menu's "Show status" entry (Linux only).
+    void onTrayShowStatusTriggered();
+#endif
     void start();
     void openSettings(int tab = -1);
     void openSettingsAddSync(mega::MegaHandle megaFolderHandle);
@@ -307,7 +315,6 @@ public slots:
     void rebootApplication(bool update = true);
     void tryExitApplication(bool force = false);
     void pauseTransfers(bool pause);
-    void checkNetworkInterfaces();
     void checkMemoryUsage();
     void checkOverStorageStates(bool isOnboardingAboutClosing = false);
     void checkOverQuotaStates();
@@ -321,10 +328,6 @@ public slots:
     void clearDownloadAndPendingLinks();
     void changeState();
     void requestUserDiscounts(bool skipChecks = false);
-
-#ifdef _WIN32
-    void changeDisplay(QScreen *disp);
-#endif
     void showUpdatedMessage(int lastVersion);
     void handleMEGAurl(const QUrl &url);
     void handleLocalPath(const QUrl &url);
@@ -393,21 +396,16 @@ protected:
 
     QPointer<DiscountPolicy> getDiscountPolicy();
 
-    QAction *guestSettingsAction;
-    QAction *initialExitAction;
-    QPointer<QMenu> initialTrayMenu;
+    // Guest / "initial" tray menu (shown while not logged in). Cross-platform:
+    // native Win32 popup on Windows, QMenu on macOS/Linux.
+    TrayGuestMenu* mTrayGuestMenu = nullptr;
 
 #ifdef _WIN32
-    QPointer<QMenu> windowsMenu;
-    QAction *windowsExitAction;
-    QAction* windowsUpdateAction;
-    QAction *windowsImportLinksAction;
-    QAction *windowsFilesAction;
-    QAction *windowsUploadAction;
-    QAction *windowsDownloadAction;
-    QAction *windowsStreamAction;
-    QAction *windowsTransferManagerAction;
-    QAction *windowsSettingsAction;
+    // Native Win32 tray context menu (owns its actions and their connections).
+    WinTrayMenu* mWinTrayMenu = nullptr;
+    // Selects which native menu the tray right-click shows: the logged-in menu
+    // (mWinTrayMenu) when true, the guest menu (mTrayGuestMenu) otherwise.
+    bool mWinTrayMenuActive = false;
 #endif
 
     QPointer<QMenu> infoDialogMenu;
@@ -424,7 +422,6 @@ protected:
     MegaMenuItemAction* filesAction;
     MegaMenuItemAction* MEGAWebAction;
     MegaMenuItemAction* updateAction = nullptr;
-    QAction *showStatusAction;
     QPointer<SyncsMenu> mSyncs2waysMenu;
     QPointer<SyncsMenu> mBackupsMenu;
 
@@ -476,7 +473,7 @@ protected:
     MegaUploader* mUploader;
     MegaDownloader *downloader;
     QTimer *periodicTasksTimer;
-    QTimer *networkCheckTimer;
+    ConnectivityMonitor* mConnectivityMonitor = nullptr;
     QTimer *infoDialogTimer;
     QTimer mForcedRebootTimer;
     std::unique_ptr<std::thread> mMutexStealerThread;
@@ -499,9 +496,7 @@ protected:
     static QString lastNotificationError;
 
     QThread *updateThread;
-    UpdateTask *updateTask;
-    long long lastActiveTime;
-    QList<QNetworkInterface> activeNetworkInterfaces;
+    UpdateTask* updateTask;
     QMap<QString, QString> pendingLinks;
     std::unique_ptr<MegaSyncLogger> logger;
     QPointer<TransferManager> mTransferManager;
@@ -524,6 +519,8 @@ protected:
     bool networkConnectivity;
     int prevVersion;
     bool isPublic;
+    // Windows permissions repair started in initialize(), waited for in cleanAll()
+    QFutureWatcher<void> mInstallationPermissionsRepair;
     bool nodescurrent;
     int businessStatus = -2;
     bool whyamiblockedPeriodicPetition = false;
@@ -572,27 +569,7 @@ protected:
     ScreenshotsController* mScreenshotsController;
 
 private:
-    QList<QNetworkInterface> findNewNetworkInterfaces();
-    bool checkNetworkInterfaces(const QList<QNetworkInterface>& newNetworkInterfaces) const;
-    bool checkNetworkInterface(const QNetworkInterface& newNetworkInterface) const;
-    bool checkNetworkAddresses(const QNetworkInterface& oldNetworkInterface, const QNetworkInterface &newNetworkInterface) const;
-    bool checkIpAddress(const QHostAddress& ip, const QList<QNetworkAddressEntry>& oldAddresses, const QString& newNetworkInterfaceName) const;
-    static bool isActiveNetworkInterface(const QString& interfaceName, const QNetworkInterface::InterfaceFlags flags);
-    int countActiveIps(const QList<QNetworkAddressEntry>& addresses) const;
-    static bool isLocalIpv4(const QString& address);
-    static bool isLocalIpv6(const QString& address);
-    void logIpAddress(const char *message, const QHostAddress &ipAddress) const;
-
-    QString obfuscateIfNecessary(const QHostAddress& ipAddress) const;
-    static QString obfuscateAddress(const QHostAddress& ipAddress);
-    static QString obfuscateIpv4Address(const QHostAddress& ipAddress);
-    static QString obfuscateIpv6Address(const QHostAddress& ipAddress);
-    static QStringList explodeIpv6(const QHostAddress &ipAddress);
-
     static bool mightBeCaseSensitivityIssue(const QString& folderPath);
-
-    void reconnectIfNecessary(const bool disconnected, const QList<QNetworkInterface>& newNetworkInterfaces);
-    bool isIdleForTooLong() const;
 
     void updateTransferNodesStage(mega::MegaTransfer* transfer);
 
@@ -608,6 +585,11 @@ private:
     bool dontAskForExitConfirmation(bool force);
     void exitApplication();
     void openFirstActiveSync();
+#ifdef _WIN32
+    // Shows the native tray context menu for the current state: the logged-in
+    // menu or the guest menu (see mWinTrayMenuActive).
+    void showWinTrayContextMenu();
+#endif
 
     QString getDefaultUploadPath();
 
@@ -649,31 +631,6 @@ private:
         connect(*action, &QAction::triggered, this, slotFunc, Qt::QueuedConnection);
         (*action)->setEnabled(previousEnabledState);
     }
-    template<class Func>
-    void recreateAction(QAction** action,
-                        QMenu* menu,
-                        const QString& actionName,
-                        Func slotFunc,
-                        const QString& iconPath = QString())
-    {
-        bool previousEnabledState = true;
-        if (*action)
-        {
-            previousEnabledState = (*action)->isEnabled();
-            (*action)->deleteLater();
-            *action = nullptr;
-        }
-
-        *action = new QAction(actionName, menu);
-        connect(*action, &QAction::triggered, this, slotFunc);
-        (*action)->setEnabled(previousEnabledState);
-
-        if (!iconPath.isEmpty())
-        {
-            (*action)->setIcon(QIcon(iconPath));
-        }
-    }
-
     void processUpgradeSecurityEvent();
     QQueue<QPair<QString, PiTagTrigger>>
         createQueue(const QStringList& newUploads,

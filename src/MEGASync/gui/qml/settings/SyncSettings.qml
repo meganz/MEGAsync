@@ -1,15 +1,15 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.images 1.0
-import components.texts 1.0
-import components.buttons 1.0
-import components.switch 1.0
+import components.images
+import components.texts
+import components.buttons
+import components.switch
 
-import SyncSettingsModel 1.0
+import SyncSettingsModel
 
 Item {
     id: root

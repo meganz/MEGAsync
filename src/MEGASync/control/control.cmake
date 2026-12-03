@@ -5,6 +5,7 @@ set(DESKTOP_APP_CONTROL_HEADERS
     ${CMAKE_CURRENT_LIST_DIR}/AppStatsEvents.h
     ${CMAKE_CURRENT_LIST_DIR}/AsyncHandler.h
     ${CMAKE_CURRENT_LIST_DIR}/ConnectivityChecker.h
+    ${CMAKE_CURRENT_LIST_DIR}/ConnectivityMonitor.h
     ${CMAKE_CURRENT_LIST_DIR}/CrashHandler.h
     ${CMAKE_CURRENT_LIST_DIR}/DialogOpener.h
     ${CMAKE_CURRENT_LIST_DIR}/DownloadQueueController.h
@@ -65,6 +66,7 @@ set(DESKTOP_APP_CONTROL_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/AppState.cpp
     ${CMAKE_CURRENT_LIST_DIR}/AppStatsEvents.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ConnectivityChecker.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/ConnectivityMonitor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/CrashHandler.cpp
     ${CMAKE_CURRENT_LIST_DIR}/DialogOpener.cpp
     ${CMAKE_CURRENT_LIST_DIR}/DownloadQueueController.cpp

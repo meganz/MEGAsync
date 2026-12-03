@@ -148,25 +148,7 @@ void FileManagerNodeSelector::refreshSearchResultCount()
 
 void FileManagerNodeSelector::configureTypeSpecificColumns(NodeSelectorTreeViewWidget* widget)
 {
-    if (!widget)
-    {
-        return;
-    }
-
-    // Hide the date columns on the Incoming Shares top-level list (the share roots), where
-    // USER/ACCESS are shown instead. They remain visible everywhere else.
-    const bool incomingSharesTopRoot =
-        widget->getTabType() == NodeSelectorTreeViewWidget::TabItem::SHARES &&
-        !widget->getCurrentRootIndex().isValid();
-
-    // The search view mirrors the Incoming Shares tab columns while its chip is active.
-    const bool searchingIncomingShares =
-        widget == mSearchWidget && mActiveSearchTabType == TabType::INCOMING_SHARE;
-
-    widget->setColumnHidden(NodeSelectorModel::Column::ADDED_DATE,
-                            incomingSharesTopRoot || searchingIncomingShares);
-    widget->setColumnHidden(NodeSelectorModel::Column::LAST_MODIFIED_DATE,
-                            incomingSharesTopRoot || searchingIncomingShares);
+    setDateColumnsVisibility(widget);
 }
 
 void FileManagerNodeSelector::configureSidebar()
@@ -251,7 +233,11 @@ void FileManagerNodeSelector::configureFooter()
     ui->footerDivider->setVisible(false);
 }
 
-void FileManagerNodeSelector::onLanguageChangeEvent() {}
+void FileManagerNodeSelector::onLanguageChangeEvent()
+{
+    // The count label is not a translatable .ui string, so retranslateUi does not refresh it.
+    refreshSearchResultCount();
+}
 
 void FileManagerNodeSelector::applyNewFolderSelection(NodeSelectorTreeViewWidget* sourceWidget,
                                                       mega::MegaNode* newNode)

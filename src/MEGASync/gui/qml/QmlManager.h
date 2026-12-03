@@ -44,6 +44,9 @@ private:
     QQmlEngine* mEngine;
 
     QmlManager();
+#ifdef Q_OS_WINDOWS
+    void removeApplicationDirImportPath();
+#endif
     void registerCommonQmlElements();
     void createPlatformSelectorsFlags();
 };

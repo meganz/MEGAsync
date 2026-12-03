@@ -125,7 +125,7 @@ std::optional<IncomingShareHeaderData>
     if (inShareIndex.isValid() && item)
     {
         inShareIndex = inShareIndex.sibling(inShareIndex.row(), NodeSelectorModel::Column::USER);
-        incomingInfo.userIcon = qvariant_cast<QPixmap>(inShareIndex.data(Qt::DecorationRole));
+        incomingInfo.userIcon = qvariant_cast<QIcon>(inShareIndex.data(Qt::DecorationRole));
 
         inShareIndex = inShareIndex.sibling(inShareIndex.row(), NodeSelectorModel::Column::ACCESS);
         incomingInfo.accessIcon = qvariant_cast<QPixmap>(inShareIndex.data(Qt::DecorationRole));
@@ -147,33 +147,31 @@ void NodeSelectorTreeViewWidgetIncomingShares::makeViewConnections()
         return;
     }
 
-    connect(
-        incomingSharesModel,
-        &NodeSelectorModelIncomingShares::incomingShareInfoChanged,
-        this,
-        [this](mega::MegaHandle handle)
-        {
-            emit incomingShareAccessChanged();
-
-            const auto rootIndex = getCurrentRootIndex();
-            if (!rootIndex.isValid())
+    connect(incomingSharesModel,
+            &NodeSelectorModelIncomingShares::incomingShareInfoChanged,
+            this,
+            [this](mega::MegaHandle handle)
             {
-                return;
-            }
+                emit incomingShareAccessChanged();
 
-            if (getHandleByIndex(rootIndex) == handle)
-            {
-                notifyViewStateChanged();
-                return;
-            }
+                const auto rootIndex = getCurrentRootIndex();
+                if (!rootIndex.isValid())
+                {
+                    return;
+                }
 
-            const auto incomingShareIndex = getParentIncomingShareByIndex(rootIndex);
-            if (incomingShareIndex.isValid() && getHandleByIndex(incomingShareIndex) == handle)
-            {
-                notifyViewStateChanged();
-            }
-        },
-        Qt::UniqueConnection);
+                if (getHandleByIndex(rootIndex) == handle)
+                {
+                    notifyViewStateChanged();
+                    return;
+                }
+
+                const auto incomingShareIndex = getParentIncomingShareByIndex(rootIndex);
+                if (incomingShareIndex.isValid() && getHandleByIndex(incomingShareIndex) == handle)
+                {
+                    notifyViewStateChanged();
+                }
+            });
 }
 
 QString NodeSelectorTreeViewWidgetIncomingShares::getRootText() const

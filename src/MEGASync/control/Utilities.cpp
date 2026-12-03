@@ -18,9 +18,12 @@
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDirIterator>
+#include <QFileInfo>
 #include <QImageReader>
 #include <QPixmapCache>
+#include <QScopeGuard>
 #include <QScreen>
+#include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QTextStream>
 
@@ -30,8 +33,14 @@
 #ifndef WIN32
 #include "megaapi.h"
 
+#include <sys/stat.h>
+
+#include <fcntl.h>
+#include <unistd.h>
 #include <utime.h>
 #else
+#include "WindowsFileAttributePath.h"
+
 #include <shellapi.h>
 #include <windows.h>
 #endif
@@ -708,16 +717,20 @@ QIcon Utilities::getIcon(const QString& iconName, AttributeTypes attribute)
 QPixmap Utilities::getColoredPixmap(const QString& iconName,
                                     AttributeTypes attributes,
                                     const QString& token,
-                                    const QSize& size)
+                                    const QSize& size,
+                                    qreal devicePixelRatio)
 {
-    auto pixmap(Utilities::getPixmap(iconName, attributes, size));
+    auto pixmap(Utilities::getPixmap(iconName, attributes, size, devicePixelRatio));
     auto coloredPixmap =
         IconTokenizer::changePixmapColor(pixmap,
                                          TokenParserWidgetManager::instance()->getColor(token));
     return coloredPixmap.value_or(pixmap);
 }
 
-QPixmap Utilities::getPixmap(const QString& iconName, AttributeTypes attribute, const QSize& size)
+QPixmap Utilities::getPixmap(const QString& iconName,
+                             AttributeTypes attribute,
+                             const QSize& size,
+                             qreal devicePixelRatio)
 {
     if (size.isEmpty())
     {
@@ -726,7 +739,7 @@ QPixmap Utilities::getPixmap(const QString& iconName, AttributeTypes attribute, 
         return QPixmap();
     }
 
-    return getIcon(iconName, attribute).pixmap(size);
+    return getIcon(iconName, attribute).pixmap(size, devicePixelRatio);
 }
 
 QIcon Utilities::getExtensionPixmap(QString fileName, AttributeTypes attribute)
@@ -1350,36 +1363,6 @@ QString Utilities::joinLogZipFiles(MegaApi *megaApi, const QDateTime *timestampS
     return QString();
 }
 
-void Utilities::adjustToScreenFunc(QPoint position, QWidget *what)
-{
-    const auto screen = QGuiApplication::screenAt(position);
-    auto screenGeometry = screen->availableGeometry();
-    if (screenGeometry.isValid())
-    {
-        int newx = what->x(), newy = what->y();
-        if (what->x() < screenGeometry.x())
-        {
-            newx = screenGeometry.x();
-        }
-        if (what->y() < screenGeometry.y())
-        {
-            newy = screenGeometry.y();
-        }
-        if (what->x() + what->width() > screenGeometry.right())
-        {
-            newx = screenGeometry.right() - what->width();
-        }
-        if (what->y() + what->height() > screenGeometry.bottom())
-        {
-            newy = screenGeometry.bottom() - what->height();
-        }
-        if (newx != what->x() || newy != what->y())
-        {
-            what->move(newx, newy);
-        }
-    }
-}
-
 QString Utilities::getReadableStringFromTs(MegaIntegerList *list)
 {
     if (!list || !list->size())
@@ -1750,55 +1733,258 @@ Qt::CaseSensitivity Utilities::isCaseSensitive(const QString& folder)
 {
     Qt::CaseSensitivity caseSensitivity(Qt::CaseInsensitive);
 
-    QDir tempPath(folder);
-
-    const QLatin1String CASE_SENSITIVE_FOLDER = QLatin1String(".case_sensitive");
-    // Creates the folder if it does not exist but it also returns true if it already exists
-    if (tempPath.mkpath(QLatin1String(CASE_SENSITIVE_FOLDER)))
+    // Use a uniquely-named probe directory created exclusively by QTemporaryDir, rather
+    // than the fixed ".case_sensitive" name: a predictable name could already exist with
+    // user data, and the cleanup below must only ever delete a directory we just created
+    // ourselves, never something that was already there.
+    // Every refusal below falls back to the default answer. Say why: a sync whose ignore
+    // rules match with the wrong case sensitivity must be traceable to its cause in the log.
+    const auto logRefusal = [&folder](const QString& reason)
     {
-        tempPath.cd(QLatin1String(CASE_SENSITIVE_FOLDER));
+        MegaApi::log(
+            MegaApi::LOG_LEVEL_WARNING,
+            QString::fromUtf8("isCaseSensitive: %1 in %2: assuming a case-insensitive folder")
+                .arg(reason, folder)
+                .toUtf8()
+                .constData());
+    };
 
-        Platform::getInstance()->setHidden(tempPath.absolutePath());
-
-        // Create lower case file
-        createFile(tempPath, QLatin1String("mega"));
-        createFile(tempPath, QLatin1String("MEGA"));
-
-        // Check if both files have been created
-        const int FILE_COUNT_FOR_CASE_SENSITIVE_CASE = 2;
-        caseSensitivity = getFileCount(tempPath) == FILE_COUNT_FOR_CASE_SENSITIVE_CASE ?
-                              Qt::CaseSensitive :
-                              Qt::CaseInsensitive;
-
-        tempPath.removeRecursively();
+    QTemporaryDir probeDir(folder + QDir::separator() + QLatin1String(".case_sensitive-XXXXXX"));
+    if (!probeDir.isValid())
+    {
+        logRefusal(
+            QString::fromUtf8("cannot create the probe folder (%1)").arg(probeDir.errorString()));
+        return caseSensitivity;
     }
+    // We remove the probe ourselves below, anchored to a verified descriptor/handle, not via
+    // QTemporaryDir's own destructor/remove(), which deletes recursively by re-resolved path.
+    probeDir.setAutoRemove(false);
+
+    // Whichever way this function returns, the probe is not left behind: once every handle or
+    // descriptor below is closed, it is removed by path if it is still there. This removal is
+    // not recursive, so it can only remove an empty directory or, on Windows, a link itself:
+    // never content, and never what a link points to.
+    // On Windows, every path handed to the Win32 calls below goes through
+    // WindowsFileAttributePath::prepare(): QTemporaryDir creates the probe through the
+    // extended-length namespace, so it exists even when the sync folder brings the path past
+    // MAX_PATH, and a plain path would then fail every open and the removal at exit.
+    const auto removeEmptyProbe = qScopeGuard(
+        [&probeDir]()
+        {
+#ifdef _WIN32
+            RemoveDirectoryW(
+                WindowsFileAttributePath::prepare(probeDir.path()).toStdWString().c_str());
+#else
+            ::rmdir(QFile::encodeName(probeDir.path()).constData());
+#endif
+        });
+
+#ifdef _WIN32
+    // QTemporaryDir::remove() (and plain path-based deletes in general) re-resolve the path
+    // at delete time: the probe could be renamed away and replaced with a junction/symlink
+    // in the window between creation and cleanup, and the delete would then land on whatever
+    // that junction points at. Close that window by opening a handle to the probe right after
+    // creation, with a share mode that denies rename/delete to any other handle, and holding
+    // it for the probe's whole lifetime: the directory cannot change while we hold it, and
+    // the final removal happens through that same handle rather than by re-resolving the path.
+    const std::wstring probePathW =
+        WindowsFileAttributePath::prepare(probeDir.path()).toStdWString();
+    HANDLE probeHandle = CreateFileW(probePathW.c_str(),
+                                     DELETE | FILE_LIST_DIRECTORY,
+                                     FILE_SHARE_READ,
+                                     nullptr,
+                                     OPEN_EXISTING,
+                                     FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+                                     nullptr);
+    if (probeHandle == INVALID_HANDLE_VALUE)
+    {
+        const DWORD openError = GetLastError();
+        // We cannot tell whether this failed for an ordinary reason or because the path was
+        // just replaced, so do NOT fall back to a recursive path-based delete here: only the
+        // non-recursive removal at exit applies.
+        logRefusal(QString::fromUtf8("cannot open the probe folder (error %1)").arg(openError));
+        return caseSensitivity;
+    }
+
+    // FILE_FLAG_OPEN_REPARSE_POINT means this opens the link itself rather than following it
+    // if the path is somehow already a reparse point, so this check is trustworthy: refuse to
+    // touch anything that isn't the plain directory we just created.
+    BY_HANDLE_FILE_INFORMATION probeInfo{};
+    if (!GetFileInformationByHandle(probeHandle, &probeInfo) ||
+        !(probeInfo.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        (probeInfo.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+    {
+        // Nothing is created in it nor deleted from it: only the non-recursive removal at exit
+        // applies.
+        logRefusal(QString::fromUtf8("the probe folder is not a plain directory"));
+        CloseHandle(probeHandle);
+        return caseSensitivity;
+    }
+
+    QDir tempPath(probeDir.path());
+
+    Platform::getInstance()->setHidden(tempPath.absolutePath());
+
+    // CREATE_NEW only succeeds if we are the ones bringing this name into existence (it fails
+    // for an existing file OR an existing reparse point of any kind), so success here is proof
+    // we own the entry and may delete it below; a failure means something else already existed
+    // at that name and must be left untouched.
+    // DELETE is requested up front (not just GENERIC_WRITE): FileDispositionInfo below needs it
+    // on the handle, and access rights cannot be added to a handle after it has been opened.
+    auto createExclusive = [](const QString& path) -> HANDLE
+    {
+        const std::wstring pathW = WindowsFileAttributePath::prepare(path).toStdWString();
+        return CreateFileW(pathW.c_str(),
+                           GENERIC_WRITE | DELETE,
+                           FILE_SHARE_READ,
+                           nullptr,
+                           CREATE_NEW,
+                           FILE_ATTRIBUTE_NORMAL,
+                           nullptr);
+    };
+
+    HANDLE lowerHandle = createExclusive(tempPath.absoluteFilePath(QLatin1String("mega")));
+    HANDLE upperHandle = createExclusive(tempPath.absoluteFilePath(QLatin1String("MEGA")));
+
+    // On a case-insensitive filesystem, "MEGA" collides with the already-created "mega" and
+    // CREATE_NEW makes the second create fail instead of silently reusing/truncating it.
+    caseSensitivity = (lowerHandle != INVALID_HANDLE_VALUE && upperHandle != INVALID_HANDLE_VALUE) ?
+                          Qt::CaseSensitive :
+                          Qt::CaseInsensitive;
+
+    // Delete only through the handle each create call itself returned, so we only ever remove
+    // an entry we just exclusively created, never something that was already there.
+    auto deleteThroughHandle = [](HANDLE handle, const char* what)
+    {
+        if (handle == INVALID_HANDLE_VALUE)
+        {
+            return;
+        }
+        FILE_DISPOSITION_INFO info{};
+        info.DeleteFile = TRUE;
+        if (!SetFileInformationByHandle(handle, FileDispositionInfo, &info, sizeof(info)))
+        {
+            MegaApi::log(
+                MegaApi::LOG_LEVEL_WARNING,
+                QString::fromUtf8("isCaseSensitive: failed to mark %1 for deletion, error %2")
+                    .arg(QString::fromUtf8(what))
+                    .arg(GetLastError())
+                    .toUtf8()
+                    .constData());
+        }
+        CloseHandle(handle);
+    };
+    deleteThroughHandle(lowerHandle, "probe file");
+    deleteThroughHandle(upperHandle, "probe file");
+    // If a probe file is still held open elsewhere, the directory is not empty yet and this
+    // fails: the non-recursive removal at exit then tries once more.
+    deleteThroughHandle(probeHandle, "probe directory");
+#else
+    // Same principle on Linux/macOS: open the probe by descriptor with O_NOFOLLOW (refuses if
+    // it is already a symlink) and do every subsequent operation relative to that descriptor
+    // instead of by re-resolving the path, so replacing the probe with a symlink afterwards
+    // cannot affect us. O_EXCL on the create calls also means we only ever succeed on a name
+    // we create ourselves, never one that already existed.
+    const QByteArray probePathUtf8 = QFile::encodeName(probeDir.path());
+    int probeFd = ::open(probePathUtf8.constData(), O_DIRECTORY | O_NOFOLLOW | O_RDONLY);
+    if (probeFd < 0)
+    {
+        // As on Windows: we cannot tell an ordinary failure from a changed path here, so do
+        // not fall back to a recursive path-based delete: only the non-recursive removal at
+        // exit applies.
+        const int openError = errno;
+        logRefusal(QString::fromUtf8("cannot open the probe folder (error %1)").arg(openError));
+        return caseSensitivity;
+    }
+
+    struct stat probeStat
+    {};
+
+    // Opening with O_NOFOLLOW rejects links, so this is the directory QTemporaryDir just
+    // created or, at worst, an ordinary directory put at that name meanwhile. Nothing below
+    // trusts the name again: the probe files are created with O_EXCL (never an existing
+    // entry), unlinked only while their name still resolves to the inode each create
+    // returned, and the directory is removed only after its identity is checked again under
+    // the parent, non-recursively. Its owner and mode are deliberately not required to be
+    // this user's and 0700: filesystems mounted with a fixed owner or mode (CIFS, NFS with
+    // squashing, FAT, exFAT, NTFS) report neither as requested, and the answer must still be
+    // probed there.
+    if (fstat(probeFd, &probeStat) != 0)
+    {
+        const int statError = errno;
+        logRefusal(QString::fromUtf8("cannot inspect the probe folder (error %1)").arg(statError));
+        ::close(probeFd);
+        return caseSensitivity;
+    }
+    if (!S_ISDIR(probeStat.st_mode))
+    {
+        logRefusal(QString::fromUtf8("the probe folder is not a directory"));
+        ::close(probeFd);
+        return caseSensitivity;
+    }
+
+    Platform::getInstance()->setHidden(probeDir.path());
+
+    // O_EXCL only succeeds if we are the ones bringing this name into existence (it fails for
+    // an existing file OR an existing symlink). Leave existing entries untouched and keep
+    // successful descriptors open so their identities can also be checked during cleanup.
+    int lowerFd = openat(probeFd, "mega", O_CREAT | O_WRONLY | O_NOFOLLOW | O_EXCL, 0600);
+    int upperFd = openat(probeFd, "MEGA", O_CREAT | O_WRONLY | O_NOFOLLOW | O_EXCL, 0600);
+
+    // On a case-insensitive filesystem, "MEGA" collides with the already-created "mega" and
+    // O_EXCL makes the second create fail instead of silently reusing/truncating it.
+    caseSensitivity = (lowerFd >= 0 && upperFd >= 0) ? Qt::CaseSensitive : Qt::CaseInsensitive;
+
+    // Unlink only the names we just exclusively created ourselves, and only if the name still
+    // resolves to the exact inode our descriptor refers to.
+    auto unlinkOwned = [probeFd](int createdFd, const char* name)
+    {
+        if (createdFd < 0)
+        {
+            return;
+        }
+
+        struct stat createdStat
+        {};
+
+        struct stat currentStat
+        {};
+
+        if (fstat(createdFd, &createdStat) == 0 &&
+            fstatat(probeFd, name, &currentStat, AT_SYMLINK_NOFOLLOW) == 0 &&
+            currentStat.st_dev == createdStat.st_dev && currentStat.st_ino == createdStat.st_ino)
+        {
+            unlinkat(probeFd, name, 0);
+        }
+        ::close(createdFd);
+    };
+    unlinkOwned(lowerFd, "mega");
+    unlinkOwned(upperFd, "MEGA");
+    ::close(probeFd);
+
+    // A directory can only be unlinked by name via its parent. Re-check identity immediately
+    // before doing so, so a last-moment change to the probe's name under the parent is not
+    // blindly followed into AT_REMOVEDIR. Like the removal at exit, AT_REMOVEDIR is not
+    // recursive and never removes a link.
+    const QByteArray parentPathUtf8 = QFile::encodeName(folder);
+    int parentFd = ::open(parentPathUtf8.constData(), O_DIRECTORY | O_RDONLY);
+    if (parentFd >= 0)
+    {
+        const QByteArray probeNameUtf8 = QFile::encodeName(QFileInfo(probeDir.path()).fileName());
+
+        struct stat recheckStat
+        {};
+
+        if (fstatat(parentFd, probeNameUtf8.constData(), &recheckStat, AT_SYMLINK_NOFOLLOW) == 0 &&
+            recheckStat.st_dev == probeStat.st_dev && recheckStat.st_ino == probeStat.st_ino)
+        {
+            unlinkat(parentFd, probeNameUtf8.constData(), AT_REMOVEDIR);
+        }
+        ::close(parentFd);
+    }
+#endif
 
     return caseSensitivity;
-}
-
-void Utilities::createFile(const QDir& path, const QString& filename)
-{
-    QFile file(path.absoluteFilePath(filename));
-    if (file.open(QFile::ReadWrite))
-    {
-        file.close();
-    }
-}
-
-uint8_t Utilities::getFileCount(QDir path)
-{
-    QDirIterator filesIt(path.absolutePath(),
-                         QDir::Files | QDir::NoDotAndDotDot | QDir::NoSymLinks,
-                         QDirIterator::NoIteratorFlags);
-    uint8_t counter(0);
-
-    while (filesIt.hasNext())
-    {
-        filesIt.next();
-        counter++;
-    }
-
-    return counter;
 }
 
 // End of case sensitivity detection logic
@@ -1937,14 +2123,16 @@ const QString Utilities::getPlatformProps(const QString sourceStyleSheet)
 
 bool Utilities::isIncommingShare(MegaNode *node)
 {
-    if (node && MegaSyncApp->getMegaApi()
-                        ->checkAccessErrorExtended(node, MegaShare::ACCESS_OWNER)
-                        ->getErrorCode() != MegaError::API_OK)
+    if (!node)
     {
-        return true;
+        return false;
     }
 
-    return false;
+    // checkAccessErrorExtended passes the ownership of the error to the caller.
+    std::unique_ptr<MegaError> accessError(
+        MegaSyncApp->getMegaApi()->checkAccessErrorExtended(node, MegaShare::ACCESS_OWNER));
+
+    return accessError && accessError->getErrorCode() != MegaError::API_OK;
 }
 
 bool Utilities::isHeartbeatTimeoutEvent(const MegaEvent* event, bool& isCsChannel)
@@ -2433,7 +2621,7 @@ QString Utilities::toPrice(double value, const QString& currencySymbol, bool sho
 {
     // Build locale: it is necessary to build it like this because using QLocale::system()
     // ignores the precision when using toCurrencyString.
-    const QLocale locale(QLocale().language(), QLocale().country());
+    const QLocale locale(QLocale().language(), QLocale().territory());
     const int precision(std::fmod(std::abs(value), 1.) > 0. ? 2 : 0);
 
     auto price(locale.toCurrencyString(value, currencySymbol, precision));

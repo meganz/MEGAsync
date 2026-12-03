@@ -1,12 +1,12 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Layouts
 
-import common 1.0
+import common
 
-import components.buttons 1.0
-import components.steps 1.0
+import components.buttons
+import components.steps
 
-import onboard 1.0
+import onboard
 
 Rectangle {
     id: root

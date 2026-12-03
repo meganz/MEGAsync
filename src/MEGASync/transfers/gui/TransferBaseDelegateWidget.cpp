@@ -6,6 +6,13 @@
 #include <QLayout>
 #include <QPointer>
 
+const QString TransferBaseDelegateWidget::GET_LINK_ICON = QStringLiteral("link-01");
+const QString TransferBaseDelegateWidget::SHOW_IN_FOLDER_ICON = QStringLiteral("file-search-02");
+const QString TransferBaseDelegateWidget::MISSING_FILE_ICON = QStringLiteral("file-question-02");
+const QString TransferBaseDelegateWidget::ACTION_TOKEN = QStringLiteral("button-outline");
+const QString TransferBaseDelegateWidget::ACTION_HOVER_TOKEN =
+    QStringLiteral("button-outline-hover");
+
 TransferBaseDelegateWidget::TransferBaseDelegateWidget(QWidget *parent)
     : QWidget(parent),
       mPreviousState(TransferData::TransferState::TRANSFER_NONE)
@@ -33,6 +40,36 @@ void TransferBaseDelegateWidget::updateUi(const QExplicitlySharedDataPointer<Tra
     updateTransferState();
 
     mPreviousState = mData->getState();
+}
+
+TransferBaseDelegateWidget::ActionHoverType TransferBaseDelegateWidget::setHover(bool isHover,
+                                                                                 const QPoint& pos,
+                                                                                 bool force)
+{
+    if (!mData)
+    {
+        return ActionHoverType::NONE;
+    }
+
+    // The position only matters while hovered (action under the mouse)
+    const bool sameHover = mIsHoverApplied == isHover && (!isHover || mHoverPos == pos) &&
+                           mHoverTag == mData->mTag && mHoverState == mData->getState();
+    if (sameHover && !force)
+    {
+        return ActionHoverType::NONE;
+    }
+
+    mIsHoverApplied = isHover;
+    mHoverPos = pos;
+    mHoverTag = mData->mTag;
+    mHoverState = mData->getState();
+
+    return mouseHoverTransfer(isHover, pos);
+}
+
+void TransferBaseDelegateWidget::invalidateHover()
+{
+    mHoverTag = INVALID_HOVER_TAG;
 }
 
 bool TransferBaseDelegateWidget::stateHasChanged()
@@ -71,6 +108,32 @@ bool TransferBaseDelegateWidget::setActionTransferIcon(QAbstractButton* button,
     {
         button->setIcon(Utilities::getCachedPixmap(iconName));
         mLastActionTransferIconName.insert(button, iconName);
+
+        update = true;
+    }
+
+    return update;
+}
+
+bool TransferBaseDelegateWidget::setActionTransferIcon(QAbstractButton* button,
+                                                       const QString& iconName,
+                                                       const QString& colorToken)
+{
+    bool update(false);
+
+    // The pixmap is painted at runtime, so the cache entry has to tell the tokens apart
+    const QString cacheKey(iconName + QLatin1Char('|') + colorToken);
+    auto oldIconName = mLastActionTransferIconName.value(button, QString());
+
+    if (oldIconName.isEmpty() || oldIconName != cacheKey)
+    {
+        button->setIcon(QIcon(Utilities::getColoredPixmap(iconName,
+                                                          Utilities::AttributeType::SMALL |
+                                                              Utilities::AttributeType::THIN |
+                                                              Utilities::AttributeType::OUTLINE,
+                                                          colorToken,
+                                                          button->iconSize())));
+        mLastActionTransferIconName.insert(button, cacheKey);
 
         update = true;
     }
@@ -241,6 +304,7 @@ void TransferBaseDelegateWidget::reset()
     mPreviousState = TransferData::TransferState::TRANSFER_NONE;
     mData = nullptr;
     mLastActionTransferIconName.clear();
+    invalidateHover();
 }
 
 bool TransferBaseDelegateWidget::event(QEvent* event)
@@ -249,6 +313,14 @@ bool TransferBaseDelegateWidget::event(QEvent* event)
     {
         //Reset to allow the delegate to repaint all items
         mPreviousState = TransferData::TransferState::TRANSFER_NONE;
+    }
+
+    if (event->type() == ThemeManager::ThemeChanged)
+    {
+        // Icon names do not change with the theme, so a cache hit would keep the old theme's
+        // pixmaps on the buttons
+        mLastActionTransferIconName.clear();
+        invalidateHover();
     }
 
     return QWidget::event(event);

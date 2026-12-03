@@ -5,8 +5,6 @@
 #include <QStringList>
 #include <QWidget>
 
-#include <functional>
-
 #import <objc/runtime.h>
 
 Q_FORWARD_DECLARE_OBJC_CLASS(NSView);
@@ -26,6 +24,7 @@ void removePathFromPlaces(QString path);
 QString defaultOpenApp(QString extension);
 bool registerUpdateDaemon();
 bool userActive();
+bool isLeftMouseButtonPressed();
 double uptime();
 QString appBundlePath();
 bool revealInFinder(const QString& path);
@@ -34,8 +33,6 @@ void selectorsImpl(QString uploadTitle, QString defaultDir, bool multiSelection,
 void raiseFileSelectionPanels();
 void closeFileSelectionPanels(QWidget* parent);
 void applyThemeToFrameWindow(QWindow* window, bool darkFrame, bool lockContent);
-void adoptStatusItemExpandedInterface();
-void setStatusItemPrimaryActionHandler(std::function<void()> handler);
 
 static NSOpenPanel *panel = nullptr;
 

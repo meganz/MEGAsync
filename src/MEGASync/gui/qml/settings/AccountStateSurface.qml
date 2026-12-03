@@ -1,9 +1,9 @@
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Layouts
 
-import common 1.0
-import components.texts 1.0 as Texts
-import AccountStateQuickWidget 1.0
+import common
+import components.texts as Texts
+import AccountStateQuickWidget
 
 Item {
     id: root

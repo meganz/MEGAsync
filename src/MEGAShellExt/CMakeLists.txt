@@ -23,6 +23,7 @@ set(MEGAShellExt_HEADERS
     ModernShellContextMenu/gui/ContextMenuCommandSyncBackup.h
     ModernShellContextMenu/gui/SubCommandEnumerator.h
     ModernShellContextMenu/utilities/framework.h
+    ModernShellContextMenu/utilities/InstallFolderAcl.h
     ModernShellContextMenu/utilities/SparsePackageManager.h
     ModernShellContextMenu/utilities/SimpleFactory.h
     ModernShellContextMenu/utilities/Utilities.h
@@ -51,6 +52,7 @@ set(MEGAShellExt_SOURCES
     ModernShellContextMenu/gui/ContextMenuCommandView.cpp
     ModernShellContextMenu/gui/ContextMenuCommandViewVersions.cpp
     ModernShellContextMenu/gui/ContextMenuCommandSyncBackup.cpp
+    ModernShellContextMenu/utilities/InstallFolderAcl.cpp
     ModernShellContextMenu/utilities/SparsePackageManager.cpp
     ModernShellContextMenu/utilities/Utilities.cpp
     ClassicShellContextMenu/ContextMenuExt.cpp
@@ -102,6 +104,13 @@ target_include_directories(MEGAShellExt
 )
 
 target_compile_features(MEGAShellExt PRIVATE cxx_std_17)
+
+# Static CRT: the DLL is loaded by Explorer and by any app's file dialogs, possibly of another
+# architecture than the installed redist (e.g. ShellExtX64.dll from the x86 installer), and must
+# not bind to an older VC++ runtime already loaded in the host process.
+set_target_properties(MEGAShellExt PROPERTIES
+    MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+)
 
 if(WIN32)
     # Generate Appxmanifest.xml

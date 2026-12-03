@@ -41,7 +41,7 @@ pipeline {
         stage('Build desktop'){
             environment {
                 VCPKGPATH  = "${desktop_sources_workspace}\\..\\..\\vcpkg"
-                MEGAQTPATH = "C:\\Qt\\Qt5.15.13\\5.15.13\\x64"
+                MEGAQTPATH = "C:\\Qt\\Qt6.8.4\\6.8.4\\msvc2022_64"
                 _MSPDBSRV_ENDPOINT_ = "${BUILD_TAG}"
                 TMP       = "${desktop_sources_workspace}\\tmp"
                 TEMP      = "${desktop_sources_workspace}\\tmp"

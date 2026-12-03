@@ -57,7 +57,7 @@ VIAddVersionKey "ProductName" "MEGAsync"
 !define QT_DEPLOY_PATH "qt-deploy-x64"
 !else
 !define QT_DEPLOY_PATH "qt-deploy-x86"
-!define QT_PATH "${MEGA_QTPATH}\..\x86"
+!define QT_PATH "${MEGA_QTPATH}\..\msvc2022_32"
  !endif
 
 !ifdef BUILD_X64_VERSION
@@ -461,12 +461,89 @@ ${If} $ICONS_GROUP == ""
 ${EndIf}
 FunctionEnd
 
+; The app's identity (AppUserModelID), as Notificator.cpp sets it on the running process: Windows
+; matches the process to the shortcut that carries it, for desktop notifications and the taskbar
+!define APP_USER_MODEL_ID "MegaLimited.MEGAsync"
+!define CLSID_ShellLink "{00021401-0000-0000-C000-000000000046}"
+!define IID_IShellLinkW "{000214F9-0000-0000-C000-000000000046}"
+!define IID_IPersistFile "{0000010B-0000-0000-C000-000000000046}"
+!define IID_IPropertyStore "{886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99}"
+; PKEY_AppUserModel_ID is this format ID with property ID 5
+!define FMTID_AppUserModel "{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"
+
+; Gives a shortcut the app's identity. CreateShortCut cannot set it, so through COM: the shortcut
+; loaded by IShellLinkW's IPersistFile (Load: method 5, STGM_READWRITE), the ID set as a VT_LPWSTR
+; (31) value through IPropertyStore (SetValue: 6, Commit: 7), saved back (IPersistFile::Save: 6).
+; The app checks it at start, but cannot change a shortcut for all users: the installer must set
+; it. A failure is only reported: the shortcut works without it.
+!macro SetShortcutAppUserModelId LINK
+  Push $0
+  Push $1
+  Push $2
+  Push $3
+  Push $4
+  Push $5
+  Push $6
+  StrCpy $1 0
+  StrCpy $2 0
+  StrCpy $3 0
+  System::Call 'ole32::CoCreateInstance(g "${CLSID_ShellLink}", p 0, i 1, g "${IID_IShellLinkW}", *p .r1) i .r0'
+  ${If} $0 = 0
+    System::Call '$1->0(g "${IID_IPersistFile}", *p .r2) i .r0'
+  ${EndIf}
+  ${If} $0 = 0
+    System::Call '$2->5(w "${LINK}", i 2) i .r0'
+  ${EndIf}
+  ${If} $0 = 0
+    System::Call '$1->0(g "${IID_IPropertyStore}", *p .r3) i .r0'
+  ${EndIf}
+  ${If} $0 = 0
+    ; The ID, the PROPERTYKEY and the PROPVARIANT pointing to the ID
+    System::Call '*(&w64 "${APP_USER_MODEL_ID}") p .r4'
+    System::Call '*(&g16 "${FMTID_AppUserModel}", i 5) p .r5'
+    System::Call '*(&i2 31, &i2 0, &i2 0, &i2 0, p r4, p 0) p .r6'
+    System::Call '$3->6(p r5, p r6) i .r0'
+    ${If} $0 = 0
+      System::Call '$3->7() i .r0'
+    ${EndIf}
+    ${If} $0 = 0
+      System::Call '$2->6(p 0, i 1) i .r0'
+    ${EndIf}
+    System::Free $6
+    System::Free $5
+    System::Free $4
+  ${EndIf}
+  ${If} $3 P<> 0
+    System::Call '$3->2()'
+  ${EndIf}
+  ${If} $2 P<> 0
+    System::Call '$2->2()'
+  ${EndIf}
+  ${If} $1 P<> 0
+    System::Call '$1->2()'
+  ${EndIf}
+  ${If} $0 <> 0
+    ; As 0x80070005, the form error lists use, instead of a signed decimal
+    IntFmt $0 "0x%08X" $0
+    DetailPrint "Setting the app's identity on ${LINK} failed ($0)"
+  ${EndIf}
+  Pop $6
+  Pop $5
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
+!macroend
+
 Function CreateShortCuts
  !insertmacro MUI_STARTMENU_WRITE_BEGIN Application
   CreateDirectory "$SMPROGRAMS\$ICONS_GROUP"
   CreateShortCut "$SMPROGRAMS\$ICONS_GROUP\Uninstall.lnk" "$INSTDIR\${UNINSTALLER_NAME}"
   CreateShortCut "$SMPROGRAMS\$ICONS_GROUP\MEGAsync.lnk" "$INSTDIR\MEGAsync.exe"
+  !insertmacro SetShortcutAppUserModelId "$SMPROGRAMS\$ICONS_GROUP\MEGAsync.lnk"
   CreateShortCut "$DESKTOP\MEGAsync.lnk" "$INSTDIR\MEGAsync.exe"
+  !insertmacro SetShortcutAppUserModelId "$DESKTOP\MEGAsync.lnk"
   WriteIniStr "$INSTDIR\MEGA Website.url" "InternetShortcut" "URL" "${PRODUCT_WEB_SITE}"
   CreateShortCut "$SMPROGRAMS\$ICONS_GROUP\MEGA Website.lnk" "$INSTDIR\MEGA Website.url" "" "$INSTDIR\MEGAsync.exe" 1
   !insertmacro MUI_STARTMENU_WRITE_END
@@ -475,7 +552,6 @@ FunctionEnd
 Function un.RemoveMegaShortcuts
   Delete "$SMPROGRAMS\$ICONS_GROUP\Uninstall.lnk"
   Delete "$SMPROGRAMS\$ICONS_GROUP\MEGA Website.lnk"
-  Delete "$INSTDIR\MEGA Website.url"
   Delete "$DESKTOP\MEGAsync.lnk"
   Delete "$SMPROGRAMS\$ICONS_GROUP\MEGAsync.lnk"
   System::Call 'shell32::SHGetSpecialFolderPath(i $HWNDPARENT, t .r1, i ${CSIDL_STARTUP}, i0)i.r0'
@@ -614,8 +690,9 @@ Function .onInit
   ${EndIf}
   !endif
 
-  ${IfNot} ${AtLeastWin10}
-	!insertmacro ExitWithError ${ERROR_WINDOWS_VERSION_TOO_OLD} "This MEGA Desktop App installer is for Windows 10 or above"
+  ; Windows 10 1809 (build 17763) is the minimum supported by Qt 6
+  ${IfNot} ${AtLeastBuild} 17763
+	!insertmacro ExitWithError ${ERROR_WINDOWS_VERSION_TOO_OLD} "This MEGA Desktop App installer is for Windows 10 version 1809 or above"
   ${EndIf}
 
   ;${GetTime} "" "L" $0 $1 $2 $3 $4 $5 $6
@@ -677,6 +754,85 @@ FunctionEnd
     File "${source}"
     AccessControl::SetFileOwner ${target} "$USERNAME"
     AccessControl::GrantOnFile ${target} "$USERNAME" "GenericRead + GenericWrite"
+!macroend
+
+; Unregisters the shell extension of an installation with this build's copy of it, SOURCE, run
+; from the plugins folder, never with the installed one: 6.x ones reset the permissions of the
+; installation folder's parent when they remove the Windows 11 menu package (C:\ProgramData for
+; all-users installations). Unregistering finds the components by CLSID and the package by name,
+; wherever the DLL runs from. VIEW: 64 runs the 64-bit regsvr32, 32 the 32-bit one.
+!macro UnregisterShellExt SOURCE NAME VIEW
+  Push $0
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\${NAME}" "${SOURCE}"
+  !if ${VIEW} == 64
+    ${DisableX64FSRedirection}
+  !endif
+  ClearErrors
+  ExecWait '"$SYSDIR\regsvr32.exe" /s /u "$PLUGINSDIR\${NAME}"' $0
+  ${If} ${Errors}
+    DetailPrint "Unregistering ${NAME} failed: regsvr32 could not be run"
+  ${ElseIf} $0 != 0
+    DetailPrint "Unregistering ${NAME} failed ($0)"
+  ${EndIf}
+  !if ${VIEW} == 64
+    ${EnableX64FSRedirection}
+  !endif
+  Delete "$PLUGINSDIR\${NAME}"
+  System::Call 'Shell32::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, i 0, i 0)'
+  Pop $0
+!macroend
+
+; Moves an installed shell extension away and deletes it, after a reboot if a process has it loaded.
+; Moved first, so that a deletion pending a reboot does not hit the DLL installed in its place: to the
+; temporary folder, else (another volume) within the installation folder, as UnInstallLib does.
+; Only from a real installation folder: nothing is moved or deleted through a link to another
+; location (0x400, FILE_ATTRIBUTE_REPARSE_POINT, is also set in the value returned when there is
+; no such folder).
+!macro RemoveShellExt INSTALLED
+  Push $0
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR")i.r0'
+  IntOp $0 $0 & 0x400
+  ${If} $0 = 0
+    GetTempFileName $0
+    Delete $0
+    Rename "${INSTALLED}" $0
+    ${If} ${FileExists} "${INSTALLED}"
+      GetTempFileName $0 "$INSTDIR"
+      Delete $0
+      Rename "${INSTALLED}" $0
+    ${EndIf}
+    ${If} ${FileExists} "${INSTALLED}"
+      ; Neither move succeeded: left in place, as the tree removal leaves what is still in
+      ; use. A deletion left for the next reboot is made by path and would apply to the file
+      ; a later installation puts at this name.
+      DetailPrint "Cannot move ${INSTALLED} away: left in place"
+    ${Else}
+      Delete /REBOOTOK $0
+    ${EndIf}
+  ${EndIf}
+  Pop $0
+!macroend
+
+; The shell extensions of the installation, unregistered with UnregisterShellExt, then removed.
+; x64 builds carry no 32-bit shell extension: one left by an older or an x86 installation is only
+; removed, and any 32-bit registration of it points to a missing file, which 32-bit processes skip.
+!macro UnregisterInstalledShellExts
+  ${If} ${FileExists} "$INSTDIR\ShellExtX32.dll"
+!ifndef BUILD_X64_VERSION
+    DetailPrint "Uninstall old ShellExt 32"
+    !insertmacro UnregisterShellExt "${SRCDIR_MEGASHELLEXT_X32}\MEGAShellExt.dll" "ShellExtX32.dll" 32
+!else
+    DetailPrint "Remove old ShellExt 32"
+!endif
+    !insertmacro RemoveShellExt "$INSTDIR\ShellExtX32.dll"
+  ${EndIf}
+  ${If} ${RunningX64}
+  ${AndIf} ${FileExists} "$INSTDIR\ShellExtX64.dll"
+    DetailPrint "Uninstall old ShellExt 64"
+    !insertmacro UnregisterShellExt "${SRCDIR_MEGASHELLEXT_X64}\MEGAShellExt.dll" "ShellExtX64.dll" 64
+    !insertmacro RemoveShellExt "$INSTDIR\ShellExtX64.dll"
+  ${EndIf}
 !macroend
 
 !ifndef BUILD_UNINSTALLER
@@ -785,10 +941,14 @@ FunctionEnd
 ; junctions and deletes their target - dangerous for any tree under a user-writable parent
 ; such as the "MEGAsync.obsolete.*" sweep under %ProgramData%). Defined via a macro so the
 ; installer (RemoveTreeNoFollow) and the uninstaller (un.RemoveTreeNoFollow) share one
-; implementation; UN prefixes the function name, UNL the labels (kept distinct so both
+; implementation; UN prefixes the function name, UNL the labels (kept distinct so the
 ; instantiations can be compiled together without colliding).
-!macro DEF_RemoveTreeNoFollow UN UNL
-Function ${UN}RemoveTreeNoFollow
+; REBOOTOK is "/REBOOTOK", or "" for the variant that schedules nothing (NAME then differs):
+; a deletion on reboot is made by path, so it is only for trees under a name that no later
+; installation uses, such as "MEGAsync.obsolete.*". Without it, locked entries are left in
+; place, as "RMDir /r" leaves them.
+!macro DEF_RemoveTreeNoFollow UN NAME UNL REBOOTOK
+Function ${UN}${NAME}
   Push $R1
   Push $R2
   Push $R3
@@ -800,8 +960,8 @@ Function ${UN}RemoveTreeNoFollow
   IntOp $R4 $R4 & 0x400
   IntCmp $R4 0 ${UNL}rtnf_scan ${UNL}rtnf_scan ${UNL}rtnf_root_reparse
   ${UNL}rtnf_root_reparse:
-    RMDir /REBOOTOK "$R0"
-    Delete /REBOOTOK "$R0"
+    RMDir ${REBOOTOK} "$R0"
+    Delete ${REBOOTOK} "$R0"
     Goto ${UNL}rtnf_exit
 
   ${UNL}rtnf_scan:
@@ -821,23 +981,23 @@ Function ${UN}RemoveTreeNoFollow
     IfFileExists "$R3\*.*" 0 ${UNL}rtnf_file
       Push $R0
       StrCpy $R0 $R3
-      Call ${UN}RemoveTreeNoFollow
+      Call ${UN}${NAME}
       Pop $R0
-      RMDir /REBOOTOK "$R3" ; remove the now-empty subdir
+      RMDir ${REBOOTOK} "$R3" ; remove the now-empty subdir
       Goto ${UNL}rtnf_next
   ${UNL}rtnf_reparse:
     ; Junction/symlink: drop the link, never recurse into the target.
-    RMDir /REBOOTOK "$R3"
-    Delete /REBOOTOK "$R3"
+    RMDir ${REBOOTOK} "$R3"
+    Delete ${REBOOTOK} "$R3"
     Goto ${UNL}rtnf_next
   ${UNL}rtnf_file:
-    Delete /REBOOTOK "$R3"
+    Delete ${REBOOTOK} "$R3"
   ${UNL}rtnf_next:
     FindNext $R1 $R2
     Goto ${UNL}rtnf_loop
   ${UNL}rtnf_done:
   FindClose $R1
-  RMDir /REBOOTOK "$R0" ; remove the emptied root dir
+  RMDir ${REBOOTOK} "$R0" ; remove the emptied root dir
   ${UNL}rtnf_exit:
   Pop $R4
   Pop $R3
@@ -847,9 +1007,62 @@ FunctionEnd
 !macroend
 
 !ifndef BUILD_UNINSTALLER
-!insertmacro DEF_RemoveTreeNoFollow "" ""
+!insertmacro DEF_RemoveTreeNoFollow "" "RemoveTreeNoFollow" "" "/REBOOTOK"
 !endif
-!insertmacro DEF_RemoveTreeNoFollow "un." "un_"
+!insertmacro DEF_RemoveTreeNoFollow "un." "RemoveTreeNoFollow" "un_" "/REBOOTOK"
+; For the installation folder itself: a deletion left for the next reboot would apply to the
+; file a later installation puts at the same path.
+!insertmacro DEF_RemoveTreeNoFollow "un." "RemoveTreeNoFollowNow" "un_now_" ""
+
+; Removes every link (junction, symbolic link, mount point) found in the tree in $R0, at any
+; depth: the link itself, without listing or changing what it points to. Files and real
+; folders are left in place. A root that is itself a link is neither listed nor removed.
+Function un.RemoveLinksNoFollow
+  Push $R1
+  Push $R2
+  Push $R3
+  Push $R4
+
+  System::Call 'kernel32::GetFileAttributesW(w "$R0")i.R4'
+  IntCmp $R4 -1 un_rlnf_exit ; invalid/gone: nothing to do
+  IntOp $R4 $R4 & 0x400
+  IntCmp $R4 0 un_rlnf_scan un_rlnf_scan un_rlnf_exit
+
+  un_rlnf_scan:
+  ClearErrors
+  FindFirst $R1 $R2 "$R0\*"
+  IfErrors un_rlnf_exit
+  un_rlnf_loop:
+    StrCmp $R2 "" un_rlnf_done
+    StrCmp $R2 "." un_rlnf_next
+    StrCmp $R2 ".." un_rlnf_next
+    StrCpy $R3 "$R0\$R2"
+    System::Call 'kernel32::GetFileAttributesW(w "$R3")i.R4'
+    IntCmp $R4 -1 un_rlnf_next
+    IntOp $R4 $R4 & 0x400
+    IntCmp $R4 0 un_rlnf_child un_rlnf_child un_rlnf_link
+  un_rlnf_child:
+    IfFileExists "$R3\*.*" 0 un_rlnf_next
+      Push $R0
+      StrCpy $R0 $R3
+      Call un.RemoveLinksNoFollow
+      Pop $R0
+      Goto un_rlnf_next
+  un_rlnf_link:
+    ; Neither is recursive: a link to a folder is removed by RMDir, one to a file by Delete.
+    RMDir "$R3"
+    Delete "$R3"
+  un_rlnf_next:
+    FindNext $R1 $R2
+    Goto un_rlnf_loop
+  un_rlnf_done:
+  FindClose $R1
+  un_rlnf_exit:
+  Pop $R4
+  Pop $R3
+  Pop $R2
+  Pop $R1
+FunctionEnd
 
 !macro CleanInstallDirectory
 !ifndef BUILD_UNINSTALLER
@@ -1045,39 +1258,30 @@ modeselected:
   ; The cleanup below removes $INSTDIR recursively before the new payload is copied.
   SetOutPath "$TEMP"
 
+  ; Only install into a real folder, not into a link to another location. Checked before
+  ; anything below changes the installation folder's files.
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR")i.r0'
+  IntCmp $0 -1 install_dir_not_reparse
+  IntOp $0 $0 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
+  IntCmp $0 0 install_dir_not_reparse
+    !insertmacro ExitWithError ${ERROR_PACKAGE_REJECTED} "The installation folder $INSTDIR is a link to another location. Aborting to avoid changing files outside it."
+  install_dir_not_reparse:
+
 ; UnRegister shell extensions first
-  !define LIBRARY_COM
-  !define LIBRARY_SHELL_EXTENSION
-  !define LIBRARY_IGNORE_VERSION
-
-  IfFileExists "$INSTDIR\ShellExtX32.dll" 0 new_installation_x32
-  DetailPrint "Uninstall old ShellExt 32"
-  !insertmacro UnInstallLib REGDLL NOTSHARED REBOOT_NOTPROTECTED "$INSTDIR\ShellExtX32.dll"
-  GetTempFileName $0
-  Delete $0
-  Rename "$INSTDIR\ShellExtX32.dll" $0
-  Delete /REBOOTOK $0
-
-  new_installation_x32:
-  ${If} ${RunningX64}
-    IfFileExists "$INSTDIR\ShellExtX64.dll" 0 new_installation_x64
-    !define LIBRARY_X64
-    DetailPrint "Uninstall old ShellExt 64"
-    !insertmacro UnInstallLib REGDLL NOTSHARED REBOOT_NOTPROTECTED "$INSTDIR\ShellExtX64.dll"
-    GetTempFileName $0
-    Delete $0
-    Rename "$INSTDIR\ShellExtX64.dll" $0
-    Delete /REBOOTOK $0
-    !undef LIBRARY_X64
-
-    new_installation_x64:
-  ${EndIf}
-
-  !undef LIBRARY_COM
-  !undef LIBRARY_SHELL_EXTENSION
-  !undef LIBRARY_IGNORE_VERSION
+  !insertmacro UnregisterInstalledShellExts
 
   !insertmacro CleanInstallDirectory
+
+  ; The auto-update runs as the installing user, without elevation, so that user must be able to
+  ; replace or delete any file a later version changes, which the per-file grants below do not
+  ; allow on their own. Granted before any file is installed so that every file and folder
+  ; installed below inherits it, as do the leftovers CleanInstallDirectory could not remove.
+  AccessControl::GrantOnFile "$INSTDIR" "$USERNAME" "GenericRead + GenericWrite + GenericExecute + Delete"
+  Pop $0
+  StrCmp $0 "ok" install_dir_access_done
+    Pop $1
+    DetailPrint "Warning: could not grant $USERNAME access to $INSTDIR ($1). Later updates may fail."
+  install_dir_access_done:
 
 !ifdef BUILD_X64_VERSION
     !insertmacro Install3264DLL "${VcRedist64Path}\vcruntime140.dll" "$INSTDIR\vcruntime140.dll"
@@ -1234,29 +1438,25 @@ modeselected:
   AccessControl::SetFileOwner "$INSTDIR\Resources_qml.rcc" "$USERNAME"
   AccessControl::GrantOnFile "$INSTDIR\Resources_qml.rcc" "$USERNAME" "GenericRead + GenericWrite"
 
-  File "${SRCDIR_MEGASYNC}\qml.rcc"
-  AccessControl::SetFileOwner "$INSTDIR\qml.rcc" "$USERNAME"
-  AccessControl::GrantOnFile "$INSTDIR\qml.rcc" "$USERNAME" "GenericRead + GenericWrite"
+  File "${SRCDIR_MEGASYNC}\avcodec-62.dll"
+  AccessControl::SetFileOwner "$INSTDIR\avcodec-62.dll" "$USERNAME"
+  AccessControl::GrantOnFile "$INSTDIR\avcodec-62.dll" "$USERNAME" "GenericRead + GenericWrite"
 
-  File "${SRCDIR_MEGASYNC}\avcodec-61.dll"
-  AccessControl::SetFileOwner "$INSTDIR\avcodec-61.dll" "$USERNAME"
-  AccessControl::GrantOnFile "$INSTDIR\avcodec-61.dll" "$USERNAME" "GenericRead + GenericWrite"
+  File "${SRCDIR_MEGASYNC}\avformat-62.dll"
+  AccessControl::SetFileOwner "$INSTDIR\avformat-62.dll" "$USERNAME"
+  AccessControl::GrantOnFile "$INSTDIR\avformat-62.dll" "$USERNAME" "GenericRead + GenericWrite"
 
-  File "${SRCDIR_MEGASYNC}\avformat-61.dll"
-  AccessControl::SetFileOwner "$INSTDIR\avformat-61.dll" "$USERNAME"
-  AccessControl::GrantOnFile "$INSTDIR\avformat-61.dll" "$USERNAME" "GenericRead + GenericWrite"
+  File "${SRCDIR_MEGASYNC}\avutil-60.dll"
+  AccessControl::SetFileOwner "$INSTDIR\avutil-60.dll" "$USERNAME"
+  AccessControl::GrantOnFile "$INSTDIR\avutil-60.dll" "$USERNAME" "GenericRead + GenericWrite"
 
-  File "${SRCDIR_MEGASYNC}\avutil-59.dll"
-  AccessControl::SetFileOwner "$INSTDIR\avutil-59.dll" "$USERNAME"
-  AccessControl::GrantOnFile "$INSTDIR\avutil-59.dll" "$USERNAME" "GenericRead + GenericWrite"
+  File "${SRCDIR_MEGASYNC}\swscale-9.dll"
+  AccessControl::SetFileOwner "$INSTDIR\swscale-9.dll" "$USERNAME"
+  AccessControl::GrantOnFile "$INSTDIR\swscale-9.dll" "$USERNAME" "GenericRead + GenericWrite"
 
-  File "${SRCDIR_MEGASYNC}\swscale-8.dll"
-  AccessControl::SetFileOwner "$INSTDIR\swscale-8.dll" "$USERNAME"
-  AccessControl::GrantOnFile "$INSTDIR\swscale-8.dll" "$USERNAME" "GenericRead + GenericWrite"
-
-  File "${SRCDIR_MEGASYNC}\swresample-5.dll"
-  AccessControl::SetFileOwner "$INSTDIR\swresample-5.dll" "$USERNAME"
-  AccessControl::GrantOnFile "$INSTDIR\swresample-5.dll" "$USERNAME" "GenericRead + GenericWrite"
+  File "${SRCDIR_MEGASYNC}\swresample-6.dll"
+  AccessControl::SetFileOwner "$INSTDIR\swresample-6.dll" "$USERNAME"
+  AccessControl::GrantOnFile "$INSTDIR\swresample-6.dll" "$USERNAME" "GenericRead + GenericWrite"
 
 
 
@@ -1269,9 +1469,10 @@ modeselected:
   ${If} ${RunningX64}
     !define LIBRARY_X64
     DetailPrint "Install ShellExt 64"
-    File "/oname=$INSTDIR\ShellExtX64.msix" "${SRCDIR_MEGASHELLEXT_X64}\MEGAShellExt.msix"
-    AccessControl::SetFileOwner "$INSTDIR\ShellExtX64.msix" "$USERNAME"
-    AccessControl::GrantOnFile "$INSTDIR\ShellExtX64.msix" "$USERNAME" "GenericRead + GenericWrite"
+    ; Not "ShellExtX64.msix": see SparseInstallerName in SparsePackageManager.cpp.
+    File "/oname=$INSTDIR\MEGAShellExtX64.msix" "${SRCDIR_MEGASHELLEXT_X64}\MEGAShellExt.msix"
+    AccessControl::SetFileOwner "$INSTDIR\MEGAShellExtX64.msix" "$USERNAME"
+    AccessControl::GrantOnFile "$INSTDIR\MEGAShellExtX64.msix" "$USERNAME" "GenericRead + GenericWrite"
     !insertmacro InstallLib REGDLL NOTSHARED NOREBOOT_NOTPROTECTED "${SRCDIR_MEGASHELLEXT_X64}\MEGAShellExt.dll" "$INSTDIR\ShellExtX64.dll" "$INSTDIR"
     ${If} ${Errors}
         DetailPrint "Install ShellExt 64 failed"
@@ -1395,6 +1596,12 @@ Function un.onInit
     StrCpy $0 0
 cleanup_wait:
     Sleep 1000
+    ; Nothing is deleted through an installation folder that is a link to another location:
+    ; only the link is removed, below.
+    System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR")i.R1'
+    IntCmp $R1 -1 cleanup_done
+    IntOp $R1 $R1 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
+    IntCmp $R1 0 0 0 cleanup_done
     ClearErrors
     Delete "$INSTDIR\${UNINSTALLER_NAME}"
     IfErrors cleanup_retry cleanup_done
@@ -1402,7 +1609,13 @@ cleanup_retry:
     IntOp $0 $0 + 1
     IntCmp $0 10 cleanup_done cleanup_wait cleanup_wait
 cleanup_done:
-    RMDir /r "$INSTDIR"
+    ; Reparse-safe delete: $INSTDIR's parent can be user-writable, so an entry under it
+    ; is not guaranteed to be a plain directory. Never follow it with raw RMDir /r.
+    ; Nothing is left for the next reboot: what is still in use stays in place.
+    Push $R0
+    StrCpy $R0 "$INSTDIR"
+    Call un.RemoveTreeNoFollowNow
+    Pop $R0
     Quit
   ${EndIf}
   !insertmacro MULTIUSER_UNINIT
@@ -1428,43 +1641,58 @@ Function un.RemoveCommonCurrentUserReg
  
 Section Uninstall
   ExecDos::exec /DETAILED /DISABLEFSR "$WINDIR\System32\taskkill.exe /f /t /IM MEGASync.exe"
-  
+  ExecDos::exec /DETAILED /DISABLEFSR "$WINDIR\System32\taskkill.exe /f /t /IM MEGAupdater.exe"
+  ExecDos::exec /DETAILED /DISABLEFSR "$WINDIR\System32\taskkill.exe /f /t /IM mega-desktop-app-gfxworker.exe"
+
   Sleep 1000
-  
+
   ${UAC.CallFunctionAsUser} un.UninstallSyncs
-  Sleep 1000
+  ; "MEGAsync.exe /uninstall" (un.UninstallSyncs) internally retries removing the app data
+  ; folder up to 5 times, 500ms apart (main.cpp, kAppDataRemoveMaxRetries /
+  ; kAppDataRemoveRetryDelayMs), so wait at least that long (2500ms) here too.
+  Sleep 3000
 
   !insertmacro MUI_STARTMENU_GETFOLDER "Application" $ICONS_GROUP
-  Delete "$INSTDIR\${PRODUCT_NAME}.url"
 
-  ;Shell extension(s)
-  !define LIBRARY_COM
-  !define LIBRARY_SHELL_EXTENSION
-  !insertmacro UnInstallLib REGDLL NOTSHARED REBOOT_NOTPROTECTED "$INSTDIR\ShellExtX32.dll"
-  ${If} ${RunningX64}
-    !define LIBRARY_X64
-    !insertmacro UnInstallLib REGDLL NOTSHARED REBOOT_NOTPROTECTED "$INSTDIR\ShellExtX64.dll"
-    !undef LIBRARY_X64
-  ${EndIf}
-  !undef LIBRARY_COM
-  !undef LIBRARY_SHELL_EXTENSION
+  ; The files below are removed by name, from the installation folder and from subfolders of
+  ; it, so none of these folders may be a link to another location. The links found in the
+  ; installation folder are removed first, as links: what they point to is left untouched.
+  Push $R0
+  StrCpy $R0 "$INSTDIR"
+  Call un.RemoveLinksNoFollow
+  Pop $R0
+
+  ;Shell extension(s): unregistered in any case, their files removed from a real folder only
+  !insertmacro UnregisterInstalledShellExts
+
+  ; When the installation folder itself is a link, nothing is deleted through it: only the
+  ; link is removed, by un.RemoveTreeNoFollowNow below, and the rest (registry, shortcuts...)
+  ; is uninstalled as usual.
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR")i.r0'
+  IntCmp $0 -1 un_install_dir_not_reparse
+  IntOp $0 $0 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
+  IntCmp $0 0 un_install_dir_not_reparse
+    DetailPrint "The installation folder $INSTDIR is a link to another location: only the link is removed"
+    Goto un_install_dir_files_done
+  un_install_dir_not_reparse:
+
+  Delete "$INSTDIR\${PRODUCT_NAME}.url"
+  ; The website shortcut the Start menu entry opens, kept in the installation folder
+  Delete "$INSTDIR\MEGA Website.url"
+  Delete "$INSTDIR\MEGAShellExtX64.msix"
   Delete "$INSTDIR\ShellExtX64.msix"
   Delete "$INSTDIR\ShellExtX32.msix"
 
-  ;QT4 files
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\QtNetwork4.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\QtGui4.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\QtCore4.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\QtSvg4.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\QtXml4.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qgif4.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qico4.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qjpeg4.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qmng4.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qsvg4.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qtga4.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qtiff4.dll"
 
+
+  ; The libraries below are removed with UnInstallLib in REBOOT_NOTPROTECTED mode, the one
+  ; place where a deletion may still be left for the next reboot by path within $INSTDIR.
+  ; NSIS first moves a library that is in use to a temporary name and schedules that copy,
+  ; which no later installation reuses; only when it cannot be moved either does it schedule
+  ; the original path, which would then apply to the file a later installation puts at that
+  ; name. MEGAsync and MEGAupdater are killed above, so these libraries are normally not in
+  ; use at this point. NOREBOOT_NOTPROTECTED would leave such a file in place instead, as the
+  ; tree removal at the end does.
   ;QT5 files
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt5Core.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt5Gui.dll"
@@ -1479,6 +1707,67 @@ Section Uninstall
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\icudt54.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\icuin54.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\icuuc54.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\styles\qwindowsvistastyle.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\bearer\qgenericbearer.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\bearer\qnativewifibearer.dll"
+  
+  ;QT6 files
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6Core.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6Gui.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6LabsFolderListModel.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6Network.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6Qml.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6Widgets.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QmlMeta.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QmlModels.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QmlWorkerScript.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6Quick.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2Basic.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2BasicStyleImpl.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2FluentWinUI3StyleImpl.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2Fusion.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2FusionStyleImpl.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2Imagine.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2ImagineStyleImpl.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2Impl.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2Material.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2MaterialStyleImpl.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2Universal.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2UniversalStyleImpl.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickControls2WindowsStyleImpl.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickDialogs2.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickDialogs2QuickImpl.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickDialogs2Utils.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickEffects.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickLayouts.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickShapes.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickTemplates2.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6QuickWidgets.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6ShaderTools.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6StateMachine.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6Svg.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\Qt6OpenGL.dll"
+  
+  ;QT plugins (Qt 6, see installer\qt.conf)
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\iconengines\qsvgicon.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qgif.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qicns.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qico.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qjpeg.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qsvg.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qtga.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qtiff.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qwbmp.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\imageformats\qwebp.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\networkinformation\qnetworklistmanager.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\platforms\qwindows.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\styles\qmodernwindowsstyle.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\tls\qcertonlybackend.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\plugins\tls\qschannelbackend.dll"
+
+  ;QT plugins installed in $INSTDIR by previous versions (all-users installations auto-updated from 6.x keep them)
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\iconengines\qsvgicon.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qdds.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qgif.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qicns.dll"
@@ -1491,13 +1780,12 @@ Section Uninstall
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qtiff.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qwbmp.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\imageformats\qwebp.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\accessible\qtaccessiblecompatwidgets4.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\accessible\qtaccessiblewidgets4.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\iconengines\qsvgicon.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\platforms\qwindows.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\styles\qwindowsvistastyle.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\bearer\qgenericbearer.dll"
-  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\bearer\qnativewifibearer.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\styles\qmodernwindowsstyle.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\tls\qschannelbackend.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\tls\qcertonlybackend.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\networkinformation\qnetworklistmanager.dll"
+  
   Delete "$INSTDIR\leftbanner\*"
 
   ;VC++ Redistributable
@@ -1574,13 +1862,23 @@ Section Uninstall
   Delete "$INSTDIR\Resources_qml.rcc"
   Delete "$INSTDIR\qml.rcc"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\NSIS.Library.RegTool*.exe"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avcodec-62.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avformat-62.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avutil-60.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\swscale-9.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\swresample-6.dll"
+
+  ;Still remove old DLLs though we no longer produce them (non-VCPKG may still produce them)
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avcodec-61.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avformat-61.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avutil-59.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\swscale-8.dll"
+  !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\swresample-5.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avcodec-59.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avformat-59.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avutil-57.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\swscale-6.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\swresample-4.dll"
-
-  ;Still remove old DLLs though we no longer produce them (non-VCPKG may still produce them)
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avcodec-57.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avformat-57.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\avutil-55.dll"
@@ -1597,6 +1895,7 @@ Section Uninstall
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\libssl-3.dll"
   !insertmacro UnInstallLib DLL SHARED REBOOT_NOTPROTECTED "$INSTDIR\libcrypto-3.dll"
 
+  un_install_dir_files_done:
   !insertmacro GetUninstalledAppMode
   !insertmacro CheckHKLMUninstallInfo
   
@@ -1641,8 +1940,14 @@ continueRemoving:
     FindClose $R3
   un_obsolete_sweep_done:
 
-  ; Try to remove what is possible from the main uninstaller process
-  RMDir /r "$INSTDIR"
+  ; Try to remove what is possible from the main uninstaller process. Reparse-safe: never
+  ; follow a junction under $INSTDIR's (possibly user-writable) parent. This removal leaves
+  ; nothing for the next reboot: what is still in use stays in place. The UnInstallLib calls
+  ; above are the documented exception.
+  Push $R0
+  StrCpy $R0 "$INSTDIR"
+  Call un.RemoveTreeNoFollowNow
+  Pop $R0
 
   ; Run a temporary copy only for the final cleanup once this process exits
   InitPluginsDir

@@ -1,6 +1,6 @@
-import common 1.0
+import common
 
-import PasswordStrengthChecker 1.0
+import PasswordStrengthChecker
 
 PasswordInfoContentForm {
     id: root

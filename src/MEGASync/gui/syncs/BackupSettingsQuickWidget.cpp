@@ -3,6 +3,7 @@
 #include "BackupSettingsActions.h"
 #include "BackupSettingsModel.h"
 #include "QmlManager.h"
+#include "QmlModuleType.h"
 
 #include <QQmlEngine>
 
@@ -18,5 +19,5 @@ BackupSettingsQuickWidget::BackupSettingsQuickWidget(QWidget* parent):
                                                    actions->model());
     QmlManager::instance()->setRootContextProperty(QStringLiteral("backupSettingsAccess"), actions);
 
-    setSource(QString::fromUtf8("qrc:/settings/BackupSettings.qml"));
+    setSource(qmlModuleTypeUrl({QStringLiteral("settings"), QStringLiteral("BackupSettings")}));
 }

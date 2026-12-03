@@ -1271,24 +1271,11 @@ void TransfersModel::processStartTransfers(
         auto pending = std::exchange(transfersToStart, {});
 
         // First pass to remove duplicate transfers
-        // TODO: QT6 version:
-        // pending.removeIf(
-        //     [this](const auto& transfer)
-        //     {
-        //         return getRowByTransferTag(transfer->mTag) >= 0;
-        //     });
-        // QT5 version:
-        for (auto it = pending.begin(); it != pending.end();)
-        {
-            if (getRowByTransferTag((*it)->mTag) >= 0)
+        pending.removeIf(
+            [this](const auto& transfer)
             {
-                it = pending.erase(it);
-            }
-            else
-            {
-                ++it;
-            }
-        }
+                return getRowByTransferTag(transfer->mTag) >= 0;
+            });
 
         // Second pass to start transfers
         if (!pending.isEmpty())
@@ -1471,7 +1458,12 @@ void TransfersModel::getLinks(const QList<int> &rows)
 
         for (auto row : rows)
         {
+            // The row may no longer exist: transfers are removed while the caller holds rows
             auto d (getTransfer(row));
+            if (!d)
+            {
+                continue;
+            }
 
             std::unique_ptr<MegaNode> node(getNodeToOpenByRow(row));
 
@@ -1550,14 +1542,20 @@ void TransfersModel::openInMEGA(const QList<int> &rows)
 
 std::unique_ptr<MegaNode> TransfersModel::getNodeToOpenByRow(int row)
 {
+    // The row may no longer exist: transfers are removed while the caller holds rows
     auto d (getTransfer(row));
-    return d->getNode();
+    return d ? d->getNode() : nullptr;
 }
 
 //Returns the node if the parent node does not exist
 std::unique_ptr<MegaNode> TransfersModel::getParentNodeToOpenByRow(int row)
 {
     auto node = getNodeToOpenByRow(row);
+    if (!node)
+    {
+        return nullptr;
+    }
+
     std::unique_ptr<mega::MegaNode> parentNode(mMegaApi->getParentNode(node.get()));
     if(parentNode)
     {

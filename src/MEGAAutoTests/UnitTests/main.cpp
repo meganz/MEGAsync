@@ -33,7 +33,7 @@ int main(int argc, char* argv[])
 {
     qInstallMessageHandler(qtSilencedHandler);
 
-    // ScaleFactorManager (and other production code exercised by the tests)
+    // Production code exercised by the tests
     // dereferences Platform::getInstance(), which asserts unless the singleton
     // has been created. The real app does this in its own main(); mirror it
     // here so tests don't abort. Go through ensurePlatformCreated() rather than

@@ -3,12 +3,12 @@
 
 // These numbers are used in different build project scripts. Keep this in
 // mind if you want to change the format.
-#define VER_MAJOR 6
-#define VER_MINOR 7
-#define VER_MICRO 1
-#define VER_RC 0
+#define VER_MAJOR 7
+#define VER_MINOR 0
+#define VER_MICRO 0
+#define VER_RC 3
 // Format: "VER_MAJOR.VER_MINOR.VER_MICRO.VER_RC\0"
-#define VER_PRODUCTVERSION_STR "6.7.1.0\0"
+#define VER_PRODUCTVERSION_STR "7.0.0.3\0"
 #define VER_PRODUCTVERSION VER_MAJOR, VER_MINOR, VER_MICRO, VER_RC
 #define VER_FILEVERSION VER_MAJOR, VER_MINOR, VER_MICRO, VER_RC
 #define VER_FILEVERSION_CODE (VER_MAJOR * 10000 + VER_MINOR * 100 + VER_MICRO)
@@ -26,7 +26,7 @@
 #define VER_PRODUCTNAME_STR         "MEGAsync\0"
 
 /* SDK commit hash, 7 chars */
-#define VER_SDK_ID "8175560" // v10.21.1
+#define VER_SDK_ID "8576e53" // v10.23.0
 
 // clang-format off
 // Update scrips relying on this value if you move it
@@ -38,9 +38,10 @@
 //"- item n\n"
 //)
 #define VER_CHANGES_NOTES QT_TRANSLATE_NOOP("Preferences",                                         \
-"- New: capture, annotate and instantly share screenshots straight from your desktop.\n"           \
-"- Changing your password now asks you to confirm before applying the change.\n"                   \
-"- Bug fixes and performance improvements.\n"                                                      \
+"- Upgraded from Qt 5 to Qt 6.\n"                                                                  \
+"- The Download picker shows the Date added and Last modified columns again.\n"                    \
+"- Now requires Windows 10 version 1809 or later, or macOS 12 or later.\n"                         \
+"- Bug fixes, stability and security improvements.\n"                                              \
 )
 // clang-format on
 

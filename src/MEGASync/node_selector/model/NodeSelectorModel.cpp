@@ -86,7 +86,7 @@ void NodeRequester::requestNodeAndCreateChildren(NodeSelectorModelItem* item,
                 lockDataMutex(true);
                 auto childItems = item->createChildItems(std::move(childNodesFiltered));
                 lockDataMutex(false);
-                const auto childCount = childItems.size();
+                const auto childCount = static_cast<int>(childItems.size());
                 if (childCount > 0)
                 {
                     QMetaObject::invokeMethod(mModel,
@@ -214,7 +214,7 @@ void NodeRequester::appendRootItems(const QList<NodeSelectorModelItem*>& items)
                               "beginRootItemsInsertion",
                               Qt::BlockingQueuedConnection,
                               Q_ARG(int, firstRow),
-                              Q_ARG(int, firstRow + items.size() - 1));
+                              Q_ARG(int, firstRow + static_cast<int>(items.size()) - 1));
 
     {
         QMutexLocker d(&mDataMutex);
@@ -659,11 +659,12 @@ QList<QPointer<NodeSelectorModelItem>>
                                        NodeSelectorModelItem* parentItem)
 {
     lockDataMutex(true);
-    auto lastChild = parentItem->areChildrenInitialized() ? parentItem->getNumChildren() : 0;
+    auto lastChild =
+        parentItem->areChildrenInitialized() ? static_cast<int>(parentItem->getNumChildren()) : 0;
     auto childrenItem = parentItem->buildNodes(newNodes);
     lockDataMutex(false);
 
-    const auto childCount = childrenItem.size();
+    const auto childCount = static_cast<int>(childrenItem.size());
     if (childCount <= 0 || isAborted())
     {
         QMetaObject::invokeMethod(mModel,
@@ -2765,7 +2766,7 @@ MessageDialogInfo NodeSelectorModel::buildFailedRequestMessage(
     }
 
     const auto multipleRequest = failedHandles.size() > 1;
-    const auto nbFailedItems = failedHandles.size();
+    const auto nbFailedItems = static_cast<int>(failedHandles.size());
 
     auto failedNode = failedHandles.isEmpty() ?
                           std::unique_ptr<mega::MegaNode>() :
@@ -3040,7 +3041,7 @@ QVariant NodeSelectorModel::getIcon(const QModelIndex& index, NodeSelectorModelI
             // Keep the icon consistent with getUserText(): only inshare roots show the owner.
             if (showAccess(item->getNode().get()))
             {
-                return QVariant::fromValue<QPixmap>(item->getOwnerIcon());
+                return QVariant::fromValue<QIcon>(item->getOwnerIcon());
             }
             break;
         }
@@ -3282,12 +3283,16 @@ QModelIndex NodeSelectorModel::getIndexFromNode(const std::shared_ptr<mega::Mega
 
 void NodeSelectorModel::rootItemsLoaded()
 {
+    // Cleared first: endResetModel() invalidates the persistent indexes before it notifies
+    // anyone, so whatever a modelReset() listener queues belongs to the new root items.
+    mResetInProgress = false;
     endResetModel();
 }
 
 void NodeSelectorModel::addRootItems()
 {
     sendBlockUiSignal(true);
+    mResetInProgress = true;
     beginResetModel();
     createRootNodes();
 }

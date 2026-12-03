@@ -162,6 +162,35 @@ if [ ${build_cmake} -eq 1 ]; then
     # need to remove .prl leftovers from frameworks after macdeployqt
     find ${MSYNC_PREFIX}MEGAsync.app/Contents -type f -name "*.prl" -exec rm -f {} +
 
+    # MEGAsync does not link Qt6::Sql; macdeployqt still copies sqldrivers/ and emits warnings
+    # for plugins it can't resolve (Mimer, iODBC, PostgreSQL local paths). Drop the whole dir.
+    rm -rf ${MSYNC_PREFIX}MEGAsync.app/Contents/PlugIns/sqldrivers
+
+    # Thin fat Mach-O files (Qt frameworks/plugins copied from the universal Qt install)
+    # down to the target arch. App binaries built by cmake are already single-arch and are
+    # skipped by the fat-file check.
+    echo "Thinning bundled Qt to ${target_arch}-only"
+    thinned_count=0
+    find ${MSYNC_PREFIX}MEGAsync.app/Contents -type f 2>/dev/null | while read -r lib; do
+        archs=$(lipo -archs "$lib" 2>/dev/null) || continue
+        case "$archs" in
+            *\ *)
+                if echo "$archs" | grep -qw "$target_arch"; then
+                    lipo "$lib" -thin "$target_arch" -output "${lib}.thin" && mv "${lib}.thin" "$lib"
+                    thinned_count=$((thinned_count + 1))
+                fi
+                ;;
+        esac
+    done
+
+    # Sanity: main executable must be single-arch and match target_arch
+    main_archs=$(lipo -archs ${MSYNC_PREFIX}MEGAsync.app/Contents/MacOS/MEGAsync)
+    echo "MEGAsync executable archs: ${main_archs}"
+    if [ "${main_archs}" != "${target_arch}" ]; then
+        echo "ERROR: MEGAsync executable arch '${main_archs}' does not match target '${target_arch}'."
+        exit 1
+    fi
+
     # Generate symlinks file to recreate after update
     VER_MAJOR=$(grep -o -E '#define VER_MAJOR\s+(.*)' ../src/MEGASync/control/Version.h | grep -oE '\d+')
     VER_MINOR=$(grep -o -E '#define VER_MINOR\s+(.*)' ../src/MEGASync/control/Version.h | grep -oE '\d+')
@@ -174,9 +203,6 @@ if [ ${build_cmake} -eq 1 ]; then
     cd ${MSYNC_PREFIX}MEGAsync.app
     find . -type l -exec bash -c 'echo $(readlink "$0") ; echo "$0";' {} \; >> ./Contents/Resources/mega.links
     popd
- 
-    MEGASYNC_VERSION=`grep -o -E '#define VER_PRODUCTVERSION_STR\s+(.*)' ../src/MEGASync/control/Version.h | grep -oE '\d+\.\d+\.\d+'`
-    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $MEGASYNC_VERSION" "${MSYNC_PREFIX}$APP_NAME.app/Contents/Info.plist"
 
     for i in `otool -L ${MSYNC_PREFIX}MEGAsync.app/Contents/MacOS/mega-desktop-app-gfxworker | sed '1,2d' | awk '/libav|libsw/ {print $1}'`; do
         install_name_tool -change $i @executable_path/../Frameworks/`basename $i` ${MSYNC_PREFIX}MEGAsync.app/Contents/MacOS/mega-desktop-app-gfxworker; 

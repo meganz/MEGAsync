@@ -1,0 +1,30 @@
+Backport of qtbase 80ddc8dee6a05cd619085e29fc21ff92c4b877a8 (Imre Péntek,
+2026-07-04, Pick-to: 6.12 6.11 6.8):
+
+    Fix crash when fontconfig fallback pattern has no charset
+
+    QFontEngineMultiFontConfig::shouldLoadFontEngineForCharacter() passed
+    the address of an uninitialized FcCharSet* to FcPatternGetCharSet()
+    and then called FcCharSetHasChar() on it without checking the result.
+
+Applies unchanged to 6.8.4. See SNC-6955.
+
+diff --git a/src/gui/text/unix/qfontenginemultifontconfig.cpp b/src/gui/text/unix/qfontenginemultifontconfig.cpp
+index 6419a764f79f..f13943ff5835 100644
+--- a/src/gui/text/unix/qfontenginemultifontconfig.cpp
++++ b/src/gui/text/unix/qfontenginemultifontconfig.cpp
+@@ -25,9 +25,11 @@ bool QFontEngineMultiFontConfig::shouldLoadFontEngineForCharacter(int at, uint u
+     bool charSetHasChar = true;
+     FcPattern *matchPattern = getMatchPatternForFallback(at - 1);
+     if (matchPattern != nullptr) {
+-        FcCharSet *charSet;
+-        FcPatternGetCharSet(matchPattern, FC_CHARSET, 0, &charSet);
+-        charSetHasChar = FcCharSetHasChar(charSet, ucs4);
++        FcCharSet *charSet = nullptr;
++        if (FcPatternGetCharSet(matchPattern, FC_CHARSET, 0, &charSet) == FcResultMatch
++            && charSet != nullptr) {
++            charSetHasChar = FcCharSetHasChar(charSet, ucs4);
++        }
+     }
+ 
+     return charSetHasChar;

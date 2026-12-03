@@ -1,0 +1,110 @@
+Source: qt6-mega
+Section: Tools
+Priority: optional
+Maintainer: MEGA Linux Team <linux@mega.io>
+Build-Depends:  debhelper-compat (= 13),
+                curl,
+                cmake,
+                dh-exec,
+                libatspi2.0-dev, libb2-dev,
+                libdbus-1-dev,
+                libdouble-conversion-dev,
+                libdrm-dev [linux-any],
+                libegl-dev,
+                libegl1-mesa-dev,
+                libfontconfig-dev,
+                libfreetype-dev,
+                libgbm-dev [linux-any],
+                libgl-dev,
+                libgl1-mesa-dev,
+                libgles-dev,
+                libgles2-mesa-dev,
+                libglib2.0-dev,
+                libgtk-3-dev,
+                libharfbuzz-dev,
+                libicu-dev,
+                libinput-dev [linux-any],
+                libjpeg-dev,
+                libkrb5-dev,
+                liblttng-ust-dev [linux-any],
+                libmd4c-dev,
+                libmd4c-html0-dev,
+                libmtdev-dev [linux-any],
+                libpcre2-dev,
+                libpng-dev,
+                libproxy-dev,
+                libsctp-dev [linux-any],
+                libssl-dev,
+                libsystemd-dev [linux-any],
+                libts-dev,
+                libudev-dev [linux-any],
+                libvulkan-dev [linux-any],
+                libwayland-dev [linux-any],
+                libx11-dev,
+                libx11-xcb-dev,
+                libxcb-glx0-dev,
+                libxcb-icccm4-dev,
+                libxcb-image0-dev,
+                libxcb-keysyms1-dev,
+                libxcb-randr0-dev,
+                libxcb-render-util0-dev,
+                libxcb-render0-dev,
+                libxcb-shape0-dev,
+                libxcb-shm0-dev,
+                libxcb-sync-dev,
+                libxcb-util-dev,
+                libxcb-xfixes0-dev,
+                libxcb-xinerama0-dev,
+                libxcb-xinput-dev,
+                libxcb-xkb-dev,
+                libxcb1-dev,
+                libxcb-cursor-dev,
+                libxcb-cursor0,
+                libxext-dev,
+                libxfixes-dev,
+                libxi-dev,
+                libxkbcommon-dev,
+                libxkbcommon-x11-dev,
+                libxrender-dev,
+                libzstd-dev,
+                ninja-build,
+                pkg-config,
+                pkg-kde-tools (>= 0.15.17~),
+                wayland-protocols,
+                zlib1g-dev
+
+Package: qt6-mega
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         libxcb-image0,
+         libxcb-keysyms1,
+         libxcb-render-util0,
+         libxcb-shape0,
+         libxcb-xinerama0,
+         libxcb-cursor0,
+         libopengl-dev,
+         libgl1-mesa-dev,
+         libegl-dev,
+         libegl1-mesa-dev,
+         libgles-dev,
+         libgles2-mesa-dev,
+         libvulkan-dev,
+         libxkbcommon-dev,
+         libxkbcommon-x11-dev,
+         libwayland-dev,
+         wayland-protocols
+Description: Qt6 for megasync
+ Internal package used to build and ship megasync for distributions with older Qt versions.
+ Depends on the GL/EGL/GLES/Vulkan/XKB/Wayland dev headers because
+ downstream consumers (e.g. the SDK build) link against Qt6Gui, whose
+ CMake config re-checks the same EGL/GLESv2/Vulkan/XKB/Wayland dependencies
+ Qt itself was built with.
+
+Package: qt6-mega-dbg
+Architecture: any
+Section: debug
+Priority: optional
+Depends:
+    ${misc:Depends}
+Description: debugging symbols for qt6-mega

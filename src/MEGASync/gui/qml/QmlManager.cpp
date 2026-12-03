@@ -17,7 +17,9 @@
 #include "SyncErrors.h"
 #include "SyncInfo.h"
 
+#include <QCoreApplication>
 #include <QDataStream>
+#include <QDir>
 #include <QQmlContext>
 #include <QQueue>
 
@@ -33,8 +35,41 @@ QmlManager::QmlManager()
         }
     });
 
+#ifdef Q_OS_WINDOWS
+    removeApplicationDirImportPath();
+#endif
     registerCommonQmlElements();
 }
+
+#ifdef Q_OS_WINDOWS
+void QmlManager::removeApplicationDirImportPath()
+{
+    // Qt looks for QML modules in the application folder first, before <app>/qml where the Qt
+    // QML modules are deployed. Windows all-users installations auto-updated from 6.x keep the
+    // Qt 5 QML modules there (QtQuick, QtQml...: the unelevated update cannot delete them), and
+    // their qmldir files would shadow the Qt 6 ones and break every QML dialog. No QML module is
+    // deployed in the application folder (the app modules are embedded under qrc:/qt/qml), so
+    // it does not need to be an import path.
+    const QString appDirPath = QDir(QCoreApplication::applicationDirPath()).canonicalPath();
+    if (appDirPath.isEmpty())
+    {
+        return;
+    }
+
+    QStringList importPaths = mEngine->importPathList();
+    const auto removed = importPaths.removeIf(
+        [&appDirPath](const QString& path)
+        {
+            return QDir(path).canonicalPath() == appDirPath;
+        });
+    if (removed > 0)
+    {
+        mEngine->setImportPathList(importPaths);
+        const QString message = QString::fromUtf8("QML import path removed: ") + appDirPath;
+        ::mega::MegaApi::log(::mega::MegaApi::LOG_LEVEL_DEBUG, message.toUtf8().constData());
+    }
+}
+#endif
 
 std::shared_ptr<QmlManager> QmlManager::instance()
 {
@@ -50,9 +85,9 @@ void QmlManager::finish()
 
 void QmlManager::registerCommonQmlElements()
 {
-    mEngine->addImportPath(QString::fromUtf8("qrc:/"));
-
-    qRegisterMetaTypeStreamOperators<QQueue<QString>>("QQueueQString");
+    // The QML modules are linked into the executable via qt_add_qml_module and
+    // self-register under Qt's built-in qrc:/qt/qml import path, so no manual
+    // import path is required here.
 
     qmlRegisterUncreatableMetaObject(ApiEnums::staticMetaObject, "ApiEnums", 1, 0, "ApiEnums",
                                      QString::fromUtf8("Cannot create ApiEnums in QML"));

@@ -237,8 +237,7 @@ TEST_CASE_METHOD(ScreenCaptureDetectorTests, "isSharedDirectory() ignores path s
 
 // Not covered here: platformCaptureDirectories(). It reaches
 // Platform::getInstance(), which needs more application setup than this harness
-// provides and segfaults inside it -- the same way the pre-existing
-// ScaleFactorManager cases in this suite do. Its normalization is exercised
+// provides and segfaults inside it. Its normalization is exercised
 // indirectly by the isSharedDirectory() spelling cases above, which assert the
 // property that normalization exists to guarantee.
 

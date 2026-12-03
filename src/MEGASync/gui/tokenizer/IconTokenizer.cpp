@@ -169,13 +169,16 @@ std::optional<QPixmap> IconTokenizer::changePixmapToGradient(const QPixmap& pixm
     QPixmap out = pixmap;
     QPainter painter(&out);
 
+    // The painter works in logical coordinates, so use the device-independent size.
+    const QRectF rect(QPointF(), out.deviceIndependentSize());
+
     // Bottom-to-top gradient: start (fromColor) at bottom, end (toColor) at top.
-    QLinearGradient gradient(0, out.rect().height(), 0, 0);
+    QLinearGradient gradient(0, rect.height(), 0, 0);
     gradient.setColorAt(0.0, fromColor);
     gradient.setColorAt(1.0, toColor);
 
     painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    painter.fillRect(out.rect(), gradient);
+    painter.fillRect(rect, gradient);
     painter.end();
 
     return out;

@@ -17,11 +17,11 @@
 #include <Shlobj.h>
 #include <Shlwapi.h>
 
+#include <private/qguiapplication_p.h>
 #include <QHostInfo>
 #include <QOperatingSystemVersion>
 #include <QScreen>
 #include <QSettings>
-#include <QtPlatformHeaders/QWindowsWindowFunctions>
 
 #include <comdef.h>
 #include <dpapi.h>
@@ -58,6 +58,35 @@ constexpr HRESULT kTaskFolderAlreadyExists =
 // watched or resolved (see getScreenshotsLocation()). Slow on purpose: the
 // lock that defers it lasts for as long as the Snipping Tool runs.
 constexpr int SCREENSHOTS_LOCATION_RETRY_MS = 30000;
+
+// Opens a file or folder to read and change its permissions. A link at `nativePath` (junction,
+// symbolic link, mount point) is refused, not followed: the change can then never reach an
+// item outside the folder being repaired, even one that replaced the path after the caller
+// looked at it. INVALID_HANDLE_VALUE when the item cannot be opened for that or is a link.
+HANDLE openForPermissionChange(const std::wstring& nativePath)
+{
+    const HANDLE handle = CreateFileW(nativePath.c_str(),
+                                      READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                      nullptr,
+                                      OPEN_EXISTING,
+                                      FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+                                      nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return handle;
+    }
+
+    FILE_ATTRIBUTE_TAG_INFO tagInfo{};
+    if (!GetFileInformationByHandleEx(handle, FileAttributeTagInfo, &tagInfo, sizeof(tagInfo)) ||
+        (tagInfo.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+    {
+        CloseHandle(handle);
+        return INVALID_HANDLE_VALUE;
+    }
+    return handle;
+}
+
 // Right after the Snipping Tool exits, the hive it held is released within
 // moments, though not always by the time the exit is signalled. Asked again at
 // this pace for a few seconds before falling back to the slow retry.
@@ -80,8 +109,15 @@ void PlatformImplementation::initialize(int, char *[])
                 std::make_shared<RecursiveShellNotifier>(baseNotifier)
                 );
 
-    //In order to show dialogs when the application is inactive (for example, from the webclient)
-    QWindowsWindowFunctions::setWindowActivationBehavior(QWindowsWindowFunctions::AlwaysActivateWindow);
+    // In order to show dialogs when the application is inactive (for example, from the webclient)
+    // Note: QNativeInterface::Private::QWindowsApplication is a private Qt interface with no
+    // binary/source compatibility guarantee, so re-verify it still exists/behaves the same when
+    // bumping the Qt version.
+    using QWindowsApplication = QNativeInterface::Private::QWindowsApplication;
+    if (auto* winApp = qGuiApp->nativeInterface<QWindowsApplication>())
+    {
+        winApp->setWindowActivationBehavior(QWindowsApplication::AlwaysActivateWindow);
+    }
 
     watcher = new WinThemeWatcher(this);
 
@@ -579,14 +615,11 @@ void PlatformImplementation::applyCurrentThemeOnCurrentDialogFrame(QWindow* wind
     }
 }
 
-void PlatformImplementation::raiseToForeground(QWidget* widget)
+namespace
 {
-    if (widget == nullptr)
-    {
-        return;
-    }
 
-    auto* hwnd = reinterpret_cast<HWND>(widget->winId());
+void raiseHwndToForeground(HWND hwnd)
+{
     if (hwnd == nullptr)
     {
         return;
@@ -597,9 +630,14 @@ void PlatformImplementation::raiseToForeground(QWidget* widget)
     // the taskbar button. Qt5 used to force the activation; Qt6 no longer does. Attaching our
     // input queue to the current foreground thread makes Windows treat the call as coming from
     // the active app, so the foreground change is allowed.
-    const DWORD foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+    // Not if the foreground app is not responding: with the input queues attached, the calls
+    // below would wait for it, freezing our GUI thread. The plain calls are still made, and at
+    // worst only flash the taskbar button.
+    const HWND foregroundWindow = GetForegroundWindow();
+    const DWORD foregroundThread = GetWindowThreadProcessId(foregroundWindow, nullptr);
     const DWORD currentThread = GetCurrentThreadId();
     const bool attached = foregroundThread != 0 && foregroundThread != currentThread &&
+                          !IsHungAppWindow(foregroundWindow) &&
                           AttachThreadInput(currentThread, foregroundThread, TRUE);
 
     BringWindowToTop(hwnd);
@@ -612,8 +650,33 @@ void PlatformImplementation::raiseToForeground(QWidget* widget)
     }
 }
 
+} // namespace
+
+void PlatformImplementation::raiseToForeground(QWidget* widget)
+{
+    if (widget == nullptr)
+    {
+        return;
+    }
+
+    raiseHwndToForeground(reinterpret_cast<HWND>(widget->winId()));
+}
+
+void PlatformImplementation::raiseToForeground(QWindow* window)
+{
+    if (window == nullptr)
+    {
+        return;
+    }
+
+    raiseHwndToForeground(reinterpret_cast<HWND>(window->winId()));
+}
+
 void PlatformImplementation::setRenderingBackend() const
 {
+    // No Qt::AA_ShareOpenGLContexts: it only matters when Qt Quick renders with OpenGL (Direct3D 11
+    // by default here), and it makes Qt create an OpenGL context at every start, which loads the
+    // OpenGL driver, or opengl32sw.dll where there is none.
     auto qtOpengl = qEnvironmentVariable("QT_OPENGL");
     if (!qtOpengl.isEmpty())
     {
@@ -622,33 +685,6 @@ void PlatformImplementation::setRenderingBackend() const
                          .arg(qtOpengl)
                          .toUtf8()
                          .constData());
-    }
-    else
-    {
-        // Default to ANGLE to mitigate driver issues
-        MegaApi::log(MegaApi::LOG_LEVEL_INFO, "Setting QT_OPENGL value to \"angle\"");
-        qputenv("QT_OPENGL", "angle");
-
-        auto qtAnglePlatform = qEnvironmentVariable("QT_ANGLE_PLATFORM");
-        if (!qtAnglePlatform.isEmpty())
-        {
-            MegaApi::log(MegaApi::LOG_LEVEL_INFO,
-                         QString::fromUtf8("Using system QT_ANGLE_PLATFORM value: %1")
-                             .arg(qtAnglePlatform)
-                             .toUtf8()
-                             .constData());
-        }
-        else
-        {
-            // Default to WARP
-            MegaApi::log(MegaApi::LOG_LEVEL_INFO, "Setting QT_ANGLE_PLATFORM value to \"warp\"");
-            qputenv("QT_ANGLE_PLATFORM", "warp");
-        }
-
-        QCoreApplication::setAttribute(Qt::AA_UseOpenGLES);
-
-        // Improve QtQuickWidget compatibility
-        QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     }
 }
 
@@ -807,7 +843,13 @@ void PlatformImplementation::disableContextMenu(bool isDisabled)
 
 bool PlatformImplementation::makePubliclyReadable(const QString& fileName)
 {
-    auto winFilename = (LPTSTR)fileName.utf16();
+    const std::wstring nativePath(WindowsFileAttributePath::prepare(fileName).toStdWString());
+    const HANDLE handle = openForPermissionChange(nativePath);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return false;
+    }
+
     bool result = false;
     PACL pOldDACL = NULL, pNewDACL = NULL;
     PSECURITY_DESCRIPTOR pSD = NULL;
@@ -820,12 +862,24 @@ bool PlatformImplementation::makePubliclyReadable(const QString& fileName)
     ea.grfInheritance = NO_INHERITANCE;
     ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
     ea.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
-    if (winFilename
-            && (GetNamedSecurityInfo(winFilename, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, &pOldDACL, NULL, &pSD) == ERROR_SUCCESS)
-            && (ea.Trustee.ptstrName = (LPWSTR)LocalAlloc(LMEM_FIXED, sidSize))
-            && CreateWellKnownSid(WinBuiltinUsersSid, NULL, ea.Trustee.ptstrName, &sidSize)
-            && (SetEntriesInAcl(1, &ea, pOldDACL, &pNewDACL) == ERROR_SUCCESS)
-            && (SetNamedSecurityInfo(winFilename, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, pNewDACL, NULL) == ERROR_SUCCESS))
+    if ((GetSecurityInfo(handle,
+                         SE_FILE_OBJECT,
+                         DACL_SECURITY_INFORMATION,
+                         NULL,
+                         NULL,
+                         &pOldDACL,
+                         NULL,
+                         &pSD) == ERROR_SUCCESS) &&
+        (ea.Trustee.ptstrName = (LPWSTR)LocalAlloc(LMEM_FIXED, sidSize)) &&
+        CreateWellKnownSid(WinBuiltinUsersSid, NULL, ea.Trustee.ptstrName, &sidSize) &&
+        (SetEntriesInAcl(1, &ea, pOldDACL, &pNewDACL) == ERROR_SUCCESS) &&
+        (SetSecurityInfo(handle,
+                         SE_FILE_OBJECT,
+                         DACL_SECURITY_INFORMATION,
+                         NULL,
+                         NULL,
+                         pNewDACL,
+                         NULL) == ERROR_SUCCESS))
     {
         result = true;
     }
@@ -842,7 +896,98 @@ bool PlatformImplementation::makePubliclyReadable(const QString& fileName)
     {
         LocalFree((HLOCAL) pNewDACL);
     }
+    CloseHandle(handle);
     return result;
+}
+
+bool PlatformImplementation::inheritParentPermissions(const QString& path)
+{
+    // Empty and unprotected: only the entries inherited from the parent remain
+    ACL emptyAcl;
+    if (!InitializeAcl(&emptyAcl, sizeof(emptyAcl), ACL_REVISION))
+    {
+        return false;
+    }
+
+    const std::wstring nativePath(WindowsFileAttributePath::prepare(path).toStdWString());
+    const HANDLE handle = openForPermissionChange(nativePath);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return false;
+    }
+
+    const bool reset =
+        SetSecurityInfo(handle,
+                        SE_FILE_OBJECT,
+                        DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
+                        nullptr,
+                        nullptr,
+                        &emptyAcl,
+                        nullptr) == ERROR_SUCCESS;
+    CloseHandle(handle);
+    return reset;
+}
+
+QStringList PlatformImplementation::registeredInstallationFolders()
+{
+    // The installer writes UninstallString as "<installation>\<uninstaller>": under the user's
+    // key for a per-user installation, under the machine's for an all-users one. It is a 32-bit
+    // program, so on 64-bit Windows the machine's entry lives in the 32-bit view: both are read.
+    // RegGetValueW only reads: QSettings would create the key where it is missing.
+    const std::wstring subKey(QString(kWindowsUninstallRegSubKey).toStdWString());
+    QStringList folders;
+    const auto addFolderOf = [&folders, &subKey](HKEY root, DWORD view)
+    {
+        const DWORD flags = RRF_RT_REG_SZ | view;
+        DWORD size = 0;
+        if (RegGetValueW(root,
+                         subKey.c_str(),
+                         L"UninstallString",
+                         flags,
+                         nullptr,
+                         nullptr,
+                         &size) != ERROR_SUCCESS ||
+            size < sizeof(wchar_t))
+        {
+            return;
+        }
+        std::wstring value(size / sizeof(wchar_t), L'\0');
+        if (RegGetValueW(root,
+                         subKey.c_str(),
+                         L"UninstallString",
+                         flags,
+                         nullptr,
+                         value.data(),
+                         &size) != ERROR_SUCCESS)
+        {
+            return;
+        }
+        // Up to the terminator, which the size includes
+        value.resize(wcsnlen(value.c_str(), value.size()));
+
+        QString uninstaller(QString::fromStdWString(value));
+        uninstaller.remove(QLatin1Char('"'));
+        if (!uninstaller.isEmpty())
+        {
+            folders.append(QFileInfo(uninstaller).absolutePath());
+        }
+    };
+    addFolderOf(HKEY_CURRENT_USER, 0);
+    addFolderOf(HKEY_LOCAL_MACHINE, RRF_SUBKEY_WOW6432KEY);
+    addFolderOf(HKEY_LOCAL_MACHINE, RRF_SUBKEY_WOW6464KEY);
+    return folders;
+}
+
+QString PlatformImplementation::defaultPerUserInstallationFolder()
+{
+    // As the installers build it: the local application data folder, then MEGAsync
+    wchar_t localAppData[MAX_PATH + 1] = {};
+    if (!SHGetSpecialFolderPathW(nullptr, localAppData, CSIDL_LOCAL_APPDATA, FALSE))
+    {
+        return QString();
+    }
+    return QDir::fromNativeSeparators(QString::fromWCharArray(localAppData)) +
+           QLatin1String("/MEGAsync");
 }
 
 bool PlatformImplementation::setHidden(const QString& path)
@@ -1304,13 +1449,13 @@ bool PlatformImplementation::loadThemeResource(const QString& theme)
         QResource::unregisterResource(currentTheme);
     }
 
-    QStringList rccFiles =
-        QStringList()
-        << QCoreApplication::applicationDirPath() + QString::fromUtf8("/Resources_common.rcc")
-        << QCoreApplication::applicationDirPath() + QString::fromUtf8("/Resources_qml.rcc")
-        << QCoreApplication::applicationDirPath() + QString::fromUtf8("/qml.rcc")
-        << QCoreApplication::applicationDirPath() +
-               QString::fromUtf8("/Resources_%1.rcc").arg(theme.toLower());
+    QStringList rccFiles = QStringList()
+                           << QCoreApplication::applicationDirPath() +
+                                  QString::fromUtf8("/Resources_common.rcc")
+                           << QCoreApplication::applicationDirPath() +
+                                  QString::fromUtf8("/Resources_qml.rcc")
+                           << QCoreApplication::applicationDirPath() +
+                                  QString::fromUtf8("/Resources_%1.rcc").arg(theme.toLower());
 
     bool allLoaded = loadRccResources(rccFiles);
 
@@ -1785,8 +1930,6 @@ QString PlatformImplementation::getDeviceName()
 
 void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, int* posx, int* posy)
 {
-    int xSign = 1;
-    int ySign = 1;
     QPoint position;
     QRect screenGeometry;
 
@@ -1817,18 +1960,6 @@ void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, i
             }
 
             logInfoDialogCoordinates("screenGeometry 2", screenGeometry, otherInfo);
-        }
-        else
-        {
-            if (screenGeometry.y() < 0)
-            {
-                ySign = -1;
-            }
-
-            if (screenGeometry.x() < 0)
-            {
-                xSign = -1;
-            }
         }
 
         QRect totalGeometry = QGuiApplication::primaryScreen()->geometry();
@@ -1888,7 +2019,7 @@ void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, i
 
         }
 
-        if (position.x() * xSign > (screenGeometry.right() / 2) * xSign)
+        if (position.x() > screenGeometry.center().x())
         {
             *posx = screenGeometry.right() - rect.width() - 2;
         }
@@ -1897,7 +2028,7 @@ void PlatformImplementation::calculateInfoDialogCoordinates(const QRect& rect, i
             *posx = screenGeometry.left() + 2;
         }
 
-        if (position.y() * ySign > (screenGeometry.bottom() / 2) * ySign)
+        if (position.y() > screenGeometry.center().y())
         {
             *posy = screenGeometry.bottom() - rect.height() - 2;
         }

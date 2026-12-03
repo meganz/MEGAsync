@@ -24,6 +24,10 @@ class DownloadNodeSelector: public FilePickerNodeSelector
 public:
     explicit DownloadNodeSelector(QWidget* parent = 0);
 
+protected:
+    // Unlike the other pickers, Download lists files, so it keeps the date columns.
+    void configureTypeSpecificColumns(NodeSelectorTreeViewWidget* widget) override;
+
 private:
     void onOkButtonClicked() override;
 };
