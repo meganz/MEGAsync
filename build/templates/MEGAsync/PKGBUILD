@@ -21,7 +21,7 @@
 
 # Maintainer: MEGA Linux Team <linux@mega.io>
 
-# Note on qt6 and Wayland: starting with qt 6.10, Wayland client support is integrated with qt6-base, so no need to install qt6-wayland anymore.
+# Note on qt6 and Wayland: since qt 6.10, Wayland client support is part of qt6-base. qt6-wayland only adds extras, such as the Adwaita window decorations used on GNOME.
 
 pkgname=megasync
 pkgver=MEGASYNC_VERSION
@@ -32,11 +32,11 @@ arch=('x86_64')
 url="https://mega.io/desktop"
 license=() #TODO
 groups=()
-depends=(qt6-base qt6-declarative qt6-svg qt6-scxml qt6-imageformats)
-makedepends=(unzip zip tar cmake python3 autoconf automake autoconf-archive nasm qt6-base qt6-svg qt6-declarative qt6-tools qt6-scxml qt6-wayland)
+depends=('qt6-base>=6.10' qt6-declarative qt6-svg qt6-scxml qt6-imageformats)
+makedepends=(unzip zip tar cmake python3 autoconf automake autoconf-archive nasm 'qt6-base>=6.10' qt6-svg qt6-declarative qt6-tools qt6-scxml)
 checkdepends=()
 optdepends=(
-  'qt6-wayland<6.10: Wayland platform support (for Qt < 6.10 only)'
+  'qt6-wayland: Adwaita-style window decorations on GNOME Wayland'
   'xdg-desktop-portal: follow the desktop color scheme (using dbus)'
   'glib2: follow the desktop color scheme (using gsettings)'
   'nautilus-megasync: integration with nautilus'
