@@ -245,6 +245,11 @@ endif()
 # Copy GFX worker if needed
 if(TARGET gfxworker)
     set_target_properties(gfxworker PROPERTIES OUTPUT_NAME "mega-desktop-app-gfxworker")
+    if (UNIX AND NOT APPLE)
+        # Same as for MEGAsync above: the worker loads the system libtiff, which would
+        # otherwise be bound to our bundled libjpeg-turbo, zlib, zstd, libdeflate and WebP.
+        target_link_options(gfxworker PRIVATE LINKER:--exclude-libs,ALL)
+    endif()
     add_custom_command(
         TARGET MEGAsync POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:gfxworker> $<TARGET_FILE_DIR:MEGAsync>
