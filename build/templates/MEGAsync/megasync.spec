@@ -425,7 +425,7 @@ KEY
     fi
 fi
 
-sysctl -p /etc/sysctl.d/99-megasync-inotify-limit.conf
+sysctl -p /etc/sysctl.d/99-megasync-inotify-limit.conf || true
 
 ### END of POSTINST
 

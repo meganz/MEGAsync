@@ -78,11 +78,11 @@ KEY
 pacman-key --init  || true
 pacman-key --lsign-key B01C811880480C854C73EC7E1A664B787094A482
 
-sysctl -p /etc/sysctl.d/99-megasync-inotify-limit.conf
+sysctl -p /etc/sysctl.d/99-megasync-inotify-limit.conf || true
 
-/bin/touch --no-create /usr/share/icons/hicolor &>/dev/null
-/bin/touch --no-create /usr/share/icons/ubuntu-mono-dark &>/dev/null
-/usr/bin/gtk-update-icon-cache /usr/share/icons/* &>/dev/null
+/bin/touch --no-create /usr/share/icons/hicolor &>/dev/null || true
+/bin/touch --no-create /usr/share/icons/ubuntu-mono-dark &>/dev/null || true
+/usr/bin/gtk-update-icon-cache /usr/share/icons/* &>/dev/null || true
 }
 
 pre_upgrade() {
@@ -100,9 +100,9 @@ su -c 'timeout 1 megasync --send-uninstall-event' $username 2> /dev/null || true
 }
 
 post_remove() {
-/bin/touch --no-create /usr/share/icons/hicolor &>/dev/null
-/bin/touch --no-create /usr/share/icons/ubuntu-mono-dark &>/dev/null
-/usr/bin/gtk-update-icon-cache /usr/share/icons/* &>/dev/null
+/bin/touch --no-create /usr/share/icons/hicolor &>/dev/null || true
+/bin/touch --no-create /usr/share/icons/ubuntu-mono-dark &>/dev/null || true
+/usr/bin/gtk-update-icon-cache /usr/share/icons/* &>/dev/null || true
 }
 
 post_upgrade() {
@@ -190,11 +190,11 @@ pacman-key --lsign-key B01C811880480C854C73EC7E1A664B787094A482
 
 fi
 
-sysctl -p /etc/sysctl.d/99-megasync-inotify-limit.conf
+sysctl -p /etc/sysctl.d/99-megasync-inotify-limit.conf || true
 
-/bin/touch --no-create /usr/share/icons/hicolor &>/dev/null
-/bin/touch --no-create /usr/share/icons/ubuntu-mono-dark &>/dev/null
-/usr/bin/gtk-update-icon-cache /usr/share/icons/* &>/dev/null
+/bin/touch --no-create /usr/share/icons/hicolor &>/dev/null || true
+/bin/touch --no-create /usr/share/icons/ubuntu-mono-dark &>/dev/null || true
+/usr/bin/gtk-update-icon-cache /usr/share/icons/* &>/dev/null || true
 
 killall -s SIGUSR2 megasync 2> /dev/null || true
 }
