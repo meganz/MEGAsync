@@ -149,7 +149,7 @@ fi
 # GL is Windows-only, so this is a build-time choice. -egl (kept below) is
 # required for the GLES/EGL path.
 case "`uname -m`" in
-  aarch64|arm64|armv7l|armv7*|armv8*|armhf)
+  aarch64|arm64|armv6*|armv7l|armv7*|armv8*|armhf)
     OPENGL_OPT=es2
     ;;
   *)
@@ -157,6 +157,21 @@ case "`uname -m`" in
     ;;
 esac
 echo "OpenGL backend: -opengl $OPENGL_OPT (`uname -m`)"
+
+# Qt Quick 3D does not build for ARMv6 (Raspbian armhf): its bundled OpenXR
+# loader has no ABI string for that architecture and stops with
+# '#error "No architecture string known!"'. Skip it there, together with the
+# other modules the app does not need: Qt Quick Effect Maker (a design tool),
+# Qt Language Server (only used by qmlls) and Qt Quick Timeline. The other
+# architectures keep building them so that their Qt does not change.
+ARMV6_SKIPPED=",qtlanguageserver,qtquickeffectmaker,qtquick3d,qtquicktimeline"
+EXTRA_SUBMODULES="$ARMV6_SKIPPED"
+EXTRA_SKIP=""
+if echo | "$CXX_BIN" -dM -E -x c++ - 2>/dev/null | grep -q '__ARM_ARCH 6$'; then
+  echo "ARMv6 target detected: skipping$ARMV6_SKIPPED"
+  EXTRA_SUBMODULES=""
+  EXTRA_SKIP="$ARMV6_SKIPPED"
+fi
 
 echo "CONFIGURE ... "
 ../src/configure --prefix=$TARGET_DIR/opt/mega \
@@ -175,8 +190,8 @@ echo "CONFIGURE ... "
   -disable-deprecated-up-to 0x060804 \
   -opensource -confirm-license \
   -nomake examples -nomake tests \
-  -submodules qtbase,qtimageformats,qtshadertools,qtsvg,qtdeclarative,qtnetworkauth,qtscxml,qttools,qttranslations,qtwayland,qtlanguageserver,qtquickeffectmaker,qtquick3d,qtquicktimeline \
-  -skip qtmultimedia,qt3d,qtactiveqt,qtcharts,qtcoap,qtconnectivity,qtdatavis3d,qtgraphs,qtwebsockets,qtserialport,qtpositioning,qtlocation,qtwebengine,qtdoc,qtgrpc,qtlottie,qtmqtt,qtopcua,qtquick3dphysics,qtremoteobjects,qtsensors,qtserialbus,qtspeech,qtvirtualkeyboard,qtwebchannel,qtwebview \
+  -submodules qtbase,qtimageformats,qtshadertools,qtsvg,qtdeclarative,qtnetworkauth,qtscxml,qttools,qttranslations,qtwayland$EXTRA_SUBMODULES \
+  -skip qtmultimedia,qt3d,qtactiveqt,qtcharts,qtcoap,qtconnectivity,qtdatavis3d,qtgraphs,qtwebsockets,qtserialport,qtpositioning,qtlocation,qtwebengine,qtdoc,qtgrpc,qtlottie,qtmqtt,qtopcua,qtquick3dphysics,qtremoteobjects,qtsensors,qtserialbus,qtspeech,qtvirtualkeyboard,qtwebchannel,qtwebview$EXTRA_SKIP \
   -xcb \
   -ssl -fontconfig
 
