@@ -27,6 +27,13 @@ elseif (APPLE)
 else()
     qt_add_executable(MEGAsync)
     set_target_properties(MEGAsync PROPERTIES OUTPUT_NAME "megasync")
+    # Keep the symbols of the statically linked third-party libraries (libjpeg-turbo,
+    # zlib, libpng, FreeType, OpenSSL, curl...) out of the dynamic symbol table.
+    # Symbols exported by the executable take precedence over those of shared
+    # libraries, so the system Qt libraries and plugins would otherwise be bound to
+    # our bundled copies. When the versions differ this crashes (e.g. Qt's JPEG
+    # plugin built against libjpeg.so.8 calling into our libjpeg API 62).
+    target_link_options(MEGAsync PRIVATE LINKER:--exclude-libs,ALL)
 endif()
 
 set(MEGA_DESKTOP_APP_HEADERS
@@ -238,6 +245,11 @@ endif()
 # Copy GFX worker if needed
 if(TARGET gfxworker)
     set_target_properties(gfxworker PROPERTIES OUTPUT_NAME "mega-desktop-app-gfxworker")
+    if (UNIX AND NOT APPLE)
+        # Same as for MEGAsync above: the worker loads the system libtiff, which would
+        # otherwise be bound to our bundled libjpeg-turbo, zlib, zstd, libdeflate and WebP.
+        target_link_options(gfxworker PRIVATE LINKER:--exclude-libs,ALL)
+    endif()
     add_custom_command(
         TARGET MEGAsync POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:gfxworker> $<TARGET_FILE_DIR:MEGAsync>
