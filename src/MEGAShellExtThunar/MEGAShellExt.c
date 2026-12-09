@@ -399,12 +399,6 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
         else
         {
             state = mega_ext_client_get_path_state(mega_ext, path, 1);
-            if (state == RESPONSE_DEFAULT)
-            {
-                char canonical[PATH_MAX];
-                expanselocalpath(path, canonical);
-                state = mega_ext_client_get_path_state(mega_ext, canonical, 1);
-            }
         }
         g_free(path);
 
@@ -702,13 +696,7 @@ static GList* mega_ext_get_folder_actions(ThunarxMenuProvider* provider,
     }
     else
     {
-        state = mega_ext_client_get_path_state(mega_ext, path, 0);
-        if (state == RESPONSE_DEFAULT)
-        {
-            char canonical[PATH_MAX];
-            expanselocalpath(path, canonical);
-            state = mega_ext_client_get_path_state(mega_ext, canonical, 0);
-        }
+        state = mega_ext_client_get_path_state(mega_ext, path, 1);
     }
     g_free(path);
 
