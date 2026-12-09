@@ -69,7 +69,7 @@ static const gchar *file_state_to_str(FileState state)
 }
 
 // received path from notify server with the path to item which state was changed
-void mega_ext_on_item_changed(MEGAExt *mega_ext, const gchar *path)
+void mega_ext_on_item_changed(G_GNUC_UNUSED MEGAExt* mega_ext, const gchar* path)
 {
     GFile *f;
     f = g_file_new_for_path(path);
@@ -79,12 +79,17 @@ void mega_ext_on_item_changed(MEGAExt *mega_ext, const gchar *path)
     }
 
     NautilusFileInfo *file = nautilus_file_info_lookup(f);
+    g_object_unref(f);
     if (!file) {
         g_debug("No NautilusFileInfo found for %s!", path);
         return;
     }
     g_debug("Item changed: %s", path);
-    nautilus_info_provider_update_file_info((NautilusInfoProvider*)mega_ext, file, (void*)1, (void*)1);
+    // Let Nautilus drop the current emblems and query the providers again in its own cycle.
+    // Since Nautilus 51 the emblems added outside of that cycle are not replaced, and
+    // invalidating from mega_ext_update_file_info() removes the emblem it has just added.
+    nautilus_file_info_invalidate_extension_info(file);
+    g_object_unref(file);
 }
 
 // user clicked on "Upload to MEGA" menu item
@@ -701,8 +706,6 @@ static NautilusOperationResult mega_ext_update_file_info(NautilusInfoProvider *p
         default:
             break;
     }
-    // invalidate current emblems.
-    nautilus_file_info_invalidate_extension_info(file);
     return NAUTILUS_OPERATION_COMPLETE;
 }
 
