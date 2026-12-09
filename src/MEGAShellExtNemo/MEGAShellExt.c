@@ -390,12 +390,6 @@ static GList *mega_ext_get_file_items(NemoMenuProvider *provider, G_GNUC_UNUSED 
         else
         {
             state = mega_ext_client_get_path_state(mega_ext, path, 1);
-            if (state == RESPONSE_DEFAULT)
-            {
-                char canonical[PATH_MAX];
-                expanselocalpath(path,canonical);
-                state = mega_ext_client_get_path_state(mega_ext, canonical, 1);
-            }
         }
         g_free(path);
 
@@ -628,12 +622,6 @@ static NemoOperationResult mega_ext_update_file_info(NemoInfoProvider *provider,
     }
 
     state = mega_ext_client_get_path_state(mega_ext, path, 0);
-    if (state == RESPONSE_DEFAULT)
-    {
-        char canonical[PATH_MAX];
-        expanselocalpath(path,canonical);
-        state = mega_ext_client_get_path_state(mega_ext, canonical, 0);
-    }
 
     g_debug("mega_ext_update_file_info. File: %s  State: %s", path, file_state_to_str(state));
 
