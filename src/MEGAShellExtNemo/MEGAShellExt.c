@@ -543,11 +543,12 @@ static GList *mega_ext_get_file_items(NemoMenuProvider *provider, G_GNUC_UNUSED 
             g_object_unref(backupItem);
         }
 
-        // Sync option
-        out = mega_ext_client_get_string(mega_ext, STRING_SYNC, 0, 0);
+        // Sync option: only supported for a single folder selection, so only ask for its label then
+        out =
+            (unsyncedFolders == 1) ? mega_ext_client_get_string(mega_ext, STRING_SYNC, 0, 0) : NULL;
         g_debug("DEBUG: STRING_SYNC returned: %s", out ? out : "NULL");
 
-        if (out && unsyncedFolders == 1) // Support sync for only one folder selection
+        if (out)
         {
             syncItem = nemo_menu_item_new("MEGAExtension::sync",
                                           out,
