@@ -316,7 +316,7 @@ static void mega_ext_on_backup_selected(THUNARITEM* item, gpointer user_data)
 
         state = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(file), "MEGAExtension::state"));
 
-        if (mega_ext_state_is_unsynced(state))
+        if (mega_ext_state_is_unsynced(state) && thunarx_file_info_is_directory(file))
         {
             if (mega_ext_client_backup(mega_ext, path))
                 flag = TRUE;
@@ -349,7 +349,7 @@ static void mega_ext_on_sync_selected(THUNARITEM* item, gpointer user_data)
 
         state = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(file), "MEGAExtension::state"));
 
-        if (mega_ext_state_is_unsynced(state))
+        if (mega_ext_state_is_unsynced(state) && thunarx_file_info_is_directory(file))
         {
             if (mega_ext_client_sync(mega_ext, path))
                 flag = TRUE;
