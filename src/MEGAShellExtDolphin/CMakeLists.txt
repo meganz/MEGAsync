@@ -2,7 +2,16 @@ cmake_minimum_required(VERSION 3.16.0)
 
 project(megasync-plugin)
 
-set(KF_VER "5" CACHE STRING "")
+# KDE Frameworks version to build for: unless given, 6 when its KIO is installed, otherwise 5
+if(NOT KF_VER)
+    find_package(KF6KIO QUIET CONFIG)
+    if(KF6KIO_FOUND)
+        set(KF_VER 6)
+    else()
+        set(KF_VER 5)
+    endif()
+endif()
+message(STATUS "Building for KDE Frameworks ${KF_VER}")
 set(KF_DEP_VERSION "${KF_VER}")
 set(Qt_VER ${KF_VER} CACHE STRING "")
 
@@ -65,10 +74,9 @@ target_link_libraries(${MEGA_OVERLAYICON_PLUGIN}
 
 #---- ICONS ----
 set(HICOLOR_INSTALL_DIR ${KDE_INSTALL_FULL_ICONDIR}/hicolor)
-file(GLOB_RECURSE FILES32 "data/emblems/32x32/*")
-file(GLOB_RECURSE FILES64 "data/emblems/64x64/*")
-install(FILES ${FILES32} DESTINATION ${HICOLOR_INSTALL_DIR}/32x32/emblems)
-install(FILES ${FILES64} DESTINATION ${HICOLOR_INSTALL_DIR}/64x64/emblems)
+foreach(SIZE 32x32 64x64)
+    install(DIRECTORY data/emblems/${SIZE}/ DESTINATION ${HICOLOR_INSTALL_DIR}/${SIZE}/emblems)
+endforeach()
 
 #---ACTION PLUGIN---
 set(MEGA_PLUGIN megasync-plugin)
