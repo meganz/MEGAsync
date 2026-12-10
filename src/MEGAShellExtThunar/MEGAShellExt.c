@@ -142,6 +142,13 @@ static gchar* mega_ext_get_file_path(ThunarxFileInfo* file)
     return path;
 }
 
+// return TRUE if the state is known and the item is not handled by a sync
+static gboolean mega_ext_state_is_unsynced(FileState state)
+{
+    return state != RESPONSE_SYNCED && state != RESPONSE_PENDING && state != RESPONSE_SYNCING &&
+           state != RESPONSE_ERROR;
+}
+
 // user clicked on "Upload to MEGA" menu item
 static void mega_ext_on_upload_selected(THUNARITEM* item, gpointer user_data)
 {
@@ -163,7 +170,7 @@ static void mega_ext_on_upload_selected(THUNARITEM* item, gpointer user_data)
 
         state = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(file), "MEGAExtension::state"));
 
-        if (state != RESPONSE_SYNCED && state != RESPONSE_PENDING && state != RESPONSE_SYNCING)
+        if (mega_ext_state_is_unsynced(state))
         {
             if (mega_ext_client_upload(mega_ext, path))
                 flag = TRUE;
@@ -309,7 +316,7 @@ static void mega_ext_on_backup_selected(THUNARITEM* item, gpointer user_data)
 
         state = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(file), "MEGAExtension::state"));
 
-        if (state != RESPONSE_SYNCED && state != RESPONSE_PENDING && state != RESPONSE_SYNCING)
+        if (mega_ext_state_is_unsynced(state))
         {
             if (mega_ext_client_backup(mega_ext, path))
                 flag = TRUE;
@@ -342,7 +349,7 @@ static void mega_ext_on_sync_selected(THUNARITEM* item, gpointer user_data)
 
         state = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(file), "MEGAExtension::state"));
 
-        if (state != RESPONSE_SYNCED && state != RESPONSE_PENDING && state != RESPONSE_SYNCING)
+        if (mega_ext_state_is_unsynced(state))
         {
             if (mega_ext_client_sync(mega_ext, path))
                 flag = TRUE;
@@ -393,17 +400,18 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
         }
         g_free(path);
 
-        if (state == RESPONSE_ERROR)
-        {
-            continue;
-        }
-
         g_debug("State: %s", file_state_to_str(state));
 
+        // always store the state, so that the menu actions never use the one of a previous request
         g_object_set_data_full((GObject*)file,
                                "MEGAExtension::state",
                                GINT_TO_POINTER(state),
                                NULL);
+
+        if (state == RESPONSE_ERROR)
+        {
+            continue;
+        }
 
         // count the number of synced / unsynced files and folders
         if (state == RESPONSE_SYNCED || state == RESPONSE_SYNCING || state == RESPONSE_PENDING)
@@ -625,14 +633,15 @@ static GList* mega_ext_get_folder_actions(ThunarxMenuProvider* provider,
     }
     g_free(path);
 
+    g_debug("State: %s", file_state_to_str(state));
+
+    // always store the state, so that the menu actions never use the one of a previous request
+    g_object_set_data_full((GObject*)folder, "MEGAExtension::state", GINT_TO_POINTER(state), NULL);
+
     if (state == RESPONSE_ERROR)
     {
         return NULL;
     }
-
-    g_debug("State: %s", file_state_to_str(state));
-
-    g_object_set_data_full((GObject*)folder, "MEGAExtension::state", GINT_TO_POINTER(state), NULL);
 
     // count the number of synced / unsynced files and folders
     if (state == RESPONSE_SYNCED || state == RESPONSE_SYNCING || state == RESPONSE_PENDING)
