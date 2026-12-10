@@ -552,7 +552,7 @@ static GList *mega_ext_get_file_items(NautilusMenuProvider *provider,
 
         // Backup option
         out = mega_ext_client_get_string(mega_ext, STRING_BACKUP, 0, unsyncedFolders);
-        g_debug("DEBUG: STRING_BACKUP returned: %s", out ? out : "NULL");
+        g_debug("STRING_BACKUP returned: %s", out ? out : "NULL");
 
         if (out)
         {
@@ -579,7 +579,7 @@ static GList *mega_ext_get_file_items(NautilusMenuProvider *provider,
         // Sync option: only supported for a single folder selection, so only ask for its label then
         out =
             (unsyncedFolders == 1) ? mega_ext_client_get_string(mega_ext, STRING_SYNC, 0, 0) : NULL;
-        g_debug("DEBUG: STRING_SYNC returned: %s", out ? out : "NULL");
+        g_debug("STRING_SYNC returned: %s", out ? out : "NULL");
 
         if (out)
         {
