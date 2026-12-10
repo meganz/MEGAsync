@@ -1,0 +1,31 @@
+_restart_notice() {
+# ask the user to restart Nemo, which only loads extensions when it starts
+echo "Please restart all running instances of Nemo."
+if [ -d /var/lib/update-notifier/user.d ] ; then
+    cat > /var/lib/update-notifier/user.d/nemo-megasync-restart-notify <<DATA
+Name: Nemo Restart Required
+Priority: High
+Terminal: False
+Command: nemo -q
+DontShowAfterReboot: True
+ButtonText: _Restart Nemo
+DisplayIf: pgrep -x nemo -U \$(id -u) > /dev/null
+OnlyAdminUsers: False
+Description:
+ The MEGA Desktop App extension requires Nemo to be restarted to function properly.
+DATA
+fi
+}
+
+post_install() {
+_restart_notice
+}
+
+post_upgrade() {
+_restart_notice
+}
+
+post_remove() {
+echo "Please restart all running instances of Nemo."
+rm -f /var/lib/update-notifier/user.d/nemo-megasync-restart-notify
+}
