@@ -22,11 +22,7 @@ static gboolean mega_ext_path_in_sync(MEGAExt* mega_ext, const gchar* path);
 
 static GType type_list[1];
 
-#ifdef USING_THUNAR3
 #define THUNARITEM ThunarxMenuItem
-#else
-#define THUNARITEM GtkAction
-#endif
 
 void thunar_extension_initialize(ThunarxProviderPlugin* plugin)
 {
@@ -104,13 +100,8 @@ static void mega_ext_init(MEGAExt* mega_ext)
 
 static void mega_ext_menu_provider_init(ThunarxMenuProviderIface* iface)
 {
-#ifdef USING_THUNAR3
     iface->get_file_menu_items = mega_ext_get_file_actions;
     iface->get_folder_menu_items = mega_ext_get_folder_actions;
-#else
-    iface->get_file_actions = mega_ext_get_file_actions;
-    iface->get_folder_actions = mega_ext_get_folder_actions;
-#endif
 }
 
 static const gchar* file_state_to_str(FileState state)
@@ -449,21 +440,10 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
             g_free(mega_ext->string_upload);
             mega_ext->string_upload = g_strdup(out);
             g_free(out);
-#ifdef USING_THUNAR3
             item = thunarx_menu_item_new("MEGAExtension::upload_to_mega",
                                          mega_ext->string_upload,
                                          NULL,
                                          "mega");
-#else
-            item = g_object_new(GTK_TYPE_ACTION,
-                                "name",
-                                "MEGAExtension::upload_to_mega",
-                                "icon-name",
-                                "mega",
-                                "label",
-                                mega_ext->string_upload,
-                                NULL);
-#endif
 
             g_signal_connect(G_OBJECT(item),
                              "activate",
@@ -488,21 +468,10 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
             g_free(mega_ext->string_backup);
             mega_ext->string_backup = g_strdup(out);
             g_free(out);
-#ifdef USING_THUNAR3
             item = thunarx_menu_item_new("MEGAExtension::backup",
                                          mega_ext->string_backup,
                                          NULL,
                                          "mega");
-#else
-            item = g_object_new(GTK_TYPE_ACTION,
-                                "name",
-                                "MEGAExtension::backup",
-                                "icon-name",
-                                "mega",
-                                "label",
-                                mega_ext->string_backup,
-                                NULL);
-#endif
             g_signal_connect(G_OBJECT(item),
                              "activate",
                              G_CALLBACK(mega_ext_on_backup_selected),
@@ -523,21 +492,10 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
                 g_free(mega_ext->string_sync);
                 mega_ext->string_sync = g_strdup(out);
                 g_free(out);
-#ifdef USING_THUNAR3
                 item = thunarx_menu_item_new("MEGAExtension::sync",
                                              mega_ext->string_sync,
                                              NULL,
                                              "mega");
-#else
-                item = g_object_new(GTK_TYPE_ACTION,
-                                    "name",
-                                    "MEGAExtension::sync",
-                                    "icon-name",
-                                    "mega",
-                                    "label",
-                                    mega_ext->string_sync,
-                                    NULL);
-#endif
                 g_signal_connect(G_OBJECT(item),
                                  "activate",
                                  G_CALLBACK(mega_ext_on_sync_selected),
@@ -561,21 +519,10 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
             g_free(mega_ext->string_getlink);
             mega_ext->string_getlink = g_strdup(out);
             g_free(out);
-#ifdef USING_THUNAR3
             item = thunarx_menu_item_new("MEGAExtension::get_mega_link",
                                          mega_ext->string_getlink,
                                          NULL,
                                          "mega");
-#else
-            item = g_object_new(GTK_TYPE_ACTION,
-                                "name",
-                                "MEGAExtension::get_mega_link",
-                                "icon-name",
-                                "mega",
-                                "label",
-                                mega_ext->string_getlink,
-                                NULL);
-#endif
             g_signal_connect(G_OBJECT(item),
                              "activate",
                              G_CALLBACK(mega_ext_on_get_link_selected),
@@ -598,21 +545,10 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
                     g_free(mega_ext->string_viewonmega);
                     mega_ext->string_viewonmega = g_strdup(out);
                     g_free(out);
-#ifdef USING_THUNAR3
                     item = thunarx_menu_item_new("MEGAExtension::view_on_mega",
                                                  mega_ext->string_viewonmega,
                                                  NULL,
                                                  "mega");
-#else
-                    item = g_object_new(GTK_TYPE_ACTION,
-                                        "name",
-                                        "MEGAExtension::view_on_mega",
-                                        "icon-name",
-                                        "mega",
-                                        "label",
-                                        mega_ext->string_viewonmega,
-                                        NULL);
-#endif
 
                     g_signal_connect(G_OBJECT(item),
                                      "activate",
@@ -634,21 +570,10 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
                     g_free(mega_ext->string_viewprevious);
                     mega_ext->string_viewprevious = g_strdup(out);
                     g_free(out);
-#ifdef USING_THUNAR3
                     item = thunarx_menu_item_new("MEGAExtension::view_previous_versions",
                                                  mega_ext->string_viewprevious,
                                                  NULL,
                                                  "mega");
-#else
-                    item = g_object_new(GTK_TYPE_ACTION,
-                                        "name",
-                                        "MEGAExtension::view_previous_versions",
-                                        "icon-name",
-                                        "mega",
-                                        "label",
-                                        mega_ext->string_viewprevious,
-                                        NULL);
-#endif
                     g_signal_connect(G_OBJECT(item),
                                      "activate",
                                      G_CALLBACK(mega_ext_on_open_previous_selected),
@@ -731,21 +656,10 @@ static GList* mega_ext_get_folder_actions(ThunarxMenuProvider* provider,
             g_free(mega_ext->string_upload);
             mega_ext->string_upload = g_strdup(out);
             g_free(out);
-#ifdef USING_THUNAR3
             item = thunarx_menu_item_new("MEGAExtension::upload_to_mega",
                                          mega_ext->string_upload,
                                          NULL,
                                          "mega");
-#else
-            item = g_object_new(GTK_TYPE_ACTION,
-                                "name",
-                                "MEGAExtension::upload_to_mega",
-                                "icon-name",
-                                "mega",
-                                "label",
-                                mega_ext->string_upload,
-                                NULL);
-#endif
             g_signal_connect(G_OBJECT(item),
                              "activate",
                              G_CALLBACK(mega_ext_on_upload_selected),
@@ -764,21 +678,10 @@ static GList* mega_ext_get_folder_actions(ThunarxMenuProvider* provider,
             g_free(mega_ext->string_backup);
             mega_ext->string_backup = g_strdup(out);
             g_free(out);
-#ifdef USING_THUNAR3
             item = thunarx_menu_item_new("MEGAExtension::backup",
                                          mega_ext->string_backup,
                                          NULL,
                                          "mega");
-#else
-            item = g_object_new(GTK_TYPE_ACTION,
-                                "name",
-                                "MEGAExtension::backup",
-                                "icon-name",
-                                "mega",
-                                "label",
-                                mega_ext->string_backup,
-                                NULL);
-#endif
             g_signal_connect(G_OBJECT(item),
                              "activate",
                              G_CALLBACK(mega_ext_on_backup_selected),
@@ -799,19 +702,8 @@ static GList* mega_ext_get_folder_actions(ThunarxMenuProvider* provider,
             g_free(mega_ext->string_sync);
             mega_ext->string_sync = g_strdup(out);
             g_free(out);
-#ifdef USING_THUNAR3
             item =
                 thunarx_menu_item_new("MEGAExtension::sync", mega_ext->string_sync, NULL, "mega");
-#else
-            item = g_object_new(GTK_TYPE_ACTION,
-                                "name",
-                                "MEGAExtension::sync",
-                                "icon-name",
-                                "mega",
-                                "label",
-                                mega_ext->string_sync,
-                                NULL);
-#endif
             g_signal_connect(G_OBJECT(item),
                              "activate",
                              G_CALLBACK(mega_ext_on_sync_selected),
@@ -837,21 +729,10 @@ static GList* mega_ext_get_folder_actions(ThunarxMenuProvider* provider,
             g_free(mega_ext->string_getlink);
             mega_ext->string_getlink = g_strdup(out);
             g_free(out);
-#ifdef USING_THUNAR3
             item = thunarx_menu_item_new("MEGAExtension::get_mega_link",
                                          mega_ext->string_getlink,
                                          NULL,
                                          "mega");
-#else
-            item = g_object_new(GTK_TYPE_ACTION,
-                                "name",
-                                "MEGAExtension::get_mega_link",
-                                "icon-name",
-                                "mega",
-                                "label",
-                                mega_ext->string_getlink,
-                                NULL);
-#endif
             g_signal_connect(G_OBJECT(item),
                              "activate",
                              G_CALLBACK(mega_ext_on_get_link_selected),
