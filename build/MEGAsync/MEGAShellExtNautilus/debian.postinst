@@ -2,6 +2,9 @@
 set -e
 
 if [ "$1" = "configure" ] ; then
+    # notice written by the scripts of versions up to 6.2.0, which never removed it
+    rm -f /var/lib/update-notifier/user.d/megasync-install-notify
+
     # ask the user to restart Nautilus, which only loads extensions when it starts
     echo "Please restart all running instances of Nautilus."
     if [ -d /var/lib/update-notifier/user.d ] ; then
