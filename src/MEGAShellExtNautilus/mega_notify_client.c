@@ -90,6 +90,8 @@ void mega_notify_client_destroy(MEGAExt *mega_ext)
     if (mega_ext->notify_sock >= 0)
         close(mega_ext->notify_sock);
     mega_ext->notify_sock = -1;
+    // the server sends the whole list of syncs again on the next connection
+    g_hash_table_remove_all(mega_ext->h_syncs);
     mega_ext->syncs_received = FALSE;
 }
 
