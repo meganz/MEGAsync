@@ -52,7 +52,6 @@ echo "Files: *" >> MEGAsync/MEGAsync/debian.copyright
 echo "Copyright: 2026, Mega Limited" >> MEGAsync/MEGAsync/debian.copyright
 echo -n "License:" >> MEGAsync/MEGAsync/debian.copyright # Some software (e.g: gnome-software) would only recognized these licenses: http://spdx.org/licenses/
 cat ../LICENCE.md | sed 's#^\s*$#\.#g' | sed 's#^# #' >> MEGAsync/MEGAsync/debian.copyright
-cat ../LICENCE.md | sed 's#^\s*$#\.#g' | sed 's#^# #' >> MEGAsync/MEGAShellExtDolphin/debian.copyright
 
 # read the last generated ChangeLog version
 version_file="version"
@@ -138,11 +137,19 @@ create_extension_tarball() {
     archive=$package-$version
 
     # delete previously generated files
-    rm -rf $archive $out/${package}_*.dsc $out/${package}_*.tar.gz
+    rm -rf $archive $out/$package*.dsc $out/${package}_*.tar.gz
 
     # fix version number in template files and copy to appropriate directories
     sed -e "s/EXT_VERSION/$version/g" $templates/$package.spec > $out/$package.spec
-    sed -e "s/EXT_VERSION/$version/g" $templates/$package.dsc > $out/${package}_$version.dsc
+    # The build server reads the build dependencies from the .dsc. With several of them it takes
+    # <package>*<distribution>*.dsc when there is one, otherwise <package>.dsc
+    if ls $templates/$package-*.dsc > /dev/null 2>&1; then
+        for dsc in $templates/$package.dsc $templates/$package-*.dsc; do
+            sed -e "s/EXT_VERSION/$version/g" $dsc > $out/$(basename $dsc)
+        done
+    else
+        sed -e "s/EXT_VERSION/$version/g" $templates/$package.dsc > $out/${package}_$version.dsc
+    fi
     sed -e "s/EXT_VERSION/$version/g" $templates/PKGBUILD > $out/PKGBUILD
 
     # the RPM changelog is appended to the %changelog section that ends the spec file,
@@ -178,61 +185,4 @@ create_extension_tarball() {
 create_extension_tarball MEGAShellExtNautilus nautilus-megasync
 create_extension_tarball MEGAShellExtNemo nemo-megasync
 create_extension_tarball MEGAShellExtThunar thunar-megasync
-
-#
-# Dolphin
-#
-
-# make sure the source tree is in "clean" state
-cd ../src/MEGAShellExtDolphin/
-make distclean 2> /dev/null || true
-cd ../../build
-
-#Get current version
-export EXT_VERSION=`cat MEGAsync/MEGAShellExtDolphin/debian.changelog | head -1 | sed -e 's#[^(]*(\([^)]*\))[^)]*#\1#g'`
-export EXT_NAME=dolphin-megasync-$EXT_VERSION
-rm -rf $EXT_NAME.tar.gz
-rm -rf $EXT_NAME
-
-# delete previously generated files
-rm -fr MEGAsync/MEGAShellExtDolphin/dolphin-megasync_*.dsc
-
-# fix version number in template files and copy to appropriate directories
-sed -e "s/EXT_VERSION/$EXT_VERSION/g" templates/MEGAShellExtDolphin/dolphin-megasync.spec > MEGAsync/MEGAShellExtDolphin/dolphin-megasync.spec
-#sed -e "s/EXT_VERSION/$EXT_VERSION/g" templates/MEGAShellExtDolphin/dolphin-megasync.dsc > MEGAsync/MEGAShellExtDolphin/dolphin-megasync_$EXT_VERSION.dsc
-
-for dist in xUbuntu_{1,2}{0,1,2,3,4,5,6,7,8,9}.{04,10} Debian_{{7,8,9,10,11,12,13}.0,testing,trixie} Raspbian_{11,12}; do
-if [ -f templates/MEGAShellExtDolphin/dolphin-megasync-$dist.dsc ]; then
-	sed -e "s/EXT_VERSION/$EXT_VERSION/g" templates/MEGAShellExtDolphin/dolphin-megasync-$dist.dsc > MEGAsync/MEGAShellExtDolphin/dolphin-megasync-$dist.dsc
-else
-	sed -e "s/EXT_VERSION/$EXT_VERSION/g" templates/MEGAShellExtDolphin/dolphin-megasync.dsc > MEGAsync/MEGAShellExtDolphin/dolphin-megasync-$dist.dsc
-fi
-done
-
-sed -e "s/EXT_VERSION/$EXT_VERSION/g" templates/MEGAShellExtDolphin/PKGBUILD > MEGAsync/MEGAShellExtDolphin/PKGBUILD
-
-# create archive
-mkdir $EXT_NAME
-ln -s ../MEGAsync/MEGAShellExtDolphin/dolphin-megasync.spec $EXT_NAME/dolphin-megasync.spec
-ln -s ../../src/MEGAShellExtDolphin/megasync-plugin.cpp $EXT_NAME/megasync-plugin.cpp
-ln -s ../../src/MEGAShellExtDolphin/megasync-plugin.json $EXT_NAME/megasync-plugin.json
-ln -s ../../src/MEGAShellExtDolphin/megasync-plugin-overlay.cpp $EXT_NAME/megasync-plugin-overlay.cpp
-ln -s ../../src/MEGAShellExtDolphin/megasync-plugin-overlay.json $EXT_NAME/megasync-plugin-overlay.json
-ln -s ../../src/MEGAShellExtDolphin/data $EXT_NAME/data
-ln -s ../../src/MEGAShellExtDolphin/CMakeLists.txt $EXT_NAME/CMakeLists.txt
-ln -s ../../src/MEGAShellExtDolphin/megasync-plugin.h $EXT_NAME/megasync-plugin.h
-ln -s ../../src/MEGAShellExtDolphin/megasync-plugin-common.h $EXT_NAME/megasync-plugin-common.h
-ln -s ../MEGAsync/MEGAsync/debian.copyright $EXT_NAME/debian.copyright
-
-export GZIP=-9
-tar czfh $EXT_NAME.tar.gz --exclude Makefile --exclude '*.o' $EXT_NAME
-rm -rf $EXT_NAME
-
-# delete any previous archive
-rm -fr MEGAsync/MEGAShellExtDolphin/dolphin-megasync_*.tar.gz
-# transform arch name, to satisfy Debian requirements
-mv $EXT_NAME.tar.gz MEGAsync/MEGAShellExtDolphin/dolphin-megasync_$EXT_VERSION.tar.gz
-
-#get md5sum and replace in PKGBUILD
-MD5SUM=`md5sum MEGAsync/MEGAShellExtDolphin/dolphin-megasync_$EXT_VERSION.tar.gz | awk '{print $1}'`
-sed "s/MD5SUM/$MD5SUM/g"  -i MEGAsync/MEGAShellExtDolphin/PKGBUILD
+create_extension_tarball MEGAShellExtDolphin dolphin-megasync
