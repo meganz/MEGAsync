@@ -3,11 +3,10 @@ Section: misc
 Priority: optional
 Maintainer: MEGA Linux Team <linux@mega.io>
 Homepage: https://mega.io/desktop
-Build-Depends:  debhelper,
+Standards-Version: 4.7.2
+Build-Depends:  debhelper-compat (= 13),
                 cmake,
-                dh-cmake,
-                libnemo-extension-dev,
-                libgtk2.0-bin
+                libnemo-extension-dev
 
 Package: nemo-megasync
 Architecture: any
@@ -16,7 +15,17 @@ Depends: ${shlibs:Depends},
 Recommends: nemo,
             megasync (>= 5.3.0)
 Description: MEGA Desktop App plugin for Nemo
+ Integrates the MEGA Desktop App with the Nemo file manager:
   - Easily see and track your sync statuses.
   - Send files and folders to MEGA.
   - Share your synced files and folders with anyone by creating links.
   - View files in MEGA's browser (webclient).
+
+Package: nemo-megasync-dbg
+Architecture: any
+Section: debug
+Priority: optional
+Depends: nemo-megasync (= ${binary:Version}),
+         ${misc:Depends}
+Description: debugging symbols for nemo-megasync
+ Debugging symbols of the MEGA Desktop App plugin for Nemo.
