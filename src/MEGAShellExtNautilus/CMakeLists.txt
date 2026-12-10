@@ -45,30 +45,7 @@ pkg_get_variable(EXTENSIONS_PATH ${NAUTILUS_EXT_MODULE_NAME} extensiondir)
 install(TARGETS ${PROJECT_NAME} LIBRARY DESTINATION ${EXTENSIONS_PATH})
 
 # Install emblems
-set(EMBLEMS_LOC ${CMAKE_CURRENT_SOURCE_DIR}/data/emblems)
-set(FILES32
-    ${EMBLEMS_LOC}/32x32/mega-pending.png
-    ${EMBLEMS_LOC}/32x32/mega-pending.icon
-    ${EMBLEMS_LOC}/32x32/mega-synced.icon
-    ${EMBLEMS_LOC}/32x32/mega-synced.png
-    ${EMBLEMS_LOC}/32x32/mega-syncing.icon
-    ${EMBLEMS_LOC}/32x32/mega-syncing.png
-    ${EMBLEMS_LOC}/32x32/mega-upload.icon
-    ${EMBLEMS_LOC}/32x32/mega-upload.png
-)
-
-set(FILES64
-    ${EMBLEMS_LOC}/64x64/mega-pending.png
-    ${EMBLEMS_LOC}/64x64/mega-pending.icon
-    ${EMBLEMS_LOC}/64x64/mega-synced.icon
-    ${EMBLEMS_LOC}/64x64/mega-synced.png
-    ${EMBLEMS_LOC}/64x64/mega-syncing.icon
-    ${EMBLEMS_LOC}/64x64/mega-syncing.png
-    ${EMBLEMS_LOC}/64x64/mega-upload.icon
-    ${EMBLEMS_LOC}/64x64/mega-upload.png
-)
-
 set(HICOLOR share/icons/hicolor)
-install(FILES ${FILES32} DESTINATION ${HICOLOR}/32x32/emblems)
-install(FILES ${FILES64} DESTINATION ${HICOLOR}/64x64/emblems)
-
+foreach(SIZE 32x32 64x64)
+    install(DIRECTORY data/emblems/${SIZE}/ DESTINATION ${HICOLOR}/${SIZE}/emblems)
+endforeach()
