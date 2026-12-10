@@ -3,15 +3,29 @@ Section: xfce
 Priority: optional
 Maintainer: MEGA Linux Team <linux@mega.io>
 Homepage: https://mega.io/desktop
-Build-Depends: debhelper, cmake, dh-cmake,libthunarx-2-dev | libthunarx-3-dev
+Standards-Version: 4.7.2
+Build-Depends:  debhelper-compat (= 13),
+                cmake,
+                libthunarx-3-dev
 
 Package: thunar-megasync
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}
+Depends: ${shlibs:Depends},
+         ${misc:Depends}
 Recommends: thunar,
             megasync (>= 5.3.0)
 Description: MEGA Desktop App plugin for Thunar
+ Integrates the MEGA Desktop App with the Thunar file manager:
   - Easily see and track your sync statuses.
   - Send files and folders to MEGA.
   - Share your synced files and folders with anyone by creating links.
   - View files in MEGA's browser (webclient).
+
+Package: thunar-megasync-dbg
+Architecture: any
+Section: debug
+Priority: optional
+Depends: thunar-megasync (= ${binary:Version}),
+         ${misc:Depends}
+Description: debugging symbols for thunar-megasync
+ Debugging symbols of the MEGA Desktop App plugin for Thunar.
