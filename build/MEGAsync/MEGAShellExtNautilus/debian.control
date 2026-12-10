@@ -3,19 +3,29 @@ Section: gnome
 Priority: optional
 Maintainer: MEGA Linux Team <linux@mega.io>
 Homepage: https://mega.io/desktop
-Build-Depends:  debhelper,
+Standards-Version: 4.7.2
+Build-Depends:  debhelper-compat (= 13),
                 cmake,
-                dh-cmake,
-                libnautilus-extension-dev (>= 2.16.0)
+                libnautilus-extension-dev
 
 Package: nautilus-megasync
 Architecture: any
 Depends: ${shlibs:Depends},
          ${misc:Depends}
-Recommends: nautilus (>= 2.16.0),
+Recommends: nautilus,
             megasync (>= 5.3.0)
 Description: MEGA Desktop App plugin for Nautilus
+ Integrates the MEGA Desktop App with the Nautilus file manager:
   - Easily see and track your sync statuses.
   - Send files and folders to MEGA.
   - Share your synced files and folders with anyone by creating links.
   - View files in MEGA's browser (webclient).
+
+Package: nautilus-megasync-dbg
+Architecture: any
+Section: debug
+Priority: optional
+Depends: nautilus-megasync (= ${binary:Version}),
+         ${misc:Depends}
+Description: debugging symbols for nautilus-megasync
+ Debugging symbols of the MEGA Desktop App plugin for Nautilus.
