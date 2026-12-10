@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.16.0)
 project(MEGAShellExtThunar LANGUAGES C)
 
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(THUNARX REQUIRED thunarx-3)
+pkg_check_modules(THUNARX REQUIRED IMPORTED_TARGET thunarx-3)
 
 set(SOURCES
     MEGAShellExt.c
@@ -17,8 +17,7 @@ set(HEADERS
 # A module: the file manager loads it at run time, nothing links to it
 add_library(${PROJECT_NAME} MODULE ${SOURCES} ${HEADERS})
 
-target_include_directories(${PROJECT_NAME} PRIVATE ${THUNARX_INCLUDE_DIRS})
-target_link_libraries(${PROJECT_NAME} ${THUNARX_LIBRARIES})
+target_link_libraries(${PROJECT_NAME} PRIVATE PkgConfig::THUNARX)
 
 # Get Thunar extensions path
 pkg_get_variable(EXTENSIONS_PATH thunarx-3 extensionsdir)

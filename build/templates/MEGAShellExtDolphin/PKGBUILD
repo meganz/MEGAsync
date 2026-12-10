@@ -10,7 +10,7 @@
 # Maintainer: MEGA Linux Team <linux@mega.io>
 pkgname=dolphin-megasync
 pkgver=EXT_VERSION
-pkgrel=`cat MEGA_BUILD_ID || echo "1"`
+pkgrel=`cat MEGA_BUILD_ID 2>/dev/null || echo "1"`
 pkgdesc="MEGA Desktop App plugin for Dolphin"
 arch=('x86_64')
 url="https://mega.io/desktop"
@@ -26,7 +26,7 @@ sha256sums=('SHA256SUM')
 
 build() {
     cmake -B build -S "$pkgname-$pkgver" \
-		-DCMAKE_INSTALL_PREFIX='/usr' -DKF_VER=6
+		-DCMAKE_INSTALL_PREFIX='/usr' -DCMAKE_BUILD_TYPE=None -DKF_VER=6
     cmake --build build ${BUILD_PARALLEL_JOBS}
 }
 

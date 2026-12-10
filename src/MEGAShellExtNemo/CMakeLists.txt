@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.16.0)
 project(MEGAShellExtNemo LANGUAGES C)
 
 find_package(PkgConfig REQUIRED)
-pkg_search_module(NEMO_EXT REQUIRED libnemo-extension)
+pkg_search_module(NEMO_EXT REQUIRED IMPORTED_TARGET libnemo-extension)
 
 set(SOURCES
     mega_ext_module.c
@@ -20,8 +20,7 @@ set(HEADERS
 # A module: the file manager loads it at run time, nothing links to it
 add_library(${PROJECT_NAME} MODULE ${SOURCES} ${HEADERS})
 
-target_include_directories(${PROJECT_NAME} PRIVATE ${NEMO_EXT_INCLUDE_DIRS})
-target_link_libraries(${PROJECT_NAME} ${NEMO_EXT_LIBRARIES})
+target_link_libraries(${PROJECT_NAME} PRIVATE PkgConfig::NEMO_EXT)
 
 # Get nemo extensions path
 pkg_get_variable(EXTENSIONS_PATH ${NEMO_EXT_MODULE_NAME} extensiondir)

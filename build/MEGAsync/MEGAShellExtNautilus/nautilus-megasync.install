@@ -1,20 +1,6 @@
+# Nautilus only loads extensions when it starts
 _restart_notice() {
-# ask the user to restart Nautilus, which only loads extensions when it starts
 echo "Please restart all running instances of Nautilus."
-if [ -d /var/lib/update-notifier/user.d ] ; then
-    cat > /var/lib/update-notifier/user.d/nautilus-megasync-restart-notify <<DATA
-Name: Nautilus Restart Required
-Priority: High
-Terminal: False
-Command: nautilus -q
-DontShowAfterReboot: True
-ButtonText: _Restart Nautilus
-DisplayIf: pgrep -x nautilus -U \$(id -u) > /dev/null
-OnlyAdminUsers: False
-Description:
- The MEGA Desktop App extension requires Nautilus to be restarted to function properly.
-DATA
-fi
 }
 
 post_install() {
@@ -26,6 +12,5 @@ _restart_notice
 }
 
 post_remove() {
-echo "Please restart all running instances of Nautilus."
-rm -f /var/lib/update-notifier/user.d/nautilus-megasync-restart-notify
+_restart_notice
 }

@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.16.0)
 project(MEGAShellExtNautilus LANGUAGES C)
 
 find_package(PkgConfig REQUIRED)
-pkg_search_module(NAUTILUS_EXT REQUIRED libnautilus-extension libnautilus-extension-4)
+pkg_search_module(NAUTILUS_EXT REQUIRED IMPORTED_TARGET libnautilus-extension libnautilus-extension-4)
 
 # Get the API version
 pkg_get_variable(NAUTILUS_EXT_API_VERSION ${NAUTILUS_EXT_MODULE_NAME} extensions_api_version)
@@ -11,8 +11,6 @@ pkg_get_variable(NAUTILUS_EXT_API_VERSION ${NAUTILUS_EXT_MODULE_NAME} extensions
 if(NOT NAUTILUS_EXT_API_VERSION)
     set(NAUTILUS_EXT_API_VERSION 1)
 endif()
-
-add_definitions(-DNAUTILUS_EXT_API_VERSION=${NAUTILUS_EXT_API_VERSION})
 
 set(SOURCES
     mega_ext_module.c
@@ -30,8 +28,8 @@ set(HEADERS
 # A module: the file manager loads it at run time, nothing links to it
 add_library(${PROJECT_NAME} MODULE ${SOURCES} ${HEADERS})
 
-target_include_directories(${PROJECT_NAME} PRIVATE ${NAUTILUS_EXT_INCLUDE_DIRS})
-target_link_libraries(${PROJECT_NAME} ${NAUTILUS_EXT_LIBRARIES})
+target_compile_definitions(${PROJECT_NAME} PRIVATE NAUTILUS_EXT_API_VERSION=${NAUTILUS_EXT_API_VERSION})
+target_link_libraries(${PROJECT_NAME} PRIVATE PkgConfig::NAUTILUS_EXT)
 
 # Get nautilus extensions path
 pkg_get_variable(EXTENSIONS_PATH ${NAUTILUS_EXT_MODULE_NAME} extensiondir)

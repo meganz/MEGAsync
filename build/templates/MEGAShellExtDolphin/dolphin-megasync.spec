@@ -1,12 +1,12 @@
 Name:       dolphin-megasync
 Version:    EXT_VERSION
-Release:	%(cat MEGA_BUILD_ID || echo "1").1
-Summary:	MEGA Desktop App plugin for Dolphin
-License:	LicenseRef-MEGA-Limited-Code-Licence
-Url:		https://mega.io/desktop
-Source0:	dolphin-megasync_%{version}.tar.gz
-Vendor:		MEGA Limited
-Packager:	MEGA Linux Team <linux@mega.io>
+Release:    %(cat MEGA_BUILD_ID 2>/dev/null || echo "1").1
+Summary:    MEGA Desktop App plugin for Dolphin
+License:    LicenseRef-MEGA-Limited-Code-Licence
+Url:        https://mega.io/desktop
+Source0:    dolphin-megasync_%{version}.tar.gz
+Vendor:     MEGA Limited
+Packager:   MEGA Linux Team <linux@mega.io>
 
 # Built for the KDE Frameworks version of the distribution's Dolphin: CMake takes 6 when its KIO
 # development files are installed, otherwise 5
@@ -26,12 +26,10 @@ BuildRequires: kf6-kio-devel
 Recommends: dolphin, megasync >= 5.3.0
 
 %description
+Integrates the MEGA Desktop App with the Dolphin file manager:
 - Easily see and track your sync statuses.
-
 - Send files and folders to MEGA.
-
 - Share your synced files and folders with anyone by creating links.
-
 - View files in MEGA's browser (webclient).
 
 %prep

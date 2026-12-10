@@ -10,7 +10,7 @@
 # Maintainer: MEGA Linux Team <linux@mega.io>
 pkgname=nautilus-megasync
 pkgver=EXT_VERSION
-pkgrel=`cat MEGA_BUILD_ID || echo "1"`
+pkgrel=`cat MEGA_BUILD_ID 2>/dev/null || echo "1"`
 pkgdesc="MEGA Desktop App plugin for Nautilus"
 arch=('x86_64')
 url="https://mega.io/desktop"
@@ -27,7 +27,7 @@ sha256sums=('SHA256SUM')
 
 build() {
     cmake -B build -S "$pkgname-$pkgver" \
-		-DCMAKE_INSTALL_PREFIX='/usr'
+		-DCMAKE_INSTALL_PREFIX='/usr' -DCMAKE_BUILD_TYPE=None
     cmake --build build ${BUILD_PARALLEL_JOBS}
 }
 
