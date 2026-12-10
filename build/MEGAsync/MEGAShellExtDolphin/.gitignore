@@ -1,6 +1,7 @@
 dolphin-megasync_*.tar.gz
 #generated files
-*.dsc
+dolphin-megasync_*.dsc
 dolphin-megasync.spec
-PKGBUILD
 debian.copyright
+PKGBUILD
+dolphin-megasync.changelog
