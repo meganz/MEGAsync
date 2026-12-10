@@ -14,8 +14,6 @@ endif()
 
 add_definitions(-DNAUTILUS_EXT_API_VERSION=${NAUTILUS_EXT_API_VERSION})
 
-include_directories(${CMAKE_CURRENT_BINARY_DIR})
-
 set(SOURCES
     mega_ext_module.c
     mega_ext_client.c
@@ -29,12 +27,8 @@ set(HEADERS
     mega_notify_client.h
 )
 
-# Create the library target
-add_library(${PROJECT_NAME} SHARED ${SOURCES} ${HEADERS})
-set_target_properties(${PROJECT_NAME} PROPERTIES
-    PREFIX         "lib"
-#    SOVERSION      "${PROJECT_VERSION}"
-)
+# A module: the file manager loads it at run time, nothing links to it
+add_library(${PROJECT_NAME} MODULE ${SOURCES} ${HEADERS})
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${NAUTILUS_EXT_INCLUDE_DIRS})
 target_link_libraries(${PROJECT_NAME} ${NAUTILUS_EXT_LIBRARIES})
