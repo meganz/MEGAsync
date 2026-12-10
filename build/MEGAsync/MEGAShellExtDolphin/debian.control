@@ -3,13 +3,31 @@ Section: kde
 Priority: optional
 Maintainer: MEGA Linux Team <linux@mega.io>
 Homepage: https://mega.io/desktop
-Build-Depends: debhelper, cmake, libglib2.0-0, extra-cmake-modules, libkf6kio-dev|libkf5kio-dev, qt6-tools-dev-tools|qttools5-dev
+Standards-Version: 4.7.2
+Build-Depends:  debhelper-compat (= 13),
+                cmake,
+                extra-cmake-modules,
+# the KDE Frameworks version of the release's Dolphin: 6 where it exists, otherwise 5
+                libkf6kio-dev | libkf5kio-dev
 
 Package: dolphin-megasync
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}, megasync
+Depends: ${shlibs:Depends},
+         ${misc:Depends}
+Recommends: dolphin,
+            megasync (>= 5.3.0)
 Description: MEGA Desktop App plugin for Dolphin
+ Integrates the MEGA Desktop App with the Dolphin file manager:
   - Easily see and track your sync statuses.
   - Send files and folders to MEGA.
   - Share your synced files and folders with anyone by creating links.
   - View files in MEGA's browser (webclient).
+
+Package: dolphin-megasync-dbg
+Architecture: any
+Section: debug
+Priority: optional
+Depends: dolphin-megasync (= ${binary:Version}),
+         ${misc:Depends}
+Description: debugging symbols for dolphin-megasync
+ Debugging symbols of the MEGA Desktop App plugin for Dolphin.
