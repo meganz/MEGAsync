@@ -2,32 +2,21 @@ Name:       thunar-megasync
 Version:    EXT_VERSION
 Release:	%(cat MEGA_BUILD_ID || echo "1").1
 Summary:	MEGA Desktop App plugin for Thunar
-License:	Freeware
-Group:		Applications/Others
+License:	LicenseRef-MEGA-Limited-Code-Licence
 Url:		https://mega.io/desktop
 Source0:	thunar-megasync_%{version}.tar.gz
 Vendor:		MEGA Limited
 Packager:	MEGA Linux Team <linux@mega.io>
 
-BuildRequires: cmake, gcc-c++
-
-%if 0%{?rhel_version} || 0%{?centos_version} || 0%{?almalinux} || 0%{?rhel}
-%global debug_package %{nil}
-BuildRequires: redhat-rpm-config
-BuildRequires: Thunar-devel
-%endif
-
+BuildRequires: cmake, gcc
+# package names, not pkgconfig(thunarx-3): the build server checks them against installed packages
 %if 0%{?suse_version}
-BuildRequires:  glib2-devel, thunar-devel
-%endif
-
-%if 0%{?fedora}
+BuildRequires: thunar-devel
+%else
 BuildRequires: Thunar-devel
-%global debug_package %{nil}
 %endif
 
-
-Requires:       thunar, megasync >= 5.3.0
+Recommends: thunar, megasync >= 5.3.0
 
 %description
 - Easily see and track your sync statuses.
@@ -42,19 +31,38 @@ Requires:       thunar, megasync >= 5.3.0
 %setup -q
 
 %build
-cmake -S . -B %{_builddir} -DCMAKE_INSTALL_PREFIX=%{_prefix}
-cmake --build %{_builddir}
+%cmake
+%cmake_build
 
 %install
-DESTDIR=%{buildroot} cmake --install %{_builddir}
-echo "== INSTALLED TREE =="
-find %{buildroot} -type f | sort
+%cmake_install
 
-%clean
-rm -fr %{buildroot}/%{_datadir}/icons/hicolor/icon-theme.cache || true
+%post
+# ask the user to restart Thunar, which only loads extensions when it starts
+echo "Please restart all running instances of Thunar."
+if [ -d /var/lib/update-notifier/user.d ] ; then
+    cat > /var/lib/update-notifier/user.d/thunar-megasync-restart-notify <<DATA
+Name: Thunar Restart Required
+Priority: High
+Terminal: False
+Command: thunar -q
+DontShowAfterReboot: True
+ButtonText: _Restart Thunar
+DisplayIf: pgrep -x thunar -U \$(id -u) > /dev/null
+OnlyAdminUsers: False
+Description:
+ The MEGA Desktop App extension requires Thunar to be restarted to function properly.
+DATA
+fi
+
+%postun
+if [ $1 -eq 0 ] ; then
+    echo "Please restart all running instances of Thunar."
+    rm -f /var/lib/update-notifier/user.d/thunar-megasync-restart-notify
+fi
 
 %files
-%defattr(-,root,root)
-%(pkg-config --variable=extensionsdir thunarx-3 || pkg-config --variable=extensionsdir thunarx-2)/libMEGAShellExtThunar.so*
+%license LICENCE.md
+%{_libdir}/thunarx-3/libMEGAShellExtThunar.so
 
 %changelog
