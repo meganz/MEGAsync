@@ -1,55 +1,24 @@
-MEGAsync and MEGAShellExtNautilus projects OBS files.
+Linux packaging files of the MEGA Desktop App (megasync) and of its file manager
+extensions (nautilus-megasync, nemo-megasync, thunar-megasync, dolphin-megasync).
 
-Supported distributives and versions (i586 and x86_64 platforms):
-* Ubuntu 12.04 - 15.10
-* Debian 7.0 - 8.0
-* openSUSE 12.2 - 13.2, Leap 42.1 and Tumbleweed
-* Fedora 19 - 23
-* Centos 7
-* RHEL 7
+Layout:
+* create_tarball.sh
+    Generates, for each package, the source archive and the packaging files that
+    carry a version number (spec, .dsc, PKGBUILD, changelogs, debian.copyright).
+    Run it from this directory.
+* templates/<project>/
+    Templates of the generated files: spec, .dsc and PKGBUILD.
+* MEGAsync/<project>/
+    Debian packaging files (debian.*), Arch install scripts, and the output of
+    create_tarball.sh. The generated files are ignored by git.
 
-"build" directory structure is ready for Open Build Service integration.
+Projects: MEGAsync (the app), MEGAShellExtNautilus, MEGAShellExtNemo,
+MEGAShellExtThunar, MEGAShellExtDolphin.
 
-* MEGAsync
-    * MEGAsync
-    * MEGAShellExtNautilus
+Versions:
+* The app takes its version from src/MEGASync/control/Version.h.
+* Each extension takes its version from the first entry of its debian.changelog,
+  which is also the source of its RPM and Arch changelogs.
 
-Subprojects:
-* ubuntu:universe  (as OBS does not include packages from Ubuntu "universe" repository due to license and patent issues)
-    Repositories:
-        * Ubuntu 14.04
-        * Ubuntu 13.10
-        * Ubuntu 12.10
-        * Ubuntu 12.04
-    Files:
-        * http://archive.ubuntu.com/ubuntu/pool/universe/libc/libcrypto++/libcrypto++_5.6.1-6.dsc
-        * http://archive.ubuntu.com/ubuntu/pool/universe/libc/libcrypto++/libcrypto++_5.6.1.orig.tar.gz
-        * http://archive.ubuntu.com/ubuntu/pool/universe/libc/libcrypto++/libcrypto++_5.6.1-6.debian.tar.gz
-
-* libcrypto  (for RHEL / CentOS: requires EPEL6 testing repository, which is not included in OBS)
-    Repositories:
-        * CentOS_CentOS-6
-    Files:
-        * http://pkgs.repoforge.org/cryptopp/cryptopp-5.5.2-1.rf.src.rpm
-
-
-opensuse-commander (osc) tool installation and configuration.
-
-* Ubuntu:
-apt-get install osc
-
-To prepare for use with MEGA OBS instance edit ~/.oscrc file:
-
-[general]
-apiurl = https://build.developers.mega.co.nz
-do_package_tracking = 1
-
-[https://build.developers.mega.co.nz]
-user = XXX
-pass = YYY
-
-
-To get the initial copy of OBS repository:
-osc co MEGAsync
-
-osc documentation: http://en.opensuse.org/Build_Service/CLI
+Packages are built for deb, rpm and Arch based distributions by the build server,
+which consumes the output of create_tarball.sh.

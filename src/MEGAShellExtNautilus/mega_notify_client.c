@@ -42,13 +42,20 @@ static gboolean mega_notify_client_try_connect(MEGAExt *mega_ext)
 
     sock_path = g_build_filename(g_get_user_data_dir(), sock_path_hardcode, sock_file, NULL);
 
+    memset(&remote, 0, sizeof(remote));
     remote.sun_family = AF_UNIX;
-    strncpy(remote.sun_path, sock_path, sizeof(remote.sun_path));
+    if (g_strlcpy(remote.sun_path, sock_path, sizeof(remote.sun_path)) >= sizeof(remote.sun_path))
+    {
+        g_warning("Socket path is too long: %s", sock_path);
+        g_free(sock_path);
+        mega_notify_client_destroy(mega_ext);
+        return FALSE;
+    }
     g_free(sock_path);
 
     len = strlen(remote.sun_path) + sizeof(remote.sun_family);
     if (connect(mega_ext->notify_sock, (struct sockaddr *)&remote, len) == -1) {
-        g_warning("connect() failed");
+        g_debug("connect() failed");
         mega_notify_client_destroy(mega_ext);
         return FALSE;
     }
@@ -80,15 +87,17 @@ void mega_notify_client_destroy(MEGAExt *mega_ext)
         g_io_channel_unref(mega_ext->notify_chan);
         mega_ext->notify_chan = NULL;
     }
-    if (mega_ext->notify_sock > 0)
+    if (mega_ext->notify_sock >= 0)
         close(mega_ext->notify_sock);
     mega_ext->notify_sock = -1;
+    // the server sends the whole list of syncs again on the next connection
+    g_hash_table_remove_all(mega_ext->h_syncs);
     mega_ext->syncs_received = FALSE;
 }
 
 static gboolean mega_notify_client_read(GIOChannel *notify_chan, GIOCondition condition, gpointer data)
 {
-    gchar *in_line, *p;
+    gchar *in_line = NULL, *p;
     gchar type;
     gsize term_pos;
     gsize length;
@@ -107,6 +116,8 @@ static gboolean mega_notify_client_read(GIOChannel *notify_chan, GIOCondition co
     status = g_io_channel_read_line(notify_chan, &in_line, &length, &term_pos, &error);
     if (status != G_IO_STATUS_NORMAL || error) {
         g_warning("Failed to read data!");
+        g_clear_error(&error);
+        g_free(in_line);
         mega_notify_client_destroy(mega_ext);
         // start connection timer
         mega_notify_client_timer_start(mega_ext);

@@ -1,60 +1,51 @@
 Name:       thunar-megasync
 Version:    EXT_VERSION
-Release:	%(cat MEGA_BUILD_ID || echo "1").1
-Summary:	MEGA Desktop App plugin for Thunar
-License:	Freeware
-Group:		Applications/Others
-Url:		https://mega.io/desktop
-Source0:	thunar-megasync_%{version}.tar.gz
-Vendor:		MEGA Limited
-Packager:	MEGA Linux Team <linux@mega.io>
+Release:    %(cat MEGA_BUILD_ID 2>/dev/null || echo "1").1
+Summary:    MEGA Desktop App plugin for Thunar
+License:    LicenseRef-MEGA-Limited-Code-Licence
+Url:        https://mega.io/desktop
+Source0:    thunar-megasync_%{version}.tar.gz
+Vendor:     MEGA Limited
+Packager:   MEGA Linux Team <linux@mega.io>
 
-BuildRequires: cmake, gcc-c++
-
-%if 0%{?rhel_version} || 0%{?centos_version} || 0%{?almalinux} || 0%{?rhel}
-%global debug_package %{nil}
-BuildRequires: redhat-rpm-config
-BuildRequires: Thunar-devel
-%endif
-
+BuildRequires: cmake, gcc
+# package names, not pkgconfig(thunarx-3): the build server checks them against installed packages
 %if 0%{?suse_version}
-BuildRequires:  glib2-devel, thunar-devel
-%endif
-
-%if 0%{?fedora}
+BuildRequires: thunar-devel
+%else
 BuildRequires: Thunar-devel
-%global debug_package %{nil}
 %endif
 
-
-Requires:       thunar, megasync >= 5.3.0
+Recommends: thunar, megasync >= 5.3.0
 
 %description
+Integrates the MEGA Desktop App with the Thunar file manager:
 - Easily see and track your sync statuses.
-
 - Send files and folders to MEGA.
-
 - Share your synced files and folders with anyone by creating links.
-
 - View files in MEGA's browser (webclient).
 
 %prep
 %setup -q
 
 %build
-cmake -S . -B %{_builddir} -DCMAKE_INSTALL_PREFIX=%{_prefix}
-cmake --build %{_builddir}
+%cmake
+%cmake_build
 
 %install
-DESTDIR=%{buildroot} cmake --install %{_builddir}
-echo "== INSTALLED TREE =="
-find %{buildroot} -type f | sort
+%cmake_install
 
-%clean
-rm -fr %{buildroot}/%{_datadir}/icons/hicolor/icon-theme.cache || true
+%post
+# Thunar only loads extensions when it starts
+echo "Please restart all running instances of Thunar."
+
+%postun
+if [ $1 -eq 0 ] ; then
+    echo "Please restart all running instances of Thunar."
+fi
 
 %files
-%defattr(-,root,root)
-%(pkg-config --variable=extensionsdir thunarx-3 || pkg-config --variable=extensionsdir thunarx-2)/libMEGAShellExtThunar.so*
+%license LICENCE.md
+%{_libdir}/thunarx-3/libMEGAShellExtThunar.so
 
 %changelog

@@ -1,27 +1,17 @@
 #ifndef MEGA_SYNC_PLUGIN_H
 #define MEGA_SYNC_PLUGIN_H
 
+#include "megasync-plugin-common.h"
 #include <KAbstractFileItemActionPlugin>
 #include <KActionMenu>
-#include <KFileItem>
 #include <KFileItemListProperties>
-#include <KPluginFactory>
 
-#include <QLocalSocket>
-
-#include <kactionmenu.h>
+#include <QList>
+#include <QString>
 
 class MEGASyncPlugin: public KAbstractFileItemActionPlugin
 {
     Q_OBJECT
-
-private:
-    QLocalSocket sock;
-    QString sockPath;
-    QString mSelectedFilePath;
-    QVector<QString> mSelectedFilePaths;
-    int getState();
-    QString sendRequest(char type, const QString& command);
 
 public:
     explicit MEGASyncPlugin(QObject* parent = nullptr, const QVariantList& args = QVariantList());
@@ -30,18 +20,36 @@ public:
                             QWidget* parentWidget) override;
 
 private Q_SLOTS:
-    void getLink();
     void getLinks();
-    void uploadFile();
     void uploadFiles();
     void viewOnMega();
     void viewPreviousVersions();
     void backupFolders();
     void syncFolder();
-    QString getString(int type, int numFiles,int numFolders);
 
 private:
+    struct SelectedItem
+    {
+        QString path; // canonical path
+        int state;
+        bool isDir;
+    };
+
+    int getState(const QString& canonicalPath);
+    QString getString(int type, int numFiles, int numFolders);
     QAction* createChildAction(KActionMenu* menu, int type, int numFiles = 0, int numFolders = 0);
+    bool sendPathRequest(char type, const QString& canonicalPath);
+
+    const QList<SelectedItem>& selection() const
+    {
+        return mSelection;
+    }
+
+    void endRequest();
+
+    MegaExt::Client mClient;
+    // Items selected when the menu was created, with their state at that time
+    QList<SelectedItem> mSelection;
 };
 
 #endif

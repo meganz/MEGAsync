@@ -17,15 +17,12 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
 static GList* mega_ext_get_folder_actions(ThunarxMenuProvider* provider,
                                           GtkWidget* window,
                                           ThunarxFileInfo* folder);
+
 static gboolean mega_ext_path_in_sync(MEGAExt* mega_ext, const gchar* path);
 
 static GType type_list[1];
 
-#ifdef USING_THUNAR3
 #define THUNARITEM ThunarxMenuItem
-#else
-#define THUNARITEM GtkAction
-#endif
 
 void thunar_extension_initialize(ThunarxProviderPlugin* plugin)
 {
@@ -68,6 +65,17 @@ static void mega_ext_class_init(MEGAExtClass* klass)
 
 static void mega_ext_finalize(GObject* object)
 {
+    MEGAExt* mega_ext = MEGA_EXT(object);
+
+    mega_ext_client_disconnect(mega_ext);
+    g_hash_table_destroy(mega_ext->h_syncs);
+    g_free(mega_ext->string_upload);
+    g_free(mega_ext->string_getlink);
+    g_free(mega_ext->string_viewonmega);
+    g_free(mega_ext->string_viewprevious);
+    g_free(mega_ext->string_backup);
+    g_free(mega_ext->string_sync);
+
     (*G_OBJECT_CLASS(mega_ext_parent_class)->finalize)(object);
 }
 
@@ -83,21 +91,17 @@ static void mega_ext_init(MEGAExt* mega_ext)
     mega_ext->string_upload = NULL;
     mega_ext->string_backup = NULL;
     mega_ext->string_sync = NULL;
+    // There is no notify client yet: the list of sync folders is never received
     mega_ext->syncs_received = FALSE;
 
-    // ignore SIGPIPE as we most likely will write to a closed socket in mega_notify_client_read()
+    // ignore SIGPIPE as we may write to a socket closed by the server
     signal(SIGPIPE, SIG_IGN);
 }
 
 static void mega_ext_menu_provider_init(ThunarxMenuProviderIface* iface)
 {
-#ifdef USING_THUNAR3
     iface->get_file_menu_items = mega_ext_get_file_actions;
     iface->get_folder_menu_items = mega_ext_get_folder_actions;
-#else
-    iface->get_file_actions = mega_ext_get_file_actions;
-    iface->get_folder_actions = mega_ext_get_folder_actions;
-#endif
 }
 
 static const gchar* file_state_to_str(FileState state)
@@ -122,6 +126,29 @@ static const gchar* file_state_to_str(FileState state)
     }
 }
 
+// Return a newly-allocated local path of the file, or NULL
+static gchar* mega_ext_get_file_path(ThunarxFileInfo* file)
+{
+    GFile* fp;
+    gchar* path;
+
+    fp = thunarx_file_info_get_location(file);
+    if (!fp)
+        return NULL;
+
+    path = g_file_get_path(fp);
+    g_object_unref(fp);
+
+    return path;
+}
+
+// return TRUE if the state is known and the item is not handled by a sync
+static gboolean mega_ext_state_is_unsynced(FileState state)
+{
+    return state != RESPONSE_SYNCED && state != RESPONSE_PENDING && state != RESPONSE_SYNCING &&
+           state != RESPONSE_ERROR;
+}
+
 // user clicked on "Upload to MEGA" menu item
 static void mega_ext_on_upload_selected(THUNARITEM* item, gpointer user_data)
 {
@@ -136,19 +163,14 @@ static void mega_ext_on_upload_selected(THUNARITEM* item, gpointer user_data)
         ThunarxFileInfo* file = THUNARX_FILE_INFO(l->data);
         FileState state;
         gchar* path;
-        GFile* fp;
 
-        fp = thunarx_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
         state = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(file), "MEGAExtension::state"));
 
-        if (state != RESPONSE_SYNCED && state != RESPONSE_PENDING && state != RESPONSE_SYNCING)
+        if (mega_ext_state_is_unsynced(state))
         {
             if (mega_ext_client_upload(mega_ext, path))
                 flag = TRUE;
@@ -160,18 +182,17 @@ static void mega_ext_on_upload_selected(THUNARITEM* item, gpointer user_data)
         mega_ext_client_end_request(mega_ext);
 }
 
+// Copy path to absolutepath, resolved to its canonical form when possible.
+// absolutepath must be at least PATH_MAX bytes long, it is always null-terminated.
 void expanselocalpath(const char* path, char* absolutepath)
 {
-    if (strlen(path) && path[0] == '/')
-    {
-        strcpy(absolutepath, path);
+    char canonical[PATH_MAX];
 
-        char canonical[PATH_MAX];
-        if (realpath(absolutepath, canonical) != NULL)
-        {
-            strcpy(absolutepath, canonical);
-        }
-        return;
+    g_strlcpy(absolutepath, path, PATH_MAX);
+
+    if (path[0] == '/' && strlen(path) < PATH_MAX && realpath(path, canonical) != NULL)
+    {
+        g_strlcpy(absolutepath, canonical, PATH_MAX);
     }
 }
 
@@ -189,13 +210,8 @@ static void mega_ext_on_get_link_selected(THUNARITEM* item, gpointer user_data)
         ThunarxFileInfo* file = THUNARX_FILE_INFO(l->data);
         FileState state;
         gchar* path;
-        GFile* fp;
 
-        fp = thunarx_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
@@ -227,13 +243,8 @@ static void mega_ext_on_view_on_mega_selected(THUNARITEM* item, gpointer user_da
         ThunarxFileInfo* file = THUNARX_FILE_INFO(l->data);
         FileState state;
         gchar* path;
-        GFile* fp;
 
-        fp = thunarx_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
@@ -265,13 +276,8 @@ static void mega_ext_on_open_previous_selected(THUNARITEM* item, gpointer user_d
         ThunarxFileInfo* file = THUNARX_FILE_INFO(l->data);
         FileState state;
         gchar* path;
-        GFile* fp;
 
-        fp = thunarx_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
@@ -303,19 +309,14 @@ static void mega_ext_on_backup_selected(THUNARITEM* item, gpointer user_data)
         ThunarxFileInfo* file = THUNARX_FILE_INFO(l->data);
         FileState state;
         gchar* path;
-        GFile* fp;
 
-        fp = thunarx_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
         state = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(file), "MEGAExtension::state"));
 
-        if (state != RESPONSE_SYNCED && state != RESPONSE_PENDING && state != RESPONSE_SYNCING)
+        if (mega_ext_state_is_unsynced(state) && thunarx_file_info_is_directory(file))
         {
             if (mega_ext_client_backup(mega_ext, path))
                 flag = TRUE;
@@ -341,19 +342,14 @@ static void mega_ext_on_sync_selected(THUNARITEM* item, gpointer user_data)
         ThunarxFileInfo* file = THUNARX_FILE_INFO(l->data);
         FileState state;
         gchar* path;
-        GFile* fp;
 
-        fp = thunarx_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
         state = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(file), "MEGAExtension::state"));
 
-        if (state != RESPONSE_SYNCED && state != RESPONSE_PENDING && state != RESPONSE_SYNCING)
+        if (mega_ext_state_is_unsynced(state) && thunarx_file_info_is_directory(file))
         {
             if (mega_ext_client_sync(mega_ext, path))
                 flag = TRUE;
@@ -384,16 +380,9 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
     {
         ThunarxFileInfo* file = THUNARX_FILE_INFO(l->data);
         gchar* path;
-        GFile* fp;
         FileState state = RESPONSE_ERROR;
 
-        fp = thunarx_file_info_get_location(file);
-        if (!fp)
-        {
-            continue;
-        }
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
         {
             continue;
@@ -408,26 +397,21 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
         else
         {
             state = mega_ext_client_get_path_state(mega_ext, path, 1);
-            if (state == RESPONSE_DEFAULT)
-            {
-                char canonical[PATH_MAX];
-                expanselocalpath(path, canonical);
-                state = mega_ext_client_get_path_state(mega_ext, canonical, 1);
-            }
         }
         g_free(path);
+
+        g_debug("State: %s", file_state_to_str(state));
+
+        // always store the state, so that the menu actions never use the one of a previous request
+        g_object_set_data_full((GObject*)file,
+                               "MEGAExtension::state",
+                               GINT_TO_POINTER(state),
+                               NULL);
 
         if (state == RESPONSE_ERROR)
         {
             continue;
         }
-
-        g_debug("State: %s", file_state_to_str(state));
-
-        g_object_set_data_full((GObject*)file,
-                               "MEGAExtension::state",
-                               GINT_TO_POINTER(state),
-                               NULL);
 
         // count the number of synced / unsynced files and folders
         if (state == RESPONSE_SYNCED || state == RESPONSE_SYNCING || state == RESPONSE_PENDING)
@@ -464,21 +448,10 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
             g_free(mega_ext->string_upload);
             mega_ext->string_upload = g_strdup(out);
             g_free(out);
-#ifdef USING_THUNAR3
             item = thunarx_menu_item_new("MEGAExtension::upload_to_mega",
                                          mega_ext->string_upload,
                                          NULL,
                                          "mega");
-#else
-            item = g_object_new(GTK_TYPE_ACTION,
-                                "name",
-                                "MEGAExtension::upload_to_mega",
-                                "icon-name",
-                                "mega",
-                                "label",
-                                mega_ext->string_upload,
-                                NULL);
-#endif
 
             g_signal_connect(G_OBJECT(item),
                              "activate",
@@ -503,21 +476,10 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
             g_free(mega_ext->string_backup);
             mega_ext->string_backup = g_strdup(out);
             g_free(out);
-#ifdef USING_THUNAR3
             item = thunarx_menu_item_new("MEGAExtension::backup",
                                          mega_ext->string_backup,
                                          NULL,
                                          "mega");
-#else
-            item = g_object_new(GTK_TYPE_ACTION,
-                                "name",
-                                "MEGAExtension::backup",
-                                "icon-name",
-                                "mega",
-                                "label",
-                                mega_ext->string_backup,
-                                NULL);
-#endif
             g_signal_connect(G_OBJECT(item),
                              "activate",
                              G_CALLBACK(mega_ext_on_backup_selected),
@@ -538,21 +500,10 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
                 g_free(mega_ext->string_sync);
                 mega_ext->string_sync = g_strdup(out);
                 g_free(out);
-#ifdef USING_THUNAR3
                 item = thunarx_menu_item_new("MEGAExtension::sync",
                                              mega_ext->string_sync,
                                              NULL,
                                              "mega");
-#else
-                item = g_object_new(GTK_TYPE_ACTION,
-                                    "name",
-                                    "MEGAExtension::sync",
-                                    "icon-name",
-                                    "mega",
-                                    "label",
-                                    mega_ext->string_sync,
-                                    NULL);
-#endif
                 g_signal_connect(G_OBJECT(item),
                                  "activate",
                                  G_CALLBACK(mega_ext_on_sync_selected),
@@ -576,21 +527,10 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
             g_free(mega_ext->string_getlink);
             mega_ext->string_getlink = g_strdup(out);
             g_free(out);
-#ifdef USING_THUNAR3
             item = thunarx_menu_item_new("MEGAExtension::get_mega_link",
                                          mega_ext->string_getlink,
                                          NULL,
                                          "mega");
-#else
-            item = g_object_new(GTK_TYPE_ACTION,
-                                "name",
-                                "MEGAExtension::get_mega_link",
-                                "icon-name",
-                                "mega",
-                                "label",
-                                mega_ext->string_getlink,
-                                NULL);
-#endif
             g_signal_connect(G_OBJECT(item),
                              "activate",
                              G_CALLBACK(mega_ext_on_get_link_selected),
@@ -613,21 +553,10 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
                     g_free(mega_ext->string_viewonmega);
                     mega_ext->string_viewonmega = g_strdup(out);
                     g_free(out);
-#ifdef USING_THUNAR3
                     item = thunarx_menu_item_new("MEGAExtension::view_on_mega",
                                                  mega_ext->string_viewonmega,
                                                  NULL,
                                                  "mega");
-#else
-                    item = g_object_new(GTK_TYPE_ACTION,
-                                        "name",
-                                        "MEGAExtension::view_on_mega",
-                                        "icon-name",
-                                        "mega",
-                                        "label",
-                                        mega_ext->string_viewonmega,
-                                        NULL);
-#endif
 
                     g_signal_connect(G_OBJECT(item),
                                      "activate",
@@ -649,21 +578,10 @@ static GList* mega_ext_get_file_actions(ThunarxMenuProvider* provider,
                     g_free(mega_ext->string_viewprevious);
                     mega_ext->string_viewprevious = g_strdup(out);
                     g_free(out);
-#ifdef USING_THUNAR3
                     item = thunarx_menu_item_new("MEGAExtension::view_previous_versions",
                                                  mega_ext->string_viewprevious,
                                                  NULL,
                                                  "mega");
-#else
-                    item = g_object_new(GTK_TYPE_ACTION,
-                                        "name",
-                                        "MEGAExtension::view_previous_versions",
-                                        "icon-name",
-                                        "mega",
-                                        "label",
-                                        mega_ext->string_viewprevious,
-                                        NULL);
-#endif
                     g_signal_connect(G_OBJECT(item),
                                      "activate",
                                      G_CALLBACK(mega_ext_on_open_previous_selected),
@@ -686,7 +604,6 @@ static GList* mega_ext_get_folder_actions(ThunarxMenuProvider* provider,
                                           ThunarxFileInfo* folder)
 {
     MEGAExt* mega_ext = MEGA_EXT(provider);
-    mega_ext->string_upload = NULL;
 
     GList* l_out = NULL;
     int syncedFolders, unsyncedFolders;
@@ -694,18 +611,11 @@ static GList* mega_ext_get_folder_actions(ThunarxMenuProvider* provider,
 
     // get list of selected objects
     gchar* path;
-    GFile* fp;
     FileState state;
 
     syncedFolders = unsyncedFolders = 0;
 
-    fp = thunarx_file_info_get_location(folder);
-    if (!fp)
-    {
-        return NULL;
-    }
-
-    path = g_file_get_path(fp);
+    path = mega_ext_get_file_path(folder);
     if (!path)
     {
         return NULL;
@@ -719,24 +629,19 @@ static GList* mega_ext_get_folder_actions(ThunarxMenuProvider* provider,
     }
     else
     {
-        state = mega_ext_client_get_path_state(mega_ext, path, 0);
-        if (state == RESPONSE_DEFAULT)
-        {
-            char canonical[PATH_MAX];
-            expanselocalpath(path, canonical);
-            state = mega_ext_client_get_path_state(mega_ext, canonical, 0);
-        }
+        state = mega_ext_client_get_path_state(mega_ext, path, 1);
     }
     g_free(path);
+
+    g_debug("State: %s", file_state_to_str(state));
+
+    // always store the state, so that the menu actions never use the one of a previous request
+    g_object_set_data_full((GObject*)folder, "MEGAExtension::state", GINT_TO_POINTER(state), NULL);
 
     if (state == RESPONSE_ERROR)
     {
         return NULL;
     }
-
-    g_debug("State: %s", file_state_to_str(state));
-
-    g_object_set_data_full((GObject*)folder, "MEGAExtension::state", GINT_TO_POINTER(state), NULL);
 
     // count the number of synced / unsynced files and folders
     if (state == RESPONSE_SYNCED || state == RESPONSE_SYNCING || state == RESPONSE_PENDING)
@@ -755,56 +660,37 @@ static GList* mega_ext_get_folder_actions(ThunarxMenuProvider* provider,
         GList* tmp;
 
         out = mega_ext_client_get_string(mega_ext, STRING_UPLOAD, 0, unsyncedFolders);
-        g_free(mega_ext->string_upload);
-        mega_ext->string_upload = g_strdup(out);
-        g_free(out);
-#ifdef USING_THUNAR3
-        item = thunarx_menu_item_new("MEGAExtension::upload_to_mega",
-                                     mega_ext->string_upload,
-                                     NULL,
-                                     "mega");
-#else
-        item = g_object_new(GTK_TYPE_ACTION,
-                            "name",
-                            "MEGAExtension::upload_to_mega",
-                            "icon-name",
-                            "mega",
-                            "label",
-                            mega_ext->string_upload,
-                            NULL);
-#endif
-        g_signal_connect(G_OBJECT(item),
-                         "activate",
-                         G_CALLBACK(mega_ext_on_upload_selected),
-                         provider);
-        tmp = g_list_append(NULL, folder);
-        g_object_set_data_full(G_OBJECT(item),
-                               "MEGAExtension::files",
-                               thunarx_file_info_list_copy(tmp),
-                               (GDestroyNotify)thunarx_file_info_list_free);
-        g_list_free(tmp);
-        l_out = g_list_append(l_out, item);
+        if (out)
+        {
+            g_free(mega_ext->string_upload);
+            mega_ext->string_upload = g_strdup(out);
+            g_free(out);
+            item = thunarx_menu_item_new("MEGAExtension::upload_to_mega",
+                                         mega_ext->string_upload,
+                                         NULL,
+                                         "mega");
+            g_signal_connect(G_OBJECT(item),
+                             "activate",
+                             G_CALLBACK(mega_ext_on_upload_selected),
+                             provider);
+            tmp = g_list_append(NULL, folder);
+            g_object_set_data_full(G_OBJECT(item),
+                                   "MEGAExtension::files",
+                                   thunarx_file_info_list_copy(tmp),
+                                   (GDestroyNotify)thunarx_file_info_list_free);
+            g_list_free(tmp);
+            l_out = g_list_append(l_out, item);
+        }
         out = mega_ext_client_get_string(mega_ext, STRING_BACKUP, 0, unsyncedFolders);
         if (out)
         {
             g_free(mega_ext->string_backup);
             mega_ext->string_backup = g_strdup(out);
             g_free(out);
-#ifdef USING_THUNAR3
             item = thunarx_menu_item_new("MEGAExtension::backup",
                                          mega_ext->string_backup,
                                          NULL,
                                          "mega");
-#else
-            item = g_object_new(GTK_TYPE_ACTION,
-                                "name",
-                                "MEGAExtension::backup",
-                                "icon-name",
-                                "mega",
-                                "label",
-                                mega_ext->string_backup,
-                                NULL);
-#endif
             g_signal_connect(G_OBJECT(item),
                              "activate",
                              G_CALLBACK(mega_ext_on_backup_selected),
@@ -825,19 +711,8 @@ static GList* mega_ext_get_folder_actions(ThunarxMenuProvider* provider,
             g_free(mega_ext->string_sync);
             mega_ext->string_sync = g_strdup(out);
             g_free(out);
-#ifdef USING_THUNAR3
             item =
                 thunarx_menu_item_new("MEGAExtension::sync", mega_ext->string_sync, NULL, "mega");
-#else
-            item = g_object_new(GTK_TYPE_ACTION,
-                                "name",
-                                "MEGAExtension::sync",
-                                "icon-name",
-                                "mega",
-                                "label",
-                                mega_ext->string_sync,
-                                NULL);
-#endif
             g_signal_connect(G_OBJECT(item),
                              "activate",
                              G_CALLBACK(mega_ext_on_sync_selected),
@@ -858,38 +733,41 @@ static GList* mega_ext_get_folder_actions(ThunarxMenuProvider* provider,
         GList* tmp;
 
         out = mega_ext_client_get_string(mega_ext, STRING_GETLINK, 0, syncedFolders);
-        g_free(mega_ext->string_getlink);
-        mega_ext->string_getlink = g_strdup(out);
-        g_free(out);
-#ifdef USING_THUNAR3
-        item = thunarx_menu_item_new("MEGAExtension::get_mega_link",
-                                     mega_ext->string_getlink,
-                                     NULL,
-                                     "mega");
-#else
-        item = g_object_new(GTK_TYPE_ACTION,
-                            "name",
-                            "MEGAExtension::get_mega_link",
-                            "icon-name",
-                            "mega",
-                            "label",
-                            mega_ext->string_getlink,
-                            NULL);
-#endif
-        g_signal_connect(G_OBJECT(item),
-                         "activate",
-                         G_CALLBACK(mega_ext_on_get_link_selected),
-                         provider);
-        tmp = g_list_append(NULL, folder);
-        g_object_set_data_full(G_OBJECT(item),
-                               "MEGAExtension::files",
-                               thunarx_file_info_list_copy(tmp),
-                               (GDestroyNotify)thunarx_file_info_list_free);
-        g_list_free(tmp);
-        l_out = g_list_append(l_out, item);
+        if (out)
+        {
+            g_free(mega_ext->string_getlink);
+            mega_ext->string_getlink = g_strdup(out);
+            g_free(out);
+            item = thunarx_menu_item_new("MEGAExtension::get_mega_link",
+                                         mega_ext->string_getlink,
+                                         NULL,
+                                         "mega");
+            g_signal_connect(G_OBJECT(item),
+                             "activate",
+                             G_CALLBACK(mega_ext_on_get_link_selected),
+                             provider);
+            tmp = g_list_append(NULL, folder);
+            g_object_set_data_full(G_OBJECT(item),
+                                   "MEGAExtension::files",
+                                   thunarx_file_info_list_copy(tmp),
+                                   (GDestroyNotify)thunarx_file_info_list_free);
+            g_list_free(tmp);
+            l_out = g_list_append(l_out, item);
+        }
     }
 
     return l_out;
+}
+
+// return TRUE if path is dir or is located inside dir
+static gboolean mega_ext_path_in_dir(const gchar* path, const gchar* dir)
+{
+    gsize len = strlen(dir);
+
+    if (!len || strncmp(dir, path, len))
+        return FALSE;
+
+    return dir[len - 1] == '/' || path[len] == '/' || path[len] == '\0';
 }
 
 // path: a full path to filesystem object
@@ -898,30 +776,19 @@ static gboolean mega_ext_path_in_sync(MEGAExt* mega_ext, const gchar* path)
 {
     GList *l, *p;
     gboolean found = FALSE;
+    char canonical[PATH_MAX];
+
+    expanselocalpath(path, canonical);
 
     l = g_hash_table_get_keys(mega_ext->h_syncs);
     for (p = g_list_first(l); p; p = g_list_next(p))
     {
         const gchar* sync = p->data;
-        // sync must be a prefix of path
-        if (strlen(sync) <= strlen(path))
-        {
-            if (!strncmp(sync, path, strlen(sync)))
-            {
-                found = TRUE;
-                break;
-            }
-        }
 
-        char canonical[PATH_MAX];
-        expanselocalpath(path, canonical);
-        if (strlen(sync) <= strlen(canonical))
+        if (mega_ext_path_in_dir(path, sync) || mega_ext_path_in_dir(canonical, sync))
         {
-            if (!strncmp(sync, canonical, strlen(sync)))
-            {
-                found = TRUE;
-                break;
-            }
+            found = TRUE;
+            break;
         }
     }
 

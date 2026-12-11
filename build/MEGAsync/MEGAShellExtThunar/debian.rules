@@ -4,5 +4,13 @@ export DH_VERBOSE=1
 %:
 	dh $@
 
+# with two binary packages debhelper would install into debian/tmp
+override_dh_auto_install:
+	dh_auto_install --destdir=debian/thunar-megasync
+
+# a classic -dbg package: the repository server does not handle the automatic -dbgsym .ddeb yet
+override_dh_strip:
+	dh_strip --dbg-package=thunar-megasync-dbg
+
 override_dh_builddeb:
 	dh_builddeb -- -Zxz
