@@ -9,7 +9,15 @@ Source0:	megasync_%{version}.tar.gz
 Vendor:		MEGA Limited
 Packager:	MEGA Linux Team <linux@mega.io>
 
+%if (0%{?rhel} == 9) || (0%{?rhel_version} == 900) || (0%{?centos_version} == 900)
+# EL9 packages deploy their own Qt in /opt/megasync (see qt6-mega below). These
+# libraries are private: do not advertise them as Provides, and do not require
+# them from another package either, since nothing would provide them.
+%global __provides_exclude_from ^/opt/megasync/.*$
+%global __requires_exclude ^(lib(avcodec|avformat|avutil|swresample|swscale)|libQt6[[:alnum:]]+)\\.so\\.
+%else
 %global __requires_exclude ^lib(avcodec|avformat|avutil|swresample|swscale)\\.so\\.
+%endif
 
 BuildRequires: autoconf, autoconf-archive, automake, libtool, gcc-c++, pkgconf
 BuildRequires: hicolor-icon-theme, zip, unzip, nasm, cmake, perl
@@ -174,6 +182,12 @@ fi
 
 cmake --install %{_builddir}/build_dir \
                 --prefix %{buildroot}
+
+%if (0%{?rhel} == 9) || (0%{?rhel_version} == 900) || (0%{?centos_version} == 900)
+# rpm only generates dependencies from executable ELF files: make the deployed
+# Qt libraries and plugins executable so their system libraries end up in Requires.
+find %{buildroot}/opt/megasync -type f -name '*.so*' -exec chmod 0755 {} +
+%endif
 
 %if 0%{?suse_version}
     %suse_update_desktop_file -n -i %{name} Network System
@@ -411,7 +425,7 @@ KEY
     fi
 fi
 
-sysctl -p /etc/sysctl.d/99-megasync-inotify-limit.conf
+sysctl -p /etc/sysctl.d/99-megasync-inotify-limit.conf || true
 
 ### END of POSTINST
 
