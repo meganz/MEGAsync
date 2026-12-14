@@ -1,61 +1,38 @@
 ##
- # @file build/MEGAsync/MEGAsync/PKGBUILD
- # @brief script to generate package megasync for ArchLinux
+ # @file build/templates/MEGAShellExtNautilus/PKGBUILD
+ # @brief script to generate package nautilus-megasync for ArchLinux
  #
- # (c) 2013-2016 by Mega Limited, Auckland, New Zealand
+ # (c) Mega Limited, Auckland, New Zealand
  #
- # This file is part of the MEGA SDK - Client Access Engine.
- #
- # Applications using the MEGA API must present a valid application key
- # and comply with the the rules set forth in the Terms of Service.
- #
- # The MEGA SDK is distributed in the hope that it will be useful,
- # but WITHOUT ANY WARRANTY; without even the implied warranty of
- # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
- #
- # @copyright Simplified (2-clause) BSD License.
- #
- # You should have received a copy of the license along with this
- # program.
+ # Distributed under the MEGA Limited Code Licence, see LICENCE.md.
 ##
 
 # Maintainer: MEGA Linux Team <linux@mega.io>
 pkgname=nautilus-megasync
 pkgver=EXT_VERSION
-pkgrel=`cat MEGA_BUILD_ID || echo "1"`
-epoch=
+pkgrel=`cat MEGA_BUILD_ID 2>/dev/null || echo "1"`
 pkgdesc="MEGA Desktop App plugin for Nautilus"
-arch=('i686' 'x86_64')
+arch=('x86_64')
 url="https://mega.io/desktop"
-license=() #TODO
-groups=()
-depends=('ca-certificates' 'megasync>=5.3.0' 'nautilus')
-makedepends=( 'ca-certificates' 'libnautilus-extension' 'cmake')
-checkdepends=()
-optdepends=()
-provides=("nautilus-megasync=${pkgver}")
-conflicts=()
-replaces=()
-backup=()
+license=('LicenseRef-MEGA-Limited-Code-Licence')
+depends=('libnautilus-extension')
+makedepends=('libnautilus-extension' 'cmake')
+optdepends=('megasync>=5.3.0: the extension does nothing without the MEGA Desktop App'
+            'nautilus: file manager this extension is loaded by')
 options=(debug strip)
-install=megasync.install
-changelog= #TODO
-source=("./${pkgname}_$pkgver.tar.gz"
-)
-noextract=()
-md5sums=('MD5SUM') # generated with makepkg -g
-validpgpkeys=()
+install=nautilus-megasync.install
+changelog=nautilus-megasync.changelog
+source=("./${pkgname}_$pkgver.tar.gz")
+sha256sums=('SHA256SUM')
 
 build() {
     cmake -B build -S "$pkgname-$pkgver" \
-		-DCMAKE_INSTALL_PREFIX='/usr'
+		-DCMAKE_INSTALL_PREFIX='/usr' -DCMAKE_BUILD_TYPE=None
     cmake --build build ${BUILD_PARALLEL_JOBS}
-}
-
-check() {
-	cd "$pkgname-$pkgver"
 }
 
 package() {
 	DESTDIR="$pkgdir" cmake --install build
+	# a licence that is not in the SPDX list has to be shipped with the package
+	install -Dm644 "$pkgname-$pkgver/LICENCE.md" "$pkgdir/usr/share/licenses/$pkgname/LICENCE.md"
 }

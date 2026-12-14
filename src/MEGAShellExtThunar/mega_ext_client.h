@@ -12,4 +12,5 @@ gboolean mega_ext_client_open_link(MEGAExt *mega_ext, const gchar *path);
 gboolean mega_ext_client_open_previous(MEGAExt *mega_ext, const gchar *path);
 gboolean mega_ext_client_backup(MEGAExt* mega_ext, const gchar* path);
 gboolean mega_ext_client_sync(MEGAExt* mega_ext, const gchar* path);
+void mega_ext_client_disconnect(MEGAExt* mega_ext);
 #endif

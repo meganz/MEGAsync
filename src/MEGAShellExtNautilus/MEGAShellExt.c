@@ -69,7 +69,7 @@ static const gchar *file_state_to_str(FileState state)
 }
 
 // received path from notify server with the path to item which state was changed
-void mega_ext_on_item_changed(MEGAExt *mega_ext, const gchar *path)
+void mega_ext_on_item_changed(G_GNUC_UNUSED MEGAExt* mega_ext, const gchar* path)
 {
     GFile *f;
     f = g_file_new_for_path(path);
@@ -79,12 +79,40 @@ void mega_ext_on_item_changed(MEGAExt *mega_ext, const gchar *path)
     }
 
     NautilusFileInfo *file = nautilus_file_info_lookup(f);
+    g_object_unref(f);
     if (!file) {
         g_debug("No NautilusFileInfo found for %s!", path);
         return;
     }
     g_debug("Item changed: %s", path);
-    nautilus_info_provider_update_file_info((NautilusInfoProvider*)mega_ext, file, (void*)1, (void*)1);
+    // Let Nautilus drop the current emblems and query the providers again in its own cycle.
+    // Since Nautilus 51 the emblems added outside of that cycle are not replaced, and
+    // invalidating from mega_ext_update_file_info() removes the emblem it has just added.
+    nautilus_file_info_invalidate_extension_info(file);
+    g_object_unref(file);
+}
+
+// Return a newly-allocated local path of the file, or NULL
+static gchar* mega_ext_get_file_path(NautilusFileInfo* file)
+{
+    GFile* fp;
+    gchar* path;
+
+    fp = nautilus_file_info_get_location(file);
+    if (!fp)
+        return NULL;
+
+    path = g_file_get_path(fp);
+    g_object_unref(fp);
+
+    return path;
+}
+
+// return TRUE if the state is known and the item is not handled by a sync
+static gboolean mega_ext_state_is_unsynced(FileState state)
+{
+    return state != RESPONSE_SYNCED && state != RESPONSE_PENDING && state != RESPONSE_SYNCING &&
+           state != RESPONSE_ERROR;
 }
 
 // user clicked on "Upload to MEGA" menu item
@@ -99,20 +127,15 @@ static void mega_ext_on_upload_selected(NautilusMenuItem *item, gpointer user_da
     for (l = files; l != NULL; l = l->next) {
         NautilusFileInfo *file = NAUTILUS_FILE_INFO(l->data);
         FileState state;
-        gchar *path;
-        GFile *fp;
+        gchar* path;
 
-        fp = nautilus_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
         state = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(file), "MEGAExtension::state"));
 
-        if (state != RESPONSE_SYNCED && state != RESPONSE_PENDING && state != RESPONSE_SYNCING)
+        if (mega_ext_state_is_unsynced(state))
         {
             if (mega_ext_client_upload(mega_ext, path))
                 flag = TRUE;
@@ -139,20 +162,29 @@ void mega_ext_on_sync_del(MEGAExt *mega_ext, const gchar *path)
     g_hash_table_remove(mega_ext->h_syncs, path);
 }
 
+// Copy path to absolutepath, resolved to its canonical form when possible.
+// absolutepath must be at least PATH_MAX bytes long, it is always null-terminated.
 void expanselocalpath(const char *path, char *absolutepath)
 {
-    if (strlen(path) && path[0] == '/')
-    {
-        //*absolutepath = *path;
-        strcpy(absolutepath, path);
+    char canonical[PATH_MAX];
 
-        char canonical[PATH_MAX];
-        if (realpath(absolutepath,canonical) != NULL)
-        {
-            strcpy(absolutepath, canonical);
-        }
-        return;
+    g_strlcpy(absolutepath, path, PATH_MAX);
+
+    if (path[0] == '/' && strlen(path) < PATH_MAX && realpath(path, canonical) != NULL)
+    {
+        g_strlcpy(absolutepath, canonical, PATH_MAX);
     }
+}
+
+// return TRUE if path is dir or is located inside dir
+static gboolean mega_ext_path_in_dir(const gchar* path, const gchar* dir)
+{
+    gsize len = strlen(dir);
+
+    if (!len || strncmp(dir, path, len))
+        return FALSE;
+
+    return dir[len - 1] == '/' || path[len] == '/' || path[len] == '\0';
 }
 
 // path: a full path to filesystem object
@@ -161,25 +193,18 @@ static gboolean mega_ext_path_in_sync(MEGAExt *mega_ext, const gchar *path)
 {
     GList *l, *p;
     gboolean found = FALSE;
+    char canonical[PATH_MAX];
+
+    expanselocalpath(path, canonical);
 
     l = g_hash_table_get_keys(mega_ext->h_syncs);
     for (p = g_list_first(l); p; p = g_list_next(p)) {
-        const gchar *sync = p->data;
-        // sync must be a prefix of path
-        if (strlen(sync) <= strlen(path)) {
-            if (!strncmp(sync, path, strlen(sync))) {
-                found = TRUE;
-                break;
-            }
-        }
+        const gchar* sync = p->data;
 
-        char canonical[PATH_MAX];
-        expanselocalpath(path,canonical);
-        if (strlen(sync) <= strlen(canonical)) {
-            if (!strncmp(sync, canonical, strlen(sync))) {
-                found = TRUE;
-                break;
-            }
+        if (mega_ext_path_in_dir(path, sync) || mega_ext_path_in_dir(canonical, sync))
+        {
+            found = TRUE;
+            break;
         }
     }
 
@@ -200,14 +225,9 @@ static void mega_ext_on_get_link_selected(NautilusMenuItem *item, gpointer user_
     for (l = files; l != NULL; l = l->next) {
         NautilusFileInfo *file = NAUTILUS_FILE_INFO(l->data);
         FileState state;
-        gchar *path;
-        GFile *fp;
+        gchar* path;
 
-        fp = nautilus_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
@@ -237,14 +257,9 @@ static void mega_ext_on_view_on_mega_selected(NautilusMenuItem *item, gpointer u
     for (l = files; l != NULL; l = l->next) {
         NautilusFileInfo *file = NAUTILUS_FILE_INFO(l->data);
         FileState state;
-        gchar *path;
-        GFile *fp;
+        gchar* path;
 
-        fp = nautilus_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
@@ -273,14 +288,9 @@ static void mega_ext_on_open_previous_selected(NautilusMenuItem *item, gpointer 
     for (l = files; l != NULL; l = l->next) {
         NautilusFileInfo *file = NAUTILUS_FILE_INFO(l->data);
         FileState state;
-        gchar *path;
-        GFile *fp;
+        gchar* path;
 
-        fp = nautilus_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
@@ -311,19 +321,15 @@ static void mega_ext_on_backup_selected(NautilusMenuItem* item, gpointer user_da
         NautilusFileInfo* file = NAUTILUS_FILE_INFO(l->data);
         FileState state;
         gchar* path;
-        GFile* fp;
 
-        fp = nautilus_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
         state = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(file), "MEGAExtension::state"));
 
-        if (state != RESPONSE_SYNCED && state != RESPONSE_PENDING && state != RESPONSE_SYNCING)
+        if (mega_ext_state_is_unsynced(state) &&
+            nautilus_file_info_get_file_type(file) == G_FILE_TYPE_DIRECTORY)
         {
             if (mega_ext_client_backup(mega_ext, path))
                 flag = TRUE;
@@ -349,19 +355,15 @@ static void mega_ext_on_sync_selected(NautilusMenuItem* item, gpointer user_data
         NautilusFileInfo* file = NAUTILUS_FILE_INFO(l->data);
         FileState state;
         gchar* path;
-        GFile* fp;
 
-        fp = nautilus_file_info_get_location(file);
-        if (!fp)
-            continue;
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
             continue;
 
         state = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(file), "MEGAExtension::state"));
 
-        if (state != RESPONSE_SYNCED && state != RESPONSE_PENDING && state != RESPONSE_SYNCING)
+        if (mega_ext_state_is_unsynced(state) &&
+            nautilus_file_info_get_file_type(file) == G_FILE_TYPE_DIRECTORY)
         {
             if (mega_ext_client_sync(mega_ext, path))
                 flag = TRUE;
@@ -396,17 +398,10 @@ static GList *mega_ext_get_file_items(NautilusMenuProvider *provider,
     for (l = files; l != NULL; l = l->next)
     {
         NautilusFileInfo *file = NAUTILUS_FILE_INFO(l->data);
-        gchar *path;
-        GFile *fp;
+        gchar* path;
         FileState state;
 
-        fp = nautilus_file_info_get_location(file);
-        if (!fp)
-        {
-            continue;
-        }
-
-        path = g_file_get_path(fp);
+        path = mega_ext_get_file_path(file);
         if (!path)
         {
             continue;
@@ -421,23 +416,21 @@ static GList *mega_ext_get_file_items(NautilusMenuProvider *provider,
         else
         {
             state = mega_ext_client_get_path_state(mega_ext, path, 1);
-            if (state == RESPONSE_DEFAULT)
-            {
-                char canonical[PATH_MAX];
-                expanselocalpath(path,canonical);
-                state = mega_ext_client_get_path_state(mega_ext, canonical, 1);
-            }
         }
         g_free(path);
+
+        g_debug("State: %s", file_state_to_str(state));
+
+        // always store the state, so that the menu actions never use the one of a previous request
+        g_object_set_data_full((GObject*)file,
+                               "MEGAExtension::state",
+                               GINT_TO_POINTER(state),
+                               NULL);
 
         if (state == RESPONSE_ERROR)
         {
             continue;
         }
-
-        g_debug("State: %s", file_state_to_str(state));
-
-        g_object_set_data_full((GObject*)file, "MEGAExtension::state", GINT_TO_POINTER(state), NULL);
 
         // count the number of synced / unsynced files and folders
         if (state == RESPONSE_SYNCED || state == RESPONSE_SYNCING || state == RESPONSE_PENDING)
@@ -559,7 +552,7 @@ static GList *mega_ext_get_file_items(NautilusMenuProvider *provider,
 
         // Backup option
         out = mega_ext_client_get_string(mega_ext, STRING_BACKUP, 0, unsyncedFolders);
-        g_debug("DEBUG: STRING_BACKUP returned: %s", out ? out : "NULL");
+        g_debug("STRING_BACKUP returned: %s", out ? out : "NULL");
 
         if (out)
         {
@@ -583,11 +576,12 @@ static GList *mega_ext_get_file_items(NautilusMenuProvider *provider,
             g_object_unref(backupItem);
         }
 
-        // Sync option
-        out = mega_ext_client_get_string(mega_ext, STRING_SYNC, 0, 0);
-        g_debug("DEBUG: STRING_SYNC returned: %s", out ? out : "NULL");
+        // Sync option: only supported for a single folder selection, so only ask for its label then
+        out =
+            (unsyncedFolders == 1) ? mega_ext_client_get_string(mega_ext, STRING_SYNC, 0, 0) : NULL;
+        g_debug("STRING_SYNC returned: %s", out ? out : "NULL");
 
-        if (out && unsyncedFolders == 1) // Support sync for only one folder selection
+        if (out)
         {
             syncItem = nautilus_menu_item_new("MEGAExtension::sync",
                                               out,
@@ -609,11 +603,12 @@ static GList *mega_ext_get_file_items(NautilusMenuProvider *provider,
     GList *submenus = nautilus_menu_get_items(subMenu);
     if (submenus)
     {
-        if (g_list_length(submenus))
-        {
-            l_out = g_list_append(l_out, root_menu_item);
-        }
+        l_out = g_list_append(l_out, root_menu_item);
         nautilus_menu_item_list_free(submenus);
+    }
+    else
+    {
+        g_object_unref(root_menu_item);
     }
     g_object_unref(subMenu);
     return l_out;
@@ -636,6 +631,7 @@ static NautilusOperationResult mega_ext_update_file_info(NautilusInfoProvider *p
     path = g_file_get_path(fp);
     if (!path)
     {
+        g_object_unref(fp);
         return NAUTILUS_OPERATION_COMPLETE;
     }
 
@@ -658,12 +654,6 @@ static NautilusOperationResult mega_ext_update_file_info(NautilusInfoProvider *p
     }
 
     state = mega_ext_client_get_path_state(mega_ext, path, 0);
-    if (state == RESPONSE_DEFAULT)
-    {
-        char canonical[PATH_MAX];
-        expanselocalpath(path,canonical);
-        state = mega_ext_client_get_path_state(mega_ext, canonical, 0);
-    }
 
     g_debug("mega_ext_update_file_info. File: %s  State: %s", path, file_state_to_str(state));
 
@@ -676,16 +666,13 @@ static NautilusOperationResult mega_ext_update_file_info(NautilusInfoProvider *p
             g_debug("mega_ext_update_file_info. removed mega-icon on %s", path);
         }
 
+        g_object_unref(fp);
         g_free(path);
         return NAUTILUS_OPERATION_COMPLETE;
     }
 
+    g_object_unref(fp);
     g_free(path);
-
-    if (state == RESPONSE_ERROR)
-    {
-        return NAUTILUS_OPERATION_COMPLETE;
-    }
 
     switch (state)
     {
@@ -701,8 +688,6 @@ static NautilusOperationResult mega_ext_update_file_info(NautilusInfoProvider *p
         default:
             break;
     }
-    // invalidate current emblems.
-    nautilus_file_info_invalidate_extension_info(file);
     return NAUTILUS_OPERATION_COMPLETE;
 }
 

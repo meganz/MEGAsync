@@ -1,0 +1,16 @@
+# Thunar only loads extensions when it starts
+_restart_notice() {
+echo "Please restart all running instances of Thunar."
+}
+
+post_install() {
+_restart_notice
+}
+
+post_upgrade() {
+_restart_notice
+}
+
+post_remove() {
+_restart_notice
+}

@@ -1,14 +1,14 @@
 Format: 1.0
+Standards-Version: 4.7.2
 Source: thunar-megasync
-Binary: thunar-megasync
+Binary: thunar-megasync, thunar-megasync-dbg
 Architecture: any
 Version: EXT_VERSION
-DEBTRANSFORM-RELEASE: 1
 Maintainer: MEGA Linux Team <linux@mega.io>
 Homepage: https://mega.io/desktop
-Build-Depends: debhelper, cmake, dh-cmake, libthunarx-3-dev
-Depends: megasync (>= 5.3.0), thunar
+Build-Depends: debhelper-compat (= 13), cmake, libthunarx-3-dev
 Package-List:
-  thunar-megasync deb gnome optional
+  thunar-megasync deb xfce optional
+  thunar-megasync-dbg deb debug optional
 Files:
  00000000000000000000000000000000 0 thunar-megasync_EXT_VERSION.tar.gz

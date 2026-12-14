@@ -1,21 +1,30 @@
+thunar-megasync (7.0.0) stable; urgency=low
+
+  * Fix a crash with very long file paths
+  * Fix memory leaks and improve stability
+
+ -- MEGA Team <linux@mega.io>  Thu, 10 Dec 2026 13:10:00 +0100
+
 thunar-megasync (6.2.0) stable; urgency=low
 
   * Add "Sync" and "Backup" actions for folders to context menu
 
  -- MEGA Team <linux@mega.io>  Mon, 23 Mar 2026 18:29:00 +0200
+
 thunar-megasync (5.3.0) stable; urgency=low
 
   * Bug fixes
   * Update communication protocol with MEGA desktop app
 
  -- MEGA Team <linux@mega.co.nz>  Mon, 10 Jun 2024 19:52:00 +0200
+
 thunar-megasync (5.2.0) stable; urgency=low
 
   * Bug fixes
   * Update communication protocol with MEGA desktop app
 
  -- MEGA Team <linux@mega.co.nz>  Wed, 10 May 2023 13:05:10 +0200
- 
+
 thunar-megasync (5.0.0) stable; urgency=low
 
   * Change in version numbering

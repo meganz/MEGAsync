@@ -1,104 +1,65 @@
 #include "megasync-plugin.h"
 
 #include <KFileItem>
-#include <KFileItemListProperties>
 #include <KPluginFactory>
 
-#include <QDir>
+#include <QAction>
 #include <QFileInfo>
-#include <QStandardPaths>
-#include <QString>
+#include <QIcon>
+
+using namespace MegaExt;
 
 K_PLUGIN_CLASS_WITH_JSON(MEGASyncPlugin, "megasync-plugin.json")
 
-typedef enum {
-    STRING_UPLOAD = 0,
-    STRING_GETLINK = 1,
-    STRING_SHARE = 2,
-    STRING_SEND = 3,
-
-    STRING_VIEW_ON_MEGA = 5,
-    STRING_VIEW_VERSIONS = 6,
-    STRING_BACKUP = 7,
-    STRING_SYNC = 8
-} StringID;
-
-enum {
-    RESPONSE_SYNCED  = 0,
-    RESPONSE_PENDING = 1,
-    RESPONSE_SYNCING = 2,
-    RESPONSE_IGNORED = 3,
-    RESPONSE_PAUSED  = 4,
-    RESPONSE_DEFAULT = 9,
-    RESPONSE_ERROR   = 10,
-};
-
-const char OP_PATH_STATE  = 'P'; //Path state
-const char OP_INIT        = 'I'; //Init operation
-const char OP_END         = 'E'; //End operation
-const char OP_UPLOAD      = 'F'; //File-Folder upload
-const char OP_LINK        = 'L'; //paste Link
-const char OP_SHARE       = 'S'; //Share folder
-const char OP_SEND        = 'C'; //Copy to user
-const char OP_STRING      = 'T'; //Get Translated String
-const char OP_VIEW        = 'V'; //View on MEGA
-const char OP_PREVIOUS    = 'R'; //View previous versions
-const char OP_BACKUP = 'B'; // Backup folder
-const char OP_SYNC = 'Y'; // Sync folder
-
-MEGASyncPlugin::MEGASyncPlugin(QObject* parent, const QList<QVariant> & args):
+MEGASyncPlugin::MEGASyncPlugin(QObject* parent, const QList<QVariant>& args):
     KAbstractFileItemActionPlugin(parent)
 {
-    qDebug("MEGASYNCPLUGIN : Started");
     Q_UNUSED(args);
-
-    sockPath = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
-    sockPath.append(QDir::separator())
-        .append(QLatin1String("data/Mega Limited/MEGAsync/mega.socket"));
-    sock.connectToServer(sockPath);
+    qCDebug(MegaExt::log) << "MEGASYNCPLUGIN : Started";
 }
 
 MEGASyncPlugin::~MEGASyncPlugin()
 {
-    qDebug("MEGASYNCPLUGIN : Closing");
-    sock.close();
+    qCDebug(MegaExt::log) << "MEGASYNCPLUGIN : Closing";
 }
 
-QList<QAction*> MEGASyncPlugin::actions(const KFileItemListProperties & fileItemInfos, QWidget * parentWidget)
+QList<QAction*> MEGASyncPlugin::actions(const KFileItemListProperties& fileItemInfos,
+                                        QWidget* parentWidget)
 {
     Q_UNUSED(parentWidget);
-    QList<QAction*> actions;
-    int state = RESPONSE_ERROR;
-
-    // Check if the Desktop App is running
-    mSelectedFilePath = QLatin1String("~");
-    state = getState();
-
-    if (state == RESPONSE_ERROR)
-    {
-        qDebug("MEGASYNCPLUGIN : Desktop App not running");
-        return actions;
-    }
 
     int syncedFiles, syncedFolders, unsyncedFiles, unsyncedFolders;
     syncedFiles = syncedFolders = unsyncedFiles = unsyncedFolders = 0;
 
     // Make sure we only capture what the user has selected.
-    mSelectedFilePath.clear();
-    mSelectedFilePaths.clear();
+    mSelection.clear();
 
-    for (const auto &item : fileItemInfos.items())
+    const auto items = fileItemInfos.items();
+    for (const auto& item: items)
     {
-        mSelectedFilePath = item.localPath();
-        mSelectedFilePaths << mSelectedFilePath;
+        const auto path = QFileInfo(item.localPath()).canonicalFilePath();
+        if (path.isEmpty())
+        {
+            continue;
+        }
 
         // get the state of selected file
-        state = getState();
+        const int state = getState(path);
+        if (state == RESPONSE_ERROR)
+        {
+            // The state is forced: an error means that the Desktop App did not answer
+            qCDebug(MegaExt::log) << "MEGASYNCPLUGIN : Desktop App not running";
+            mSelection.clear();
+            return {};
+        }
+
+        const bool isDir = item.isDir();
+        mSelection.append({path, state, isDir});
 
         // count the number of synced / unsynced files and folders
-        if (state == RESPONSE_SYNCED || state == RESPONSE_SYNCING || state == RESPONSE_PENDING)
+        if (isSyncedState(state))
         {
-            if (item.isDir())
+            if (isDir)
             {
                 syncedFolders++;
             }
@@ -109,7 +70,7 @@ QList<QAction*> MEGASyncPlugin::actions(const KFileItemListProperties & fileItem
         }
         else
         {
-            if (item.isDir())
+            if (isDir)
             {
                 unsyncedFolders++;
             }
@@ -120,169 +81,196 @@ QList<QAction*> MEGASyncPlugin::actions(const KFileItemListProperties & fileItem
         }
     }
 
+    if (mSelection.isEmpty())
+    {
+        return {};
+    }
+
     // populate Menu
-    auto * menuAction = new KActionMenu(this);
+    auto* menuAction = new KActionMenu(this);
     menuAction->setIcon(QIcon::fromTheme(QStringLiteral("mega")));
     menuAction->setText(QStringLiteral("MEGA"));
-    actions << menuAction;
+    bool hasActions = false;
+
+    auto addAction = [this, menuAction, &hasActions](int type,
+                                                     int numFiles,
+                                                     int numFolders,
+                                                     void (MEGASyncPlugin::*slot)())
+    {
+        QAction* act = createChildAction(menuAction, type, numFiles, numFolders);
+        if (act)
+        {
+            connect(act, &QAction::triggered, this, slot);
+            hasActions = true;
+        }
+    };
 
     // if there any unsynced files / folders selected
     if (unsyncedFiles || unsyncedFolders)
     {
-        QAction* act = createChildAction(menuAction, STRING_UPLOAD, unsyncedFiles, unsyncedFolders);
-        if (act)
-        {
-            connect(act, &QAction::triggered, this, &MEGASyncPlugin::uploadFiles);
-        }
+        addAction(STRING_UPLOAD, unsyncedFiles, unsyncedFolders, &MEGASyncPlugin::uploadFiles);
     }
 
     // if there are any unsynced folders selected
     if (unsyncedFolders)
     {
         // Backup option
-        QAction* backupAct = createChildAction(menuAction, STRING_BACKUP, 0, unsyncedFolders);
-        if (backupAct)
-        {
-            connect(backupAct, &QAction::triggered, this, &MEGASyncPlugin::backupFolders);
-        }
+        addAction(STRING_BACKUP, 0, unsyncedFolders, &MEGASyncPlugin::backupFolders);
 
         // Sync option (only for single folder)
         if (unsyncedFolders == 1 && unsyncedFiles == 0)
         {
-            QAction* syncAct = createChildAction(menuAction, STRING_SYNC, 0, 0);
-            if (syncAct)
-            {
-                connect(syncAct, &QAction::triggered, this, &MEGASyncPlugin::syncFolder);
-            }
+            addAction(STRING_SYNC, 0, 0, &MEGASyncPlugin::syncFolder);
         }
     }
 
     // if there any synced files / folders selected
     if (syncedFiles || syncedFolders)
     {
-        QAction* act = createChildAction(menuAction, STRING_GETLINK, syncedFiles, syncedFolders);
-        if (act)
-        {
-            connect(act, &QAction::triggered, this, &MEGASyncPlugin::getLinks);
-        }
+        addAction(STRING_GETLINK, syncedFiles, syncedFolders, &MEGASyncPlugin::getLinks);
     }
 
     if (!unsyncedFiles && !unsyncedFolders && (syncedFiles + syncedFolders) == 1)
     {
         if (syncedFolders)
         {
-            QAction* act = createChildAction(menuAction, STRING_VIEW_ON_MEGA);
-            if (act)
-            {
-                connect(act, &QAction::triggered, this, &MEGASyncPlugin::viewOnMega);
-            }
+            addAction(STRING_VIEW_ON_MEGA, 0, 0, &MEGASyncPlugin::viewOnMega);
         }
         else
         {
-            QAction* act = createChildAction(menuAction, STRING_VIEW_VERSIONS);
-            if (act)
-            {
-                connect(act, &QAction::triggered, this, &MEGASyncPlugin::viewPreviousVersions);
-            }
+            addAction(STRING_VIEW_VERSIONS, 0, 0, &MEGASyncPlugin::viewPreviousVersions);
         }
     }
 
-    qDebug("MEGASYNCPLUGIN : Created actions");
-
-    return actions;
-}
-
-int MEGASyncPlugin::getState()
-{
-    auto cannonicalpath = QFileInfo(mSelectedFilePath).canonicalFilePath();
-    cannonicalpath.append(QLatin1Char(0x1C));
-    cannonicalpath.append(QLatin1Char('1'));
-    auto res = sendRequest(OP_PATH_STATE, cannonicalpath);
-
-    return res.isEmpty() ? RESPONSE_ERROR : res.toInt();
-}
-
-void MEGASyncPlugin::getLink()
-{
-    if (sendRequest(OP_LINK, QFileInfo(mSelectedFilePath).canonicalFilePath()).size())
+    if (!hasActions)
     {
-        sendRequest(OP_END, QLatin1String(" "));
+        // Do not show an empty menu
+        delete menuAction;
+        return {};
     }
+
+    qCDebug(MegaExt::log) << "MEGASYNCPLUGIN : Created actions";
+
+    return {menuAction};
+}
+
+int MEGASyncPlugin::getState(const QString& canonicalPath)
+{
+    // Force getting the state, even if the overlay icons are disabled in the Desktop App
+    const QString command =
+        canonicalPath + QLatin1Char(PATH_STATE_FLAG_SEPARATOR) + QLatin1Char('1');
+
+    bool ok = false;
+    const int state = mClient.sendRequest(OP_PATH_STATE, command).toInt(&ok);
+
+    return ok ? state : RESPONSE_ERROR;
+}
+
+bool MEGASyncPlugin::sendPathRequest(char type, const QString& canonicalPath)
+{
+    return !mClient.sendRequest(type, canonicalPath).isEmpty();
+}
+
+void MEGASyncPlugin::endRequest()
+{
+    mClient.sendRequest(OP_END, QLatin1String(" "));
 }
 
 void MEGASyncPlugin::getLinks()
 {
-    for (const auto& path: mSelectedFilePaths)
+    bool sent = false;
+    for (const auto& item: selection())
     {
-        if (sendRequest(OP_LINK, QFileInfo(path).canonicalFilePath()).size())
+        if (item.state == RESPONSE_SYNCED && sendPathRequest(OP_LINK, item.path))
         {
+            sent = true;
         }
     }
-    sendRequest(OP_END, QLatin1String(" "));
-}
 
-void MEGASyncPlugin::uploadFile()
-{
-    if (sendRequest(OP_UPLOAD, QFileInfo(mSelectedFilePath).canonicalFilePath()).size())
+    if (sent)
     {
-        sendRequest(OP_END, QLatin1String(" "));
+        endRequest();
     }
 }
 
 void MEGASyncPlugin::uploadFiles()
 {
-    for (const auto& path: mSelectedFilePaths)
+    bool sent = false;
+    for (const auto& item: selection())
     {
-        if (sendRequest(OP_UPLOAD, QFileInfo(path).canonicalFilePath()).size())
+        if (!isSyncedState(item.state) && sendPathRequest(OP_UPLOAD, item.path))
         {
+            sent = true;
         }
     }
-    sendRequest(OP_END, QLatin1String(" "));
+
+    if (sent)
+    {
+        endRequest();
+    }
 }
 
 void MEGASyncPlugin::viewOnMega()
 {
-    if (sendRequest(OP_VIEW, QFileInfo(mSelectedFilePath).canonicalFilePath()).size())
+    // Only offered when a single synced folder is selected
+    if (mSelection.size() == 1 && sendPathRequest(OP_VIEW, mSelection.first().path))
     {
-        sendRequest(OP_END, QLatin1String(" "));
+        endRequest();
     }
 }
 
 void MEGASyncPlugin::viewPreviousVersions()
 {
-    if (sendRequest(OP_PREVIOUS, QFileInfo(mSelectedFilePath).canonicalFilePath()).size())
+    // Only offered when a single synced file is selected
+    if (mSelection.size() == 1 && sendPathRequest(OP_PREVIOUS, mSelection.first().path))
     {
-        sendRequest(OP_END, QLatin1String(" "));
+        endRequest();
     }
 }
 
 void MEGASyncPlugin::backupFolders()
 {
-    for (int i = 0; i < mSelectedFilePath.size(); i++)
+    bool sent = false;
+    for (const auto& item: selection())
     {
-        QString path = mSelectedFilePath.at(i);
-        if (sendRequest(OP_BACKUP, QFileInfo(path).canonicalFilePath()).size())
-        {}
+        if (item.isDir && !isSyncedState(item.state) && sendPathRequest(OP_BACKUP, item.path))
+        {
+            sent = true;
+        }
     }
-    sendRequest(OP_END, QLatin1String(" "));
+
+    if (sent)
+    {
+        endRequest();
+    }
 }
 
 void MEGASyncPlugin::syncFolder()
 {
-    if (sendRequest(OP_SYNC, QFileInfo(mSelectedFilePath).canonicalFilePath()).size())
+    // Only offered when a single unsynced folder is selected
+    for (const auto& item: selection())
     {
-        sendRequest(OP_END, QLatin1String(" "));
+        if (item.isDir && !isSyncedState(item.state))
+        {
+            if (sendPathRequest(OP_SYNC, item.path))
+            {
+                endRequest();
+            }
+            break;
+        }
     }
 }
 
-QString MEGASyncPlugin::getString(int type, int numFiles,int numFolders)
+QString MEGASyncPlugin::getString(int type, int numFiles, int numFolders)
 {
     const auto queryString =
         QString::fromLatin1("%1:%2:%3").arg(type).arg(numFiles).arg(numFolders);
-    auto res = sendRequest(OP_STRING, queryString);
-    const int responseCode = res.isEmpty() ? RESPONSE_ERROR : res.toInt();
+    auto res = mClient.sendRequest(OP_STRING, queryString);
 
-    if (responseCode == RESPONSE_ERROR || responseCode == RESPONSE_DEFAULT)
+    // The answer is the translated string, or the "default" code if there is none
+    bool isCode = false;
+    const int responseCode = res.toInt(&isCode);
+    if (isCode && (responseCode == RESPONSE_ERROR || responseCode == RESPONSE_DEFAULT))
     {
         res.clear();
     }
@@ -290,51 +278,18 @@ QString MEGASyncPlugin::getString(int type, int numFiles,int numFolders)
     return res;
 }
 
-QAction *MEGASyncPlugin::createChildAction(KActionMenu *menu, int type, int numFiles, int numFolders)
+QAction*
+    MEGASyncPlugin::createChildAction(KActionMenu* menu, int type, int numFiles, int numFolders)
 {
     QString actionText = getString(type, numFiles, numFolders);
-    if(!actionText.isEmpty())
+    if (!actionText.isEmpty())
     {
-        auto* act = new QAction(actionText, this);
+        auto* act = new QAction(actionText, menu);
         act->setIcon(QIcon::fromTheme(QStringLiteral("mega")));
         menu->addAction(act);
         return act;
     }
     return nullptr;
-}
-
-// send request and receive response from Extension server
-// Return newly-allocated response string
-QString MEGASyncPlugin::sendRequest(char type, const QString& command)
-{
-    int waitTime = -1; // This (instead of a timeout) makes dolphin hang until the location for an
-                       // upload is selected (will be corrected in megasync>3.0.1). Otherwise
-                       // megaync segafaults accesing client socket
-
-    if(!sock.isOpen())
-    {
-        sock.connectToServer(sockPath);
-        if(!sock.waitForConnected(waitTime))
-        {
-            return {};
-        }
-    }
-
-    auto req = QString::fromLatin1("%1:%2").arg(type).arg(command);
-
-    qDebug("MEGASYNCPLUGIN : Sending request \"%s\"", req.toUtf8().constData());
-
-    sock.write(req.toUtf8());
-    sock.flush();
-
-    if(!sock.waitForReadyRead(waitTime))
-    {
-        sock.close();
-        return {};
-    }
-
-    // Answer is utf-8 encoded
-    return QString::fromUtf8(sock.readAll().trimmed());
 }
 
 #include "megasync-plugin.moc"

@@ -56,7 +56,10 @@ Makefile
 tags
 
 #build stuff
-/src/MEGAShellExtDolphin/megasync-plugin-overlay.moc
+# local builds and Qt Creator files in the Linux extensions
+/src/MEGAShellExt*/build/
+/src/MEGAShellExt*/.qtcreator/
+*.pro.user
 build-MEGA*
 build-cmake*
 build-x??-*/

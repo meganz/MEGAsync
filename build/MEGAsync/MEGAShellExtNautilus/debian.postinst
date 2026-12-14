@@ -1,11 +1,14 @@
-#!/bin/bash
+#!/bin/sh
+set -e
 
-# restart Nautilus
-UPDATENOTIFIERDIR=/var/lib/update-notifier/user.d
-echo "Please restart all running instances of Nautilus."
+if [ "$1" = "configure" ] ; then
+    # notice written by the scripts of versions up to 6.2.0, which never removed it
+    rm -f /var/lib/update-notifier/user.d/megasync-install-notify
 
-if [ -d $UPDATENOTIFIERDIR ] ; then
-        cat > $UPDATENOTIFIERDIR/megasync-install-notify <<DATA
+    # ask the user to restart Nautilus, which only loads extensions when it starts
+    echo "Please restart all running instances of Nautilus."
+    if [ -d /var/lib/update-notifier/user.d ] ; then
+        cat > /var/lib/update-notifier/user.d/nautilus-megasync-restart-notify <<DATA
 Name: Nautilus Restart Required
 Priority: High
 Terminal: False
@@ -15,6 +18,9 @@ ButtonText: _Restart Nautilus
 DisplayIf: pgrep -x nautilus -U \$(id -u) > /dev/null
 OnlyAdminUsers: False
 Description:
- MEGAsync requires Nautilus to be restarted to function properly.
+ The MEGA Desktop App extension requires Nautilus to be restarted to function properly.
 DATA
+    fi
 fi
+
+#DEBHELPER#

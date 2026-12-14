@@ -4,3 +4,4 @@ nautilus-megasync_*.dsc
 nautilus-megasync.spec
 debian.copyright
 PKGBUILD
+nautilus-megasync.changelog

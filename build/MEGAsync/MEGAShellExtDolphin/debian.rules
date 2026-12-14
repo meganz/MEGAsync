@@ -1,64 +1,16 @@
 #!/usr/bin/make -f
+export DH_VERBOSE=1
 
-MEGA_BUILD_ID := $(shell cat MEGA_BUILD_ID || echo "1")
+%:
+	dh $@
 
-KIO_DEV_PACKAGES := $$(apt-cache pkgnames | grep "libkf.*kio-dev")
-KF_VERSIONS := $(shell for p in ${KIO_DEV_PACKAGES}; do KF_VERSION=$$(dpkg -L $${p} | grep -m1 -oP '/usr/include/KF\K\w+(?=/)') && printf "kf$${KF_VERSION} "; done)
-KF_BUILDS := $(shell for v in ${KF_VERSIONS}; do printf "build-$${v} "; done)
-KF_INSTALLS := $(shell for v in ${KF_VERSIONS}; do printf "install-$${v} "; done)
+# with two binary packages debhelper would install into debian/tmp
+override_dh_auto_install:
+	dh_auto_install --destdir=debian/dolphin-megasync
 
-build: build-stamp $(KF_BUILDS) 
-build-stamp:
-	dh_testdir
-	sed -i -E "0,/dolphin-megasync \(([0-9.]*)[^\)]*\)/s//dolphin-megasync \(\1-$(MEGA_BUILD_ID).1)/" debian.changelog || :
-	touch build-stamp
+# a classic -dbg package: the repository server does not handle the automatic -dbgsym .ddeb yet
+override_dh_strip:
+	dh_strip --dbg-package=dolphin-megasync-dbg
 
-build-kf%: build-stamp 
-	cmake -S . -B $@ -DKF_VER=$*
-	cmake --build $@
-
-clean:
-	dh_testdir
-	dh_testroot
-	rm -f build-stamp
-
-install-kf% : build-kf%
-	DESTDIR=debian/dolphin-megasync cmake --install $^
-
-install: build ${KF_INSTALLS}
-
-# Build architecture-independent files here.
-binary-indep: build install
-
-# Build architecture-dependent files here.
-binary-arch: build install
-	dh_testdir
-	dh_testroot
-#	dh_installdebconf
-	dh_installdocs
-	dh_installexamples
-	dh_installmenu
-#	dh_installlogrotate
-#	dh_installemacsen
-#	dh_installpam
-#	dh_installmime
-#	dh_installinit
-	dh_installcron
-	dh_installman
-	dh_installinfo
-#	dh_undocumented
-	dh_installchangelogs
-	dh_link
-	dh_strip
-	dh_compress
-	dh_fixperms
-#	dh_makeshlibs
-	dh_installdeb
-#	dh_perl
-#	dh_shlibdeps
-	dh_gencontrol
-	dh_md5sums
+override_dh_builddeb:
 	dh_builddeb -- -Zxz
-
-binary: binary-indep binary-arch
-.PHONY: build clean binary-indep binary-arch binary install
