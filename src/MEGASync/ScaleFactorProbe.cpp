@@ -173,7 +173,8 @@ std::optional<double> ScaleFactorProbe::parseOutput(const QByteArray& output)
         }
 
         bool ok = false;
-        const auto factor = line.mid(qstrlen(OUTPUT_PREFIX)).trimmed().toDouble(&ok);
+        const auto factor =
+            line.mid(static_cast<qsizetype>(qstrlen(OUTPUT_PREFIX))).trimmed().toDouble(&ok);
         if (ok && std::isfinite(factor) && factor >= MIN_VALID_FACTOR && factor <= 1.)
         {
             return factor;
