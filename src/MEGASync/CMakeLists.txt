@@ -5,7 +5,7 @@
 find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickControls2 QuickWidgets Svg LinguistTools StateMachine)
 # Private module targets (Qt6::GuiPrivate) have their own packages since Qt 6.9,
 # and Qt 6.10 no longer defines them through the public ones.
-if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
+if(USE_QT_PRIVATE_API AND Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
     find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
 endif()
 
@@ -43,7 +43,7 @@ set(MEGA_DESKTOP_APP_HEADERS
     FolderTransferEvents.h
     FolderTransferListener.h
     MegaApplication.h
-    ScaleFactorManager.h
+    ScaleFactorCalculator.h
     ScanStageController.h
     TransferQuota.h
     UserAlertTimedClustering.h
@@ -56,13 +56,24 @@ set(MEGA_DESKTOP_APP_SOURCES
     EventUpdater.cpp
     FolderTransferListener.cpp
     MegaApplication.cpp
-    ScaleFactorManager.cpp
+    ScaleFactorCalculator.cpp
     ScanStageController.cpp
     TransferQuota.cpp
     UserAlertTimedClustering.cpp
     drivedata.cpp
     main.cpp
 )
+
+if (USE_QT_PRIVATE_API)
+    list(APPEND MEGA_DESKTOP_APP_HEADERS ScaleFactorManager.h)
+    list(APPEND MEGA_DESKTOP_APP_SOURCES ScaleFactorManager.cpp)
+endif()
+
+if (UNIX AND NOT APPLE)
+    # Used instead of ScaleFactorManager without USE_QT_PRIVATE_API, always built
+    list(APPEND MEGA_DESKTOP_APP_HEADERS ScaleFactorProbe.h)
+    list(APPEND MEGA_DESKTOP_APP_SOURCES ScaleFactorProbe.cpp)
+endif()
 
 if (WIN32)
     set(RESOURCE_FILES
@@ -134,6 +145,7 @@ target_compile_definitions(MEGAsync
     $<$<BOOL:${WIN32}>:PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN UNICODE>
     $<$<BOOL:${ENABLE_ISOLATED_GFX}>:ENABLE_SDK_ISOLATED_GFX>
     $<$<BOOL:${USE_BREAKPAD}>:USE_BREAKPAD>
+    $<$<BOOL:${USE_QT_PRIVATE_API}>:USE_QT_PRIVATE_API>
 )
 
 # Load and link needed libraries for the Desktop App target
@@ -166,7 +178,7 @@ target_link_libraries(MEGAsync
     Qt6::Widgets
     Qt6::Core
     Qt6::Gui
-    Qt6::GuiPrivate # QHighDpiScaling, used by ScaleFactorManager
+    $<$<BOOL:${USE_QT_PRIVATE_API}>:Qt6::GuiPrivate> # QHighDpiScaling, used by ScaleFactorManager
     Qt6::Network
     Qt6::Qml
     Qt6::Quick

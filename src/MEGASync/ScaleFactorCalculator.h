@@ -1,0 +1,92 @@
+#ifndef SCALE_FACTOR_CALCULATOR_H
+#define SCALE_FACTOR_CALCULATOR_H
+
+#include <QRect>
+#include <QSize>
+#include <QString>
+#include <QtGlobal>
+
+/**
+ * @brief Computes the scale factor needed for the biggest dialogs to fit on a screen, with the
+ * public API of Qt only.
+ */
+struct ScaleFactorCalculator
+{
+    // Minimum content (client area) size of the biggest dialogs in MEGAsync, in device
+    // independent pixels:
+    // - height: Settings (SettingsDialog.ui minimum height)
+    // - width: file manager node selector (FileManagerNodeSelector.cpp minimum width)
+    static constexpr int MAX_DIALOG_CONTENT_HEIGHT = 765;
+    static constexpr int MAX_DIALOG_CONTENT_WIDTH = 1024;
+    // Size of the window decorations (title bar + borders) in device independent pixels at
+    // the native scale factor (scaled with it, +1 unscaled pixel for the bottom border in
+    // height). The platform draws them at the native scale: they don't shrink when the Qt scale
+    // factor is reduced.
+#ifdef Q_OS_WIN
+    // Windows 11: caption (23) + frame (4) + padded border (4), scaled by the OS with the DPI.
+    // Horizontally only the 1px visible borders count (the resize borders are invisible):
+    // scaled too, which is a little conservative.
+    static constexpr int WINDOW_FRAME_HEIGHT = 31;
+    static constexpr int WINDOW_FRAME_WIDTH = 2;
+#else
+    // Depends on the window manager: ~30-37 on KDE (Breeze) and GNOME (Mutter), with side
+    // borders of up to ~4px
+    static constexpr int WINDOW_FRAME_HEIGHT = 36;
+    static constexpr int WINDOW_FRAME_WIDTH = 8;
+#endif
+    // Room reserved for panels (taskbar, dock...) in device independent pixels, when the
+    // platform does not report the work area: Wayland has no protocol for it, so Qt reports
+    // the whole screen as available. As the panels' position is unknown, room is reserved for
+    // both a horizontal and a vertical one:
+    // - height: default KDE Plasma panel (44), GNOME top bar (32)
+    // - width: Ubuntu Dock with its default 48px icons (~64-72), vertical Plasma panel (44)
+    static constexpr int UNKNOWN_WORK_AREA_PANEL_HEIGHT = 48;
+    static constexpr int UNKNOWN_WORK_AREA_PANEL_WIDTH = 72;
+    // Never reduce the scale below this value, the UI would not be usable anyway
+    static constexpr double MIN_SCALE_FACTOR = 0.5;
+    // The reduced factor never makes the device pixel ratio (Qt factor x platform scale) go
+    // below this. Qt clamps the factors it computes itself to 1 as it "does not render
+    // correctly" below, but in practice the artifacts are minor and tolerated for these small
+    // screens (e.g. 1366x768 at 100%, which needs 0.89). Raise it to 1 if a platform turns out
+    // not to render correctly below.
+    static constexpr double MIN_DEVICE_PIXEL_RATIO = .5;
+    // Reduced scale factors are floored to a multiple of this step
+    static constexpr double SCALE_FACTOR_STEP = 0.01;
+
+    // Environment variable disabling the adjustment of the scale factor when set to a value
+    // other than 0: Qt scaling only
+    static constexpr const char* USE_QT_SCALING_ENV_VAR = "MEGA_USE_QT_SCALING";
+
+    // Returns the lowest scale factor for a screen whose platform device pixel ratio (applied
+    // by the platform on top of the Qt factor: compositor scale on Wayland, Retina on macOS,
+    // 1 elsewhere) is platformDevicePixelRatio.
+    static double computeMinScaleFactor(double platformDevicePixelRatio);
+
+    // Returns the scale factor to use for a screen whose native scale factor is nativeFactor
+    // and whose available size, in platform pixels (unscaled by Qt), is platformAvailableSize,
+    // so that a window of contentSize with frameSize decorations fits in both dimensions.
+    // The factor is never reduced below minFactor. Returns nativeFactor when it fits.
+    static double computeScaleFactor(double nativeFactor,
+                                     const QSize& platformAvailableSize,
+                                     double minFactor,
+                                     const QSize& contentSize = QSize(MAX_DIALOG_CONTENT_WIDTH,
+                                                                      MAX_DIALOG_CONTENT_HEIGHT),
+                                     const QSize& frameSize = QSize(WINDOW_FRAME_WIDTH,
+                                                                    WINDOW_FRAME_HEIGHT));
+
+    // Returns the size, in platform pixels, available for windows on a screen. When
+    // reserveForPanels is set and the available geometry is the whole screen, the work area is
+    // considered unknown and room is reserved for panels (Linux: Wayland has no protocol for it,
+    // and on X11 the work area is one rectangle for all the screens, which does not exclude the
+    // panels of all of them, e.g. through XWayland).
+    static QSize computeAvailableSize(const QRect& platformAvailableGeometry,
+                                      const QRect& platformGeometry,
+                                      bool reserveForPanels,
+                                      double nativeFactor);
+
+    // Returns the environment variable through which the user configured Qt scaling (the scale
+    // factor is not adjusted then), parsed as Qt does, or an empty string.
+    static QString userScalingOverride();
+};
+
+#endif

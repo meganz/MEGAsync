@@ -13,6 +13,12 @@ else()
     option(ENABLE_LINUX_EXT "desc" OFF)
     option(ENABLE_DESKTOP_UPDATER "Enable desktop updater tool build" OFF)
     option(DEPLOY_QT_LIBRARIES "Deploy Qt libraries with MEGAsync during the install phase" OFF)
+    # Ties the binary to the exact Qt version it was built with: not used in the Linux packages
+    option(USE_QT_PRIVATE_API "Use the private API of Qt (ScaleFactorManager)" OFF)
+endif()
+
+if(WIN32)
+    set(USE_QT_PRIVATE_API ON)
 endif()
 
 option(ENABLE_DESKTOP_APP "Enable desktop app build" ON)
