@@ -10,11 +10,19 @@ set(MEGA_DESKTOP_APP_SOURCES
     ${MegaSyncDir}/EventUpdater.cpp
     ${MegaSyncDir}/FolderTransferListener.cpp
     ${MegaSyncDir}/MegaApplication.cpp
-    ${MegaSyncDir}/ScaleFactorManager.cpp
+    ${MegaSyncDir}/ScaleFactorCalculator.cpp
     ${MegaSyncDir}/ScanStageController.cpp
     ${MegaSyncDir}/TransferQuota.cpp
     ${MegaSyncDir}/UserAlertTimedClustering.cpp
     ${MegaSyncDir}/drivedata.cpp
 )
+
+if (USE_QT_PRIVATE_API)
+    list(APPEND MEGA_DESKTOP_APP_SOURCES ${MegaSyncDir}/ScaleFactorManager.cpp)
+endif()
+
+if (UNIX AND NOT APPLE)
+    list(APPEND MEGA_DESKTOP_APP_SOURCES ${MegaSyncDir}/ScaleFactorProbe.cpp)
+endif()
 
 add_subdirectory(UnitTests)
