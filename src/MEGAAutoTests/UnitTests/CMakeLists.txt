@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.18)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickWidgets Svg StateMachine)
 # Private module targets (Qt6::GuiPrivate) have their own packages since Qt 6.9,
 # and Qt 6.10 no longer defines them through the public ones.
-if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
+if(USE_QT_PRIVATE_API AND Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
     find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
 endif()
 
@@ -25,6 +25,7 @@ target_compile_definitions(UnitTests
     $<$<BOOL:${WIN32}>:PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN UNICODE>
     $<$<BOOL:${ENABLE_ISOLATED_GFX}>:ENABLE_SDK_ISOLATED_GFX>
     $<$<BOOL:${USE_BREAKPAD}>:USE_BREAKPAD>
+    $<$<BOOL:${USE_QT_PRIVATE_API}>:USE_QT_PRIVATE_API>
 )
 target_platform_compile_options(TARGET UnitTests UNIX -D__STDC_FORMAT_MACROS)
 
@@ -38,7 +39,6 @@ set(UNIT_TEST_FILES
     MegaCatchReporterUtilities.cpp MegaCatchReporterUtilities.h
     StringConversions.h
     TestSingletons.h
-    ScaleFactorManagerTests.cpp
     control/ConnectivityMonitorTests.cpp
     control/LocalFileFolderAttributesTests.cpp
     control/TransferBatchTests.cpp
@@ -59,10 +59,19 @@ set(UNIT_TEST_FILES
     gui/ScreenCaptureStabilityTests.cpp
     gui/ScreenCaptureRetryTests.cpp
     gui/ScreenshotUploaderTests.cpp
+    ScaleFactorCalculatorTests.cpp
     stalled_issues/IgnoredStalledIssueTests.cpp
     syncs/MegaIgnoreManagerTests.cpp
     syncs/MegaIgnoreRulesTests.cpp
 )
+
+if(USE_QT_PRIVATE_API)
+    list(APPEND UNIT_TEST_FILES ScaleFactorManagerTests.cpp)
+endif()
+
+if(UNIX AND NOT APPLE)
+    list(APPEND UNIT_TEST_FILES ScaleFactorProbeTests.cpp)
+endif()
 
 if(USE_BREAKPAD)
     find_package(unofficial-breakpad CONFIG REQUIRED)
@@ -109,7 +118,7 @@ target_link_libraries(UnitTests
     Qt6::Widgets
     Qt6::Core
     Qt6::Gui
-    Qt6::GuiPrivate # QHighDpiScaling, used by ScaleFactorManager
+    $<$<BOOL:${USE_QT_PRIVATE_API}>:Qt6::GuiPrivate> # QHighDpiScaling, used by ScaleFactorManager
     Qt6::Network
     Qt6::Qml
     Qt6::Quick

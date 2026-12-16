@@ -40,7 +40,7 @@
 #include <Windows.h>
 #endif
 
-#if defined(WIN32) || defined(Q_OS_LINUX)
+#ifdef USE_QT_PRIVATE_API
 #include "ScaleFactorManager.h"
 
 #include <QScreen>
