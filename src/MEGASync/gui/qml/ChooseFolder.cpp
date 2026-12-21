@@ -8,6 +8,7 @@
 #include "Syncs.h"
 
 #include <QDir>
+#include <QGuiApplication>
 
 ChooseLocalFolder::ChooseLocalFolder(QObject *parent)
     : QObject(parent)
@@ -168,6 +169,11 @@ void ChooseRemoteFolder::openFolderSelector()
             reset();
         }
     }
+
+    // The selector is opened from a QML dialog (e.g. Add sync): make that window its transient
+    // parent so that, on Wayland compositors like niri, it is stacked above it and is not
+    // hidden/blocked by it.
+    DialogOpener::setVisualParentWindow(nodeSelector, QGuiApplication::focusWindow());
 
     QPointer<const QObject> context = this;
     DialogOpener::showDialog<SyncNodeSelector>(nodeSelector, [nodeSelector, this, context]()

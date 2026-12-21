@@ -24,6 +24,7 @@
 // Needed to store a QPointer<QWidget> in a dynamic property (QVariant) so the
 // visual-parent reference nulls automatically when the parent is destroyed.
 Q_DECLARE_METATYPE(QPointer<QWidget>)
+Q_DECLARE_METATYPE(QPointer<QWindow>)
 
 template<typename T>
 class QmlDialogWrapper;
@@ -204,6 +205,7 @@ private:
 
     static constexpr const char* PARENT_GEOMETRY_PROPERTY = "ParentGeometry";
     static constexpr const char* VISUAL_PARENT_PROPERTY = "VisualParent";
+    static constexpr const char* VISUAL_PARENT_WINDOW_PROPERTY = "VisualParentWindow";
 
 public:
     static QPoint initialDialogPosition(const QSize& dialogSize)
@@ -258,6 +260,29 @@ public:
             dialog->setProperty(VISUAL_PARENT_PROPERTY,
                                 QVariant::fromValue(QPointer<QWidget>(parentWidget->window())));
         }
+    }
+
+    // Same purpose as setVisualParent(), for a parent that is a plain QWindow (e.g. the
+    // QQuickWindow of a QML dialog) and not a QWidget. On Wayland, a widget dialog opened from
+    // a QML dialog without a transient parent is mapped by the compositor (niri, sway...) as an
+    // unrelated top-level and can be stacked BELOW the QML dialog, which is then in front of it
+    // and blocks it. With the transient parent set, it is always stacked above its parent.
+    static void setVisualParentWindow(QObject* dialog, QWindow* parentWindow)
+    {
+        if (dialog && parentWindow)
+        {
+            dialog->setProperty(VISUAL_PARENT_WINDOW_PROPERTY,
+                                QVariant::fromValue(QPointer<QWindow>(parentWindow)));
+        }
+    }
+
+    static QWindow* getVisualParentWindow(const QObject* dialog)
+    {
+        if (!dialog)
+        {
+            return nullptr;
+        }
+        return dialog->property(VISUAL_PARENT_WINDOW_PROPERTY).value<QPointer<QWindow>>().data();
     }
 
     static QWidget* getVisualParent(const QObject* dialog)
@@ -767,6 +792,25 @@ private:
             if (dialog->parent() && changeWindowModality)
             {
                 dialog->setWindowModality(Qt::WindowModal);
+            }
+
+            // Wayland: stack a widget dialog above the (QML) window it was opened from.
+            // Done after setParent() above, which can recreate the native window and
+            // drop the transient parent, and before show().
+            if (!isQML && Platform::getInstance()->isWayland())
+            {
+                if (QWindow* visualParentWindow = getVisualParentWindow(dialog))
+                {
+                    dialog->winId(); // force native window creation
+                    if (QWindow* handle = dialog->windowHandle())
+                    {
+                        if (handle != visualParentWindow)
+                        {
+                            handle->setTransientParent(visualParentWindow);
+                            handle->setModality(Qt::WindowModal);
+                        }
+                    }
+                }
             }
 
             // For QML dialog wrappers, the setParent() above can recreate the
