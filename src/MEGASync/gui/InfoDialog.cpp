@@ -1,5 +1,7 @@
 #include "InfoDialog.h"
 
+#include "SingleWindowHost.h"
+
 #include "AccountDetailsDialog.h"
 #include "AccountDetailsManager.h"
 #include "AppState.h"
@@ -40,6 +42,21 @@
 
 #include <cassert>
 #include <chrono>
+
+namespace
+{
+// niri tiles resizable windows and floats fixed-size ones. On niri the info dialog is a normal
+// tiled window that is resized by the compositor, and it stays open when it loses the focus.
+bool isNiriSession()
+{
+#ifdef Q_OS_LINUX
+    static const bool niri = qEnvironmentVariableIsSet("NIRI_SOCKET");
+    return niri;
+#else
+    return false;
+#endif
+}
+}
 
 using namespace mega;
 using namespace std::chrono;
@@ -172,7 +189,7 @@ InfoDialog::InfoDialog(MegaApplication* app, QWidget* parent, InfoDialog* olddia
         // event.
         Qt::WindowFlags flags = Qt::FramelessWindowHint;
 
-        if (Platform::getInstance()->isTilingWindowManager())
+        if (Platform::getInstance()->isTilingWindowManager() && !isNiriSession())
         {
             flags |= Qt::Dialog;
         }
@@ -203,6 +220,14 @@ InfoDialog::InfoDialog(MegaApplication* app, QWidget* parent, InfoDialog* olddia
 #endif
     {
         setAttribute(Qt::WA_TranslucentBackground);
+    }
+
+    if (isNiriSession())
+    {
+        // Let the content follow the size given by the compositor (tiled window) instead of
+        // forcing a fixed 402x564 panel, which would leave the rest of the tile empty.
+        ui->wInfoDialogIn->setMaximumSize(QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX));
+        ui->wInfoDialogIn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     }
 
     //Initialize fields
@@ -391,6 +416,29 @@ void InfoDialog::enableTransferAlmostOverquotaAlert()
         emit almostTransferOverquotaMsgVisibilityChange(transferAlmostOverquotaAlertEnabled);
     }
     updateDialogState();
+}
+
+void InfoDialog::setVisible(bool visible)
+{
+    // Single-window mode: the panel is the base page of the MEGA window. Hiding the
+    // panel hides that window, unless another page went on top in the meantime (e.g.
+    // the panel is hidden right before Settings is opened).
+    if (!visible && SingleWindowHost::isEnabled() && !isWindow())
+    {
+        QTimer::singleShot(0,
+                           SingleWindowHost::instance(),
+                           []()
+                           {
+                               auto* host = SingleWindowHost::instance();
+                               if (host->isBasePageCurrent())
+                               {
+                                   host->hide();
+                               }
+                           });
+        return;
+    }
+
+    QDialog::setVisible(visible);
 }
 
 void InfoDialog::hideEvent(QHideEvent *event)
@@ -1312,6 +1360,16 @@ bool InfoDialog::eventFilter(QObject *obj, QEvent *e)
     {
         if (e->type() == QEvent::WindowDeactivate || e->type() == QEvent::FocusOut)
         {
+            // niri: the dialog is focused when the tray icon is clicked, but the focus is then
+            // handed back to the previously focused window as soon as the shell (e.g. an
+            // auto-hiding Noctalia bar) releases its own keyboard focus. That is not the user
+            // clicking elsewhere, and hiding here would make the dialog vanish right after it
+            // opened. It stays open until the tray icon is clicked again or Escape is pressed.
+            if (isNiriSession())
+            {
+                return QDialog::eventFilter(obj, e);
+            }
+
             hide();
             return true;
         }
@@ -1649,6 +1707,12 @@ void InfoDialog::fixMultiscreenResizeBug(int& posX, int& posY)
     // This works around that by ensuring infoDialog does not get incorrectly resized. in which case,
     // it is reverted to the correct size.
 
+    if (isNiriSession())
+    {
+        // The size is decided by the compositor (tiled window): do not revert it.
+        return;
+    }
+
     ensurePolished();
     auto initialDialogWidth  = width();
     auto initialDialogHeight = height();
@@ -1689,6 +1753,12 @@ void InfoDialog::fixMultiscreenResizeBug(int& posX, int& posY)
 
 void InfoDialog::repositionInfoDialog()
 {
+    if (!isWindow())
+    {
+        // Embedded in the single window: nothing to place.
+        return;
+    }
+
     int posx, posy;
     Platform::getInstance()->calculateInfoDialogCoordinates(rect(), &posx, &posy);
 

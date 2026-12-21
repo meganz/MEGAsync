@@ -1,5 +1,7 @@
 #include "AbstractPlatform.h"
 
+#include "SingleWindowHost.h"
+
 #include "DialogOpener.h"
 #include "megaapi.h"
 #include "MultiQFileDialog.h"
@@ -211,7 +213,7 @@ void AbstractPlatform::fileSelector(const SelectorInfo &info)
     fileDialog->setWindowTitle(info.title);
     fileDialog->setDirectory(defaultDir);
     fileDialog->setOption(QFileDialog::DontResolveSymlinks, true);
-    fileDialog->setOption(QFileDialog::DontUseNativeDialog, false);
+    fileDialog->setOption(QFileDialog::DontUseNativeDialog, SingleWindowHost::isEnabled());
     if(info.multiSelection)
     {
         fileDialog->setFileMode(QFileDialog::ExistingFiles);
@@ -257,7 +259,7 @@ void AbstractPlatform::folderSelector(const SelectorInfo &info)
         fileDialog->setWindowTitle(info.title);
         fileDialog->setDirectory(defaultDir);
         fileDialog->setOption(QFileDialog::DontResolveSymlinks, true);
-        fileDialog->setOption(QFileDialog::DontUseNativeDialog, false);
+        fileDialog->setOption(QFileDialog::DontUseNativeDialog, SingleWindowHost::isEnabled());
         fileDialog->setOption(QFileDialog::ShowDirsOnly, true);
         fileDialog->setFileMode(QFileDialog::Directory);
         //Orphan native dialogs must be modal in Windows and Linux. On macOS this method has its own implementation.

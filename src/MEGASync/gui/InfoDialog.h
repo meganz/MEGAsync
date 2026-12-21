@@ -100,6 +100,7 @@ public:
 private:
     InfoDialog() = delete;
     void hideEvent(QHideEvent *event) override;
+    void setVisible(bool visible) override;
     void showEvent(QShowEvent* event) override;
 
 public slots:
