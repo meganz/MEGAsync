@@ -1312,6 +1312,17 @@ bool InfoDialog::eventFilter(QObject *obj, QEvent *e)
     {
         if (e->type() == QEvent::WindowDeactivate || e->type() == QEvent::FocusOut)
         {
+            // niri: the dialog is focused when the tray icon is clicked, but the focus is then
+            // handed back to the previously focused window as soon as the shell (e.g. an
+            // auto-hiding Noctalia bar) releases its own keyboard focus. That is not the user
+            // clicking elsewhere, and hiding here would make the dialog vanish right after it
+            // opened. It stays open until the tray icon is clicked again or Escape is pressed.
+            static const bool keepOpenWhenInactive = qEnvironmentVariableIsSet("NIRI_SOCKET");
+            if (keepOpenWhenInactive)
+            {
+                return QDialog::eventFilter(obj, e);
+            }
+
             hide();
             return true;
         }
