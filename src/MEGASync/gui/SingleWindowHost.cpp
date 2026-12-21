@@ -136,7 +136,9 @@ void SingleWindowHost::setBasePage(QWidget* widget)
 
     const bool fixed = hasFixedSize(widget->maximumSize());
     widget->setParent(nullptr);
-    QWidget* page = createPage(widget, QString(), false, fixed);
+    // The base page has the header too: its close button hides the window (the app
+    // keeps running in the tray, see closeTopPage()).
+    QWidget* page = createPage(widget, QLatin1String("MEGA"), true, fixed);
 
     Page entry;
     entry.page = page;
