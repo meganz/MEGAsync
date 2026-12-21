@@ -1,5 +1,7 @@
 #include "MegaApplication.h"
 
+#include "SingleWindowHost.h"
+
 #include "AccountDetailsManager.h"
 #include "AccountStatusController.h"
 #include "AppStatsEvents.h"
@@ -438,6 +440,14 @@ void MegaApplication::showInterface(QString)
                 }
             }
         }
+    }
+
+    if (show && SingleWindowHost::isEnabled())
+    {
+        // Single-window mode: opening the app from the launcher shows the MEGA window
+        // with the settings, not only the tray panel.
+        openSettings();
+        return;
     }
 
     if (show)
@@ -2908,6 +2918,13 @@ void MegaApplication::raiseInfoDialog(bool raiseOpenedDialogs)
         return;
     }
 
+    if (infoDialog && SingleWindowHost::isEnabled())
+    {
+        infoDialog->updateDialogState();
+        SingleWindowHost::instance()->showHost();
+        return;
+    }
+
     if (infoDialog)
     {
         infoDialog->updateDialogState();
@@ -2988,7 +3005,20 @@ void MegaApplication::showInfoDialog()
             USERSTATS_BANDWIDTH_TIMEOUT_SHOWINFODIALOG);
     }
 
-    if (infoDialog)
+    if (infoDialog && SingleWindowHost::isEnabled())
+    {
+        // Tray click toggles the MEGA window (whatever page is on top).
+        auto* host = SingleWindowHost::instance();
+        if (!host->isVisible() || host->isMinimized() || !host->isActiveWindow())
+        {
+            raiseInfoDialog();
+        }
+        else
+        {
+            host->hide();
+        }
+    }
+    else if (infoDialog)
     {
         bool mustRaise =
             !infoDialog->isVisible() || (infoDialog->windowState() & Qt::WindowMinimized);
@@ -3087,6 +3117,10 @@ void MegaApplication::initLocalServer()
 void MegaApplication::createInfoDialog()
 {
     infoDialog = new InfoDialog(this);
+    if (SingleWindowHost::isEnabled())
+    {
+        SingleWindowHost::instance()->setBasePage(infoDialog);
+    }
     TokenParserWidgetManager::instance()->applyCurrentTheme(infoDialog);
     TokenParserWidgetManager::instance()->registerWidgetForTheming(infoDialog);
     connect(infoDialog.data(), &InfoDialog::dismissStorageOverquota,

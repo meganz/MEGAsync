@@ -1,6 +1,7 @@
 #include "MultiQFileDialog.h"
 
 #include "CommonMessages.h"
+#include "SingleWindowHost.h"
 
 #include <QApplication>
 #include <QDialogButtonBox>
@@ -15,7 +16,8 @@ MultiQFileDialog::MultiQFileDialog(QWidget *parent, const QString &caption, cons
       mMultiSelect(multiSelect),
       mEnableOkButton(false)
 {
-    setOption(QFileDialog::DontUseNativeDialog, false);
+    // Single-window mode embeds the dialog: a native (external) one cannot be.
+    setOption(QFileDialog::DontUseNativeDialog, SingleWindowHost::isEnabled());
 
     if (multiSelect)
     {

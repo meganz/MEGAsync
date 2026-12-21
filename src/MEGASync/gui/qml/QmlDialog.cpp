@@ -1,5 +1,8 @@
 #include "QmlDialog.h"
 
+#include <QCloseEvent>
+#include <QCoreApplication>
+
 #include "DialogOpener.h"
 #include "Platform.h"
 #include "QmlDialogWrapperUtilities.h"
@@ -134,9 +137,33 @@ bool QmlDialog::initialLayoutComplete() const
     return mInitialLayoutComplete;
 }
 
+bool QmlDialog::close()
+{
+    if (parent() == nullptr)
+    {
+        return QQuickWindow::close();
+    }
+
+    // Embedded: deliver the close event ourselves (finished(), onClosing) and hide.
+    QCloseEvent closeEvent;
+    QCoreApplication::sendEvent(this, &closeEvent);
+    if (!closeEvent.isAccepted())
+    {
+        return false;
+    }
+    hide();
+    return true;
+}
+
 void QmlDialog::attachToParentWindow(QWindow* parentWindow, bool embedded)
 {
     if (parentWindow == nullptr || parentWindow == this)
+    {
+        return;
+    }
+
+    // Embedded in the single window: no transient parent for a child window.
+    if (parent() != nullptr)
     {
         return;
     }

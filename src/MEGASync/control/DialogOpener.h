@@ -4,6 +4,7 @@
 #include "megaapi.h"
 #include "Platform.h"
 #include "QmlDialogWrapperUtilities.h"
+#include "SingleWindowHost.h"
 #include "TokenParserWidgetManager.h"
 
 #include <QApplication>
@@ -696,6 +697,54 @@ private:
         });
     }
 
+    // Single-window mode: register the dialog as usual, then embed it as a page of the
+    // SingleWindowHost instead of showing it as its own top-level window.
+    template<class DialogType>
+    static std::shared_ptr<DialogInfo<DialogType>>
+        showDialogInSingleWindow(QPointer<DialogType> dialog,
+                                 const QString& classType,
+                                 std::shared_ptr<DialogInfo<DialogType>> info,
+                                 bool isQML,
+                                 bool removeSiblings)
+    {
+        if (info && info->getDialog() != dialog)
+        {
+            if (removeSiblings)
+            {
+                removeDialog(info->getDialog());
+                info->setDialog(dialog);
+                info->setDialogClass(classType);
+                initDialog(dialog);
+            }
+            else
+            {
+                info = nullptr;
+            }
+        }
+
+        if (!info)
+        {
+            info = std::make_shared<DialogInfo<DialogType>>();
+            info->setDialog(dialog);
+            info->setDialogClass(classType);
+            mOpenedDialogs.append(info);
+            initDialog(dialog);
+        }
+
+        if (!dialog)
+        {
+            return nullptr;
+        }
+
+        if (!isQML)
+        {
+            TokenParserWidgetManager::instance()->applyCurrentTheme(dialog);
+        }
+
+        SingleWindowHost::instance()->present(dialog, isQML ? dialog->windowHandle() : nullptr);
+        return info;
+    }
+
     template <class DialogType>
     static std::shared_ptr<DialogInfo<DialogType>> showDialogImpl(QPointer<DialogType> dialog, bool changeWindowModality = true, bool removeSiblings = true)
     {
@@ -705,6 +754,11 @@ private:
             auto info = findSiblingDialogInfo<DialogType>(classType);
 
             bool isQML(QmlDialogWrapperUtilities::isQML(dialog->windowHandle()));
+
+            if (SingleWindowHost::isEnabled())
+            {
+                return showDialogInSingleWindow(dialog, classType, info, isQML, removeSiblings);
+            }
 
             bool ignoreGeometry(isQML && QmlDialogWrapperUtilities::isShowWhenCreated(dialog));
             QRect geometry;

@@ -33,6 +33,11 @@ public slots:
     // Safe to call multiple times; idempotent on the same parent.
     void attachToParentWindow(QWindow* parentWindow, bool embedded = true);
 
+    // Shadows QWindow::close(), which does nothing for a window embedded in another
+    // one (single-window mode, see SingleWindowHost). QML resolves close() on the
+    // most derived type, so the dialogs' own close() calls end up here.
+    bool close();
+
 signals:
     void accept();
     void reject();

@@ -1,5 +1,7 @@
 #include "InfoDialog.h"
 
+#include "SingleWindowHost.h"
+
 #include "AccountDetailsDialog.h"
 #include "AccountDetailsManager.h"
 #include "AppState.h"
@@ -414,6 +416,29 @@ void InfoDialog::enableTransferAlmostOverquotaAlert()
         emit almostTransferOverquotaMsgVisibilityChange(transferAlmostOverquotaAlertEnabled);
     }
     updateDialogState();
+}
+
+void InfoDialog::setVisible(bool visible)
+{
+    // Single-window mode: the panel is the base page of the MEGA window. Hiding the
+    // panel hides that window, unless another page went on top in the meantime (e.g.
+    // the panel is hidden right before Settings is opened).
+    if (!visible && SingleWindowHost::isEnabled() && !isWindow())
+    {
+        QTimer::singleShot(0,
+                           SingleWindowHost::instance(),
+                           []()
+                           {
+                               auto* host = SingleWindowHost::instance();
+                               if (host->isBasePageCurrent())
+                               {
+                                   host->hide();
+                               }
+                           });
+        return;
+    }
+
+    QDialog::setVisible(visible);
 }
 
 void InfoDialog::hideEvent(QHideEvent *event)
@@ -1728,6 +1753,12 @@ void InfoDialog::fixMultiscreenResizeBug(int& posX, int& posY)
 
 void InfoDialog::repositionInfoDialog()
 {
+    if (!isWindow())
+    {
+        // Embedded in the single window: nothing to place.
+        return;
+    }
+
     int posx, posy;
     Platform::getInstance()->calculateInfoDialogCoordinates(rect(), &posx, &posy);
 

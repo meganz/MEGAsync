@@ -13,6 +13,7 @@ set(DESKTOP_APP_GUI_HEADERS
     ${CMAKE_CURRENT_LIST_DIR}/LowDiskSpaceDialog.h
     ${CMAKE_CURRENT_LIST_DIR}/EventHelper.h
     ${CMAKE_CURRENT_LIST_DIR}/InfoDialog.h
+    ${CMAKE_CURRENT_LIST_DIR}/SingleWindowHost.h
     ${CMAKE_CURRENT_LIST_DIR}/MegaDelegateHoverManager.h
     ${CMAKE_CURRENT_LIST_DIR}/MegaNodeNames.h
     ${CMAKE_CURRENT_LIST_DIR}/NotificationsSettings.h
@@ -164,6 +165,7 @@ set(DESKTOP_APP_GUI_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/DateTimeFormatter.cpp
     ${CMAKE_CURRENT_LIST_DIR}/EventHelper.cpp
     ${CMAKE_CURRENT_LIST_DIR}/InfoDialog.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/SingleWindowHost.cpp
     ${CMAKE_CURRENT_LIST_DIR}/MegaDelegateHoverManager.cpp
     ${CMAKE_CURRENT_LIST_DIR}/OverQuotaDialog.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ScanningWidget.cpp
