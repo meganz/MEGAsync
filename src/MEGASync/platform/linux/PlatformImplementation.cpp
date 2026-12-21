@@ -127,7 +127,8 @@ bool PlatformImplementation::isTilingWindowManager()
     static const QSet<QString> tiling_wms = {
         QLatin1String("i3"),
         QLatin1String("Hyprland"),
-        QLatin1String("sway")
+        QLatin1String("sway"),
+        QLatin1String("niri")
     };
 
     if (getValue("MEGASYNC_ASSUME_TILING_WM", false))
@@ -140,7 +141,8 @@ bool PlatformImplementation::isTilingWindowManager()
     // crash inside the xcb platform plugin when the connection/screen state is
     // degraded (e.g. XWayland churn under Hyprland).
     if (qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE") ||
-        qEnvironmentVariableIsSet("SWAYSOCK") || qEnvironmentVariableIsSet("I3SOCK"))
+        qEnvironmentVariableIsSet("SWAYSOCK") || qEnvironmentVariableIsSet("I3SOCK") ||
+        qEnvironmentVariableIsSet("NIRI_SOCKET"))
     {
         return true;
     }
